@@ -1,0 +1,42 @@
+# Missouri GDL Calculator RC1 development plan
+
+## Handoff checkpoint
+Full RC7.2 unchanged; original 66 tests are baseline regression coverage. See audit report for 20 grouped findings and six unresolved policy questions. Baseline evidence includes 34,320 generated combinations and 179,712 independent arithmetic comparisons, not legal signoff. This import is not a new release or Phase 1 completion.
+
+## Phase 1 — accuracy corrections
+- Build a source-linked decision table, with rule applicability, input requirements, expected dates/statuses, transaction scope, uncertainty and corresponding tests. Distinguish confirmed defects, suspected bugs and open policy.
+- Fix confirmed business-day exceptions (184-day retest deadline and Intermediate five-business-day validity extension) using verified official rules and Missouri legal holiday handling. Cover weekends, holidays, observed days and exact boundaries. Do not silently resolve ambiguous holiday/scope details.
+- Add chronology validation: dates before DOB, historical credential age/issue bounds, inconsistent prior history, future and out-of-window event dates; account for documented exceptions rather than inventing blanket constraints. Clear/reconfirm dependent data when credential or relevant facts change.
+- Ensure actual reinstatement remains distinct from a projected date. Clear incorrect lookbacks on currently held credentials; correct conditional statuses, countdowns and historical date displays where supported. Flag unresolved transaction classification rather than assume eligibility.
+- Add regression fixtures for each confirmed fix, including reapplication and nonchemical revocation. Re-run existing suite, parity, calendar and applicable browser checks. Keep UI changes limited to correctness. Document any remaining issues before Phase 2.
+
+## Phase 2 — transaction-aware framework
+Resolve remaining policy questions in audit §3, establish credential state and verified permit completion, distinguish ordinary renewal, return, retest, graduation and direct adult routes. Evaluate earliest available credential and earliest Full separately, with optional paths clearly labeled. Unknown controlling facts require answers or DOR review. Preserve existing owner-confirmed decisions. Work on independent pieces while awaiting clarification.
+
+## Phase 3 — streamlined questionnaire and unified results
+Four sections: applicant, credential, privilege, driving record; inline dependent questions and single normalized state/validator for wizard and Overview. Retain full planning interface; reduce redundancy. Verify all edit, reset, Back, Skip, conditional-input and print flows.
+
+## Phase 4 — independent verification
+Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
+
+## Phase 5 — Version 1.0 and release
+Resume only when accuracy gates are satisfied. Accessibility, cross-browser and physical-device acceptance, privacy/security and authorized staging verification, owner authorization. No public deployment otherwise.
+
+## Change log
+- Handoff: merged full RC7.2 and audit evidence; omitted retired standalone edition and legacy HTML backups (original archives remain separate); added repository guidance and commands, portable browser paths and full-only reapplication browser fixture. No application or calculation changes. Phase 1 pending.
+
+### RC1 baseline verification — December 9, 2026
+
+- The archived HTML matched the audited hash. All 66 original tests passed. Local Chrome verified the original reapplication questionnaire and print recap.
+- The workspace arrived without Git metadata. Local initialization required sandbox approval, which was declined. The original ZIP remains the baseline comparison and rollback reference.
+
+### RC1 Phase 1 accuracy — December 9, 2026
+
+- Added the [source-linked decision table](ELIGIBILITY_DECISIONS.md) and independent regression fixtures in `gdl-engine/tests/rc1-accuracy.test.js`. The first seven fixtures reproduced the baseline defects.
+- **A02, A09, A14:** Implemented the inclusive 184-day working-day deadline, Intermediate five-business-day validity extension, and calendar-day countdowns. The holiday calendar follows §9.010. The two expiration rules are evaluated separately.
+- **A05, A06, A12:** Validated birth, historical issue ages, prior-license order, and actual event history. Retained permit and ID coexistence. Older events display a cleared-window notice. Wizard and Overview share engine validation and clear dependent answers when controlling facts change.
+- **A07, A08, A11, A19:** Same-day expected reinstatement stays conditional. Incomplete intake shows awaiting answers. Held credentials and completed stages carry no new-issuance gates. Current stages use the reported issue date, and earlier milestones with no supplied date have no date. Early graduation uses a current Intermediate that remains valid through the application date.
+- **A10, A17:** Explained the Intermediate alternative when earlier Full is available and added an ordinary-exam checklist for first-time age-21 Full applicants. Projected retests and optional-path selection await transaction-aware modeling.
+- Corrected two impossible historical inputs. The older reapplication duplicate now uses the confirmed prior Full License and December 8 calculation date. A future-lookback fixture now issues the permit on the 15th birthday. Updated one legacy revoked-Intermediate fixture’s Full date from September 5 to October 5, 2028 because the inputs establish no valid Intermediate for early graduation. Kept its reinstatement, lookback and retest checks.
+- All 77 tests passed in America/Chicago, UTC and America/Los_Angeles using VS Code’s bundled Node 20.19. The independent .NET oracle reported 179,712 calendar comparisons with zero mismatches. The matrix found zero source/bundle mismatches, exceptions, premature projected issuances, or controlling lookbacks on held stages across 34,320 cases. It retains 280 cases with Intermediate later than Full. Local Chrome verified the reapplication applicant’s questionnaire and print and the stale credential edit. Python Playwright suites were unavailable on this host.
+- **Next:** Review the unresolved DOR questions and credential/retest facts in the decision table, then implement transaction-aware renewal, return, reapplication and direct-adult pathways. The public release remains on hold.

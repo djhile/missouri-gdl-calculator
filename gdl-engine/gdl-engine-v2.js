@@ -1,0 +1,243 @@
+/*
+ * Missouri GDL structured eligibility layer (v2).
+ *
+ * This is an adapter around the preserved baseline calculation engine. It
+ * enforces strict input completeness at the calculation boundary and returns
+ * structured stage/requirement objects suitable for the UI. The UI must not
+ * independently calculate legal dates.
+ *
+ * IMPORTANT: This module does not resolve legal ambiguities. Statutory rules,
+ * published DOR guidance, and project-owner-reported DOR interpretations
+ * remain distinct in rule-catalog.js.
+ */
+const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, parseApplicantDate } = require('./input-validation');
+const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
+
+function isoDate(value) {
+  if (!value) return null;
+  const d = value instanceof Date ? value : new Date(`${value}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function statusForDate(date, asof, originalState) {
+  if (originalState === 'conditional') return originalState;
+  if (originalState === 'current' || originalState === 'completed' || originalState === 'not-applicable') return originalState;
+  if (originalState === 'blocked' || !date) return 'blocked';
+  return isoDate(date) > isoDate(asof) ? 'future' : 'eligible';
+}
+function sourceIdsForStage(stageName) {
+  const stage = stageName === 'Instruction Permit' ? 'permit' :
+    stageName === 'Intermediate License' ? 'intermediate' : 'full_under_21';
+  return RULES.filter(r => r.stage === stage || (stage === 'full_under_21' && r.stage === 'full'))
+    .map(r => r.id);
+}
+function requirement(id, title, status, explanation, extra = {}) {
+  return { id, title, status, explanation, actual: null, required: null,
+    unit: null, dueDate: null, remaining: null, isControlling: false,
+    sourceRuleIds: [], ...extra };
+}
+
+function compareDate(a, b) { return isoDate(a).localeCompare(isoDate(b)); }
+function evaluatedRequirement(id, title, status, explanation, extra = {}) {
+  return requirement(id, title, status, explanation, extra);
+}
+function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
+  const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
+  const base = raw.base || asof;
+  const out = [];
+  const priorPermitCompleted = ['Intermediate License','Full License'].includes(input.credential) ||
+    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && ['Intermediate License','Full License'].includes(input.priorCredentialType));
+  const permitDate = input.credential === 'Instruction Permit' ? input.credentialIssue :
+    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit' ? input.priorCredentialIssue : input.permitDate);
+  const evaluationDate = stageDate || base;
+  const applicableDateStatus = due => compareDate(evaluationDate, due) >= 0 ? 'met' : 'pending';
+  const add = (id,title,status,explanation,extra={}) => out.push(evaluatedRequirement(id,title,status,explanation,extra));
+
+  // A bypassed milestone must not show GDL requirements as outstanding.
+  if (stageState === 'not-applicable') {
+    add('GDL-STAGE-NOT-REQUIRED','Stage not required','not_applicable',raw[stage === 'Instruction Permit' ? 'permit' : 'intermediate'].reason,{sourceRuleIds:['GDL-DIRECT-ADULT-FULL','GDL-AGE21-ALL-EXEMPT']});
+    return out;
+  }
+  // Current and historical milestones describe credential status. Issuance
+  // gates only belong to a separately evaluated prospective transaction.
+  if (stageState === 'current' || stageState === 'completed') return out;
+
+  if (stage === 'Instruction Permit') {
+    const age15 = addYears(input.dob,15);
+    const age = compareDate(stageDate || base, age15) >= 0;
+    add('PERMIT-MINIMUM-AGE','Minimum age 15',age?'met':'pending',age?'The applicant has reached age 15.':'The applicant must reach age 15 before a permit can be issued.',{actual:isoDate(base),required:isoDate(age15),dueDate:age15,isControlling:compareDate(stageDate || base, age15)===0,sourceRuleIds:['GDL-PERMIT-MIN-AGE']});
+    add('PERMIT-EXAMINATIONS','Vision, road-sign and knowledge testing','review','Confirm all required tests and license-office application steps with Missouri DOR.',{sourceRuleIds:['GDL-PERMIT-TESTING']});
+  }
+
+  if (stage === 'Intermediate License') {
+    const minAge=addYears(input.dob,16);
+    const ageAtBase=compareDate(stageDate || base,minAge)>=0;
+    add('INTERMEDIATE-MINIMUM-AGE','Minimum age / applicable age pathway',ageAtBase?'met':'pending',ageAtBase?'The applicant has reached the standard age-16 threshold.':'The applicant has not yet reached age 16. For ages 18–20, the separate DOR-confirmed administrative pathway is recognized by the calculator.',{actual:isoDate(base),required:isoDate(minAge),dueDate:minAge,isControlling:compareDate(stageDate || base, minAge)===0,sourceRuleIds:['GDL-INTERMEDIATE-AGE-16','GDL-INTERMEDIATE-AGE-18-20']});
+    if (priorPermitCompleted) add('INTERMEDIATE-PRIOR-PERMIT','Previously completed permit stage','met','Prior Intermediate or Full License history carries forward; the permit holding period is not restarted.',{sourceRuleIds:['GDL-PERMIT-HISTORY-CARRIES']});
+    else if (permitDate) { const due=addDays(permitDate,182); const status=applicableDateStatus(due); add('INTERMEDIATE-182-DAY-HOLD','182-day permit holding period',status,status==='met'?'The required permit holding period has elapsed.':'The required permit holding period remains in progress.',{actual:isoDate(permitDate),required:'182 days',unit:'days',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-PERMIT-HOLD-182']}); }
+    if (input.credential==='Instruction Permit' || (input.credential==='Nondriver ID' && input.priorCredentialType==='Instruction Permit')) {
+      for (const [field,id,title] of [['hours40','INTERMEDIATE-40-HOURS','40 supervised driving hours'],['night10','INTERMEDIATE-10-NIGHT-HOURS','10 nighttime driving hours']]) { const answer=input[field]; const status=answer==='Yes'?'met':'not_met'; add(id,title,status,answer==='Yes'?'The applicant reports this requirement is complete.':'The applicant reports this requirement is not yet complete.',{actual:answer,required:'Yes',isControlling:answer!=='Yes',sourceRuleIds:['GDL-INTERMEDIATE-TRAINING-40-10']}); }
+    }
+    if(input.trafficHistory==='Yes') { const due=lookbackEligibilityDate(input.trafficDate,6); const status=applicableDateStatus(due); add('INTERMEDIATE-TRAFFIC-LOOKBACK','Six-month point-assessed traffic lookback',status,status==='met'?'Six months have elapsed since the reported most recent point-assessed traffic conviction.':'The six-month period following the reported point-assessed traffic conviction has not elapsed.',{actual:isoDate(input.trafficDate),required:'6 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-INTERMEDIATE-TRAFFIC-6']}); }
+    else add('INTERMEDIATE-TRAFFIC-LOOKBACK','Six-month point-assessed traffic lookback','not_applicable','No point-assessed traffic conviction was reported.',{sourceRuleIds:['GDL-INTERMEDIATE-TRAFFIC-6']});
+    if(input.alcoholHistory==='Yes') { const due=lookbackEligibilityDate(input.alcoholDate,12); const status=applicableDateStatus(due); add('INTERMEDIATE-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback',status,status==='met'?'Twelve months have elapsed since the reported alcohol-related event.':'The twelve-month period following the reported alcohol-related event has not elapsed.',{actual:isoDate(input.alcoholDate),required:'12 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-INTERMEDIATE-ALCOHOL-12']}); }
+    else add('INTERMEDIATE-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback','not_applicable','No alcohol-related contact or offense was reported.',{sourceRuleIds:['GDL-INTERMEDIATE-ALCOHOL-12']});
+  }
+
+  if (stage === 'Full License') {
+    const age18=addYears(input.dob,18);
+    const window = addDays(age18, -30);
+    const ageGate = raw.intermediate.state === 'current' && stageDate < age18 && stageDate >= window
+      ? window : age18;
+    const at18=compareDate(stageDate||base,ageGate)>=0;
+    add('FULL-MINIMUM-AGE','Minimum age 18 / adult pathway',at18?'met':'pending',at18?'The applicable age or eligible graduation window is satisfied at the projected date.':'The applicant must reach the applicable age or graduation window before issuance.',{actual:isoDate(stageDate||base),required:isoDate(ageGate),dueDate:ageGate,isControlling:compareDate(stageDate || base, ageGate)===0,sourceRuleIds:['GDL-FULL-18-WINDOW','GDL-AGE18-INTERMEDIATE-EXEMPTION']});
+    const fullTarget=stageDate||base;
+    const age21=addYears(input.dob,21);
+    if(compareDate(fullTarget,age21)>=0) {
+      add('FULL-AGE21-EXEMPT','Age-21 exemption from GDL requirements',compareDate(asof,age21)>=0?'met':'pending','All GDL requirements, including both lookbacks, cease at age 21. Ordinary licensing and reinstatement still apply.',{dueDate:age21,isControlling:compareDate(fullTarget,age21)===0 && !!(raw.fullTraffic && compareDate(raw.fullTraffic,age21)>0 || raw.fullAlcohol && compareDate(raw.fullAlcohol,age21)>0),sourceRuleIds:['GDL-AGE21-ALL-EXEMPT']});
+    } else if(!priorPermitCompleted && compareDate(fullTarget,age18)>=0) {
+      add('FULL-DIRECT-ADULT','Direct Full License pathway at age 18–20','not_applicable','No prior permit or Intermediate License is required when all other licensing requirements, including the applicable Full License lookbacks, are satisfied.',{sourceRuleIds:['GDL-AGE18-INTERMEDIATE-EXEMPTION','GDL-DIRECT-ADULT-FULL']});
+      add('FULL-ADULT-EXAMINATIONS','Required driver examinations and application','review','Complete the applicable knowledge, driving-skills, vision and road-sign examinations and ordinary application requirements before issuance. The date assumes these can be completed.',{sourceRuleIds:['GDL-DIRECT-ADULT-FULL','GDL-PERMIT-TESTING']});
+    }
+    if (fullTarget >= age21 && ['None', 'Nondriver ID', 'Instruction Permit'].includes(input.credential) &&
+        !priorPermitCompleted && !raw.retestingRequired) {
+      add('FULL-ADULT-EXAMINATIONS', 'Required driver examinations and application', 'review',
+        'Complete the applicable driver examinations and ordinary application requirements before issuance.',
+        {sourceRuleIds:['GDL-AGE21-ALL-EXEMPT','GDL-PERMIT-TESTING']});
+    }
+    if(compareDate(fullTarget,age21)>=0) add('FULL-TRAFFIC-LOOKBACK','Point-assessed traffic GDL lookback','not_applicable','The GDL traffic lookback does not apply on the projected age-21-or-older Full License date.',{actual:isoDate(input.trafficDate),sourceRuleIds:['GDL-FULL-TRAFFIC-12','GDL-AGE21-ALL-EXEMPT']});
+    else if(input.trafficHistory==='Yes') { const due=lookbackEligibilityDate(input.trafficDate,12); const status=applicableDateStatus(due); add('FULL-TRAFFIC-LOOKBACK','Twelve-month point-assessed traffic lookback',status,status==='met'?'Twelve months have elapsed since the reported most recent point-assessed traffic conviction.':'The twelve-month point-assessed traffic lookback has not elapsed.',{actual:isoDate(input.trafficDate),required:'12 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-FULL-TRAFFIC-12']}); }
+    else add('FULL-TRAFFIC-LOOKBACK','Point-assessed traffic restriction','not_applicable','No point-assessed traffic conviction was reported.',{sourceRuleIds:['GDL-FULL-TRAFFIC-12']});
+    if(compareDate(fullTarget,age21)>=0) add('FULL-ALCOHOL-LOOKBACK','Alcohol-related GDL lookback','not_applicable','The GDL alcohol lookback does not apply on the projected age-21-or-older Full License date. Separate record restrictions must still be resolved.',{actual:isoDate(input.alcoholDate),sourceRuleIds:['GDL-FULL-ALCOHOL-UNDER21','GDL-AGE21-ALL-EXEMPT']});
+    else if(input.alcoholHistory==='Yes') { const due=lookbackEligibilityDate(input.alcoholDate,12); const status=applicableDateStatus(due); add('FULL-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback',status,status==='met'?'Twelve months have elapsed since the reported alcohol-related event.':'The twelve-month alcohol-related lookback has not elapsed.',{actual:isoDate(input.alcoholDate),required:'12 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-FULL-ALCOHOL-UNDER21']}); }
+    else add('FULL-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback','not_applicable','No alcohol-related contact or offense was reported.',{sourceRuleIds:['GDL-FULL-ALCOHOL-UNDER21']});
+  }
+
+  if (input.status==='suspended' || input.status==='revoked') {
+    const due=input.restoreDate instanceof Date?input.restoreDate:new Date(`${input.restoreDate}T00:00:00`);
+    add('DRIVING-PRIVILEGE-REINSTATEMENT','Full driving-privilege reinstatement','pending','The projected pathway assumes full reinstatement on the date supplied. DOR must confirm actual reinstatement before driving or issuance.',{actual:isoDate(asof),required:isoDate(due),dueDate:due,isControlling:compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-FULL-REINSTATEMENT']});
+  } else add('DRIVING-PRIVILEGE-REINSTATEMENT','Full driving-privilege status','met','The applicant reports Eligible / Active status; verify the live DOR record.',{sourceRuleIds:['GDL-FULL-REINSTATEMENT']});
+
+  if (raw.retestingRequired) add('REQUIRED-EXAMINATIONS','Required examinations / new application','review',raw.retestNotes.join(' '),{isControlling:false,sourceRuleIds:[...(raw.nonChemicalRevocation?['GDL-NONCHEMICAL-RETEST-ALL-RELEVANT']:[]),...(raw.expiredBeyond184?['GDL-184-DAY-RETEST']:[]),...(raw.nondriverLicenseReapplication?['GDL-REAPPLICATION-LOOKBACKS']:[])]});
+  return out;
+}
+
+function blockedResult(validation) {
+  const reqs = validation.errors.map((e, i) => requirement(
+    `INPUT-${e.field}-${i+1}`, e.field, 'missing_or_invalid', e.message,
+    { actual: null, required: 'A valid answer', isControlling: true }
+  ));
+  const blocked = name => ({ name, date: null, state: 'blocked', reason:
+    'No eligibility date is calculated until every applicable question is answered with valid information.', requirements: reqs });
+  return {
+    valid: false, canCalculate: false, validation,
+    permit: blocked('Instruction Permit'),
+    intermediate: blocked('Intermediate License'),
+    full: blocked('Full License (Under 21)'),
+    next: null, controllingDate: null, assumptions: [],
+    notices: ['Complete all applicable questions. An unanswered fact is not treated as No.']
+  };
+}
+
+function buildEligibility(input = {}) {
+  input = {...input};
+  if(input.credential==='None'){input.credentialIssue=null;input.credentialExpiry=null;}
+  if(input.credential!=='Nondriver ID'||input.priorHeld!=='Yes'){input.priorCredentialType='';input.priorCredentialIssue=null;input.priorLicenseExpiry=null;}
+  if(input.status==='none')input.restoreDate=null;
+  if(input.status!=='revoked')input.chemicalRefusal='';
+  if(input.trafficHistory==='No')input.trafficDate=null;
+  if(input.alcoholHistory==='No')input.alcoholDate=null;
+  if(input.credential!=='Instruction Permit'&&input.priorCredentialType!=='Instruction Permit'){input.permitDate=null;input.hours40='';input.night10='';}
+  for(const key of ['dob','asof','credentialIssue','credentialExpiry','priorCredentialIssue','priorLicenseExpiry','restoreDate','trafficDate','alcoholDate','permitDate']){
+    if (input[key]) {
+      const date = parseApplicantDate(input[key]) || new Date(NaN);
+      date.setHours(0, 0, 0, 0);
+      input[key] = date;
+    }
+  }
+  // Ignore stale history for a person already age 21; an absent answer is
+  // not treated as No, but as inapplicable.
+  if(!requiresGDLHistory(input)){input.trafficHistory='';input.alcoholHistory='';input.trafficDate=null;input.alcoholDate=null;}
+  const validation = validateApplicantInput(input);
+  if (!validation.valid) return blockedResult(validation);
+
+  // A non-point-assessed conviction must not drive the point-based traffic
+  // lookbacks. The original conviction date is retained in the applicant input
+  // and explanatory record, but excluded from those date calculations.
+  // The traffic-history question itself asks specifically about a point-assessed
+  // traffic conviction. Do not add a second confirmation question.
+  const pointsApply = input.trafficHistory === 'Yes';
+  const priorPermitDate = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit'
+    ? input.priorCredentialIssue : null;
+  const calculationInput = { ...input, permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
+  const raw = buildBaselineRoadmap(calculationInput);
+  const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
+
+  const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
+    const name = stage.name;
+    const rules = sourceIdsForStage(name);
+    const requirements = buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
+    (stage.state === 'current' || stage.state === 'completed' ? [] : stage.requirements).forEach((item, index) => requirements.push(requirement(
+      `${name.toUpperCase().replace(/[^A-Z0-9]+/g,'-')}-GUIDANCE-${index+1}`,
+      typeof item === 'string' ? item.split(/[.;]/)[0] : item.title || 'Additional licensing requirement',
+      'review',
+      typeof item === 'string' ? item : item.explanation || '',
+      { sourceRuleIds: rules }
+    )));
+
+
+
+    return {
+      name: name === 'Full License' ? ((stage.state === 'current' ? asof : stage.date) >= addYears(input.dob, 21) ? 'Full License (21+)' : 'Full License (Under 21)') : name, baselineName: name, date: stage.date || null, dateISO: isoDate(stage.date),
+      state: statusForDate(stage.date, asof, stage.state),
+      reason: stage.reason,
+      requirements: requirements.map(req => ({...req, metAtProjection: req.status === 'met' && !!req.dueDate && compareDate(req.dueDate, asof) > 0})),
+      controllingDate: stage.date || null,
+      sourceRuleIds: rules
+    };
+  });
+
+  const [permit, intermediate, full] = stages;
+  const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
+  const assumptions = [];
+  if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
+  if (raw.projectedRestore) assumptions.push('The projected dates require DOR to confirm actual full reinstatement.');
+  if (input.trafficHistory === 'Yes') assumptions.push('The applicant identifies the reported event as a point-assessed traffic conviction. The calculator does not independently classify convictions; confirm the record with Missouri DOR if uncertain.');
+
+  const notices = [
+    'This is an informational projection, not a determination of driving privilege or a guarantee of issuance.',
+    'Missouri DOR records, applicable law, testing, and license-office review control actual eligibility.'
+  ];
+
+
+  for (const [event, label] of [[raw.trafficDate, 'traffic conviction'], [raw.alcoholDate, 'alcohol-related event']]) {
+    if (event && lookbackEligibilityDate(event, 12) < asof) {
+      notices.push(`The reported ${label} is outside the current 12-month GDL lookback.`);
+    }
+  }
+
+  return {
+    valid: true, canCalculate: true, validation,
+    // Retain the baseline object during the UI migration so the existing renderer
+    // can consume the exact same stage calculations while the structured results
+    // are exposed alongside it.
+    baseline: raw,
+    permit, intermediate, full, next,
+    controllingDate: next ? next.date : null,
+    assumptions, notices,
+    provenance: { ruleCatalogVersion: RULE_CATALOG_VERSION, sources: SOURCES, rules: RULES },
+    calculationFacts: {
+      ageAtCalculationBase: raw.ageAtBase,
+      reinstatementBase: isoDate(raw.base),
+      trafficConvictionDate: input.trafficHistory === 'Yes' ? isoDate(input.trafficDate) : null,
+      trafficPointAssessedConvictionReported: pointsApply,
+      trafficPointLookbackApplied: pointsApply,
+      alcoholEventDate: input.alcoholHistory === 'Yes' ? isoDate(input.alcoholDate) : null,
+      projectedRestore: Boolean(raw.projectedRestore),
+      retestingRequired: raw.retestingRequired
+    }
+  };
+}
+
+module.exports = { buildEligibility, isoDate, ageAt, requiresGDLHistory, requiresPermitProgress, validateApplicantInput };

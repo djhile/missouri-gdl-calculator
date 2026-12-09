@@ -1,0 +1,28 @@
+# Repository instructions — Missouri GDL Calculator
+
+## Goal and baseline
+Develop the full, independent Missouri GDL Calculator with accuracy first. The RC7.2 full HTML is the sole active application. The separate Lite edition is retired from scope. The initial import preserves the audited full HTML and all four authoritative CommonJS engine modules byte-for-byte. Do not start a new app or replace the engine wholesale. Public deployment and Version 1.0 are on hold until corrective phases and acceptance gates are satisfied.
+
+## Read before changing rules
+- `Missouri_GDL_RC72_Accuracy_and_UX_Audit.md`: current findings, priorities, policy questions, expected outcomes and corrective plan; supersedes the older release schedule.
+- `Missouri_GDL_Project_Audit_and_Development_Blueprint.md`: historical requirements and decisions; reconcile superseded statements with the latest audit and owner confirmations.
+- `Missouri_GDL_Release_Notes_and_Deployment.md`, `Missouri_GDL_Production_Acceptance_Checklist.md` and `gdl-engine/README.md`: implementation and acceptance history.
+- `gdl-engine/rule-catalog.js`: provenance; distinguish statutes, regulations, published DOR guidance and owner-confirmed administrative interpretations.
+- `evidence/`: immutable RC7.2 audit output; known flags are not all confirmed legal defects.
+- `PLANS.md`: active milestone and handoff requirements.
+
+## Non-negotiable project rules
+- Keep the reapplication applicant’s corrected reapplication logic: DOB 2006-06-21, as-of 2026-12-08, Nondriver ID 2026-07-15, prior Full License 2025-07-10, traffic conviction 2026-09-11, valid privileges and no alcohol event. Assuming established completed permit history and ordinary qualifications: permit eligible 2026-12-08; Intermediate future 2027-03-12; Full (21+) 2027-06-21. Preserve the equivalent nonchemical-revocation regression. Existing fixture expiration dates are representative, not supplied facts. If explicit permit history becomes necessary, update fixtures with actual established history rather than silently inferring it from Full License possession.
+- Add one day after the full six- or twelve-calendar-month lookback; do not add a day to birthdays, reinstatement, or existing permit-hold rule indiscriminately. Age 21 exempts all GDL requirements, not independent licensing/reinstatement requirements. Eligible 18–20 applicants may use direct Full License without permit/Intermediate when applicable lookbacks are satisfied; Intermediate alternative may remain available earlier. Completed 182-day history carries forward when established. Preserve 40 hours/10 night requirements where applicable.
+- Distinguish current privilege, credential validity, historical completion, renewal, return after reinstatement, and new issuance/retesting. Nonchemical revocation requires retesting; do not automatically treat chemical refusal as requiring a retest. Resolve open policy questions before encoding a definitive result; flag uncertainty or require relevant verified facts. Never invent DOR confirmation.
+- Required applicable controlling facts cannot be blank or silently defaulted. Unanswered != No. Keep three privilege statuses only; Nondriver ID is a credential, not a privilege status. No duplicate point-verification question. Preserve user's traffic and alcohol Yes/No wording, immediate date fields and DOR confirmation help; don't classify convictions for applicants.
+- Preserve full calculator features: responsive cards, Applicant Overview, dashboard, timeline/calendar, light/dark and Focus switches in persistent nav, static Start Over and Print buttons, relevant DOR guidance and independent-site disclaimer. Do not add new visual features during Phase 1 unless necessary to correct accuracy/validation.
+- Applicant data stays local. Do not add analytics, backend, external requests, new runtime dependencies, or deploy without explicit approval. Do not assert official DOR endorsement, WCAG conformance, or legal certainty.
+
+## Engineering workflow
+1. Use Git with a clean baseline commit and a separate branch per corrective milestone. Do not discard unrelated changes. Keep prior evidence as historical, not live verification.
+2. Write independently reasoned expected-result fixtures before fixes. Preserve golden tests, but if a fixture was invalid or contradicted verified policy, document the justification and add a regression; never weaken assertions just to pass.
+3. Maintain clean, well-structured, commented source. The authoritative engine is `gdl-engine/{gdl-engine,input-validation,rule-catalog,gdl-engine-v2}.js`. Regenerate the browser bundle and embedded HTML with `npm run build`; do not independently patch generated code. If architecture changes, update the build and parity tests together. Keep generated deployment artifacts in sync. Preserve one authoritative rule path.
+4. Run `npm test` and relevant audit/visible browser tests. Test statuses, dates, next actions, controlling requirements, missing inputs, UI/print consistency and source/bundle parity. Check dates in America/Chicago and additional time zones; use explicit calculation dates for repeatable fixtures. A passing generated matrix is not proof of legal accuracy.
+5. Update `PLANS.md` and the change log after each step, with finding IDs, rationale, files changed, test commands/results, known blockers and the next step. Stop for input only when an unresolved material policy or authorization prevents safe progress; continue independent fixes otherwise.
+6. Keep production release gated on independent policy review, comprehensive accessibility, real-device/browser acceptance, authorized staging security verification and deployment authorization. Report anything not tested honestly.

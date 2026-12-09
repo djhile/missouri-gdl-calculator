@@ -1,0 +1,16 @@
+{
+  "name": "missouri-gdl-calculator",
+  "version": "1.0.0-rc.1",
+  "private": true,
+  "description": "Missouri GDL Calculator Release Candidate 1",
+  "scripts": {
+    "test": "node --test gdl-engine/tests/*.test.js",
+    "build": "node gdl-engine/build-browser-bundle.js && python gdl-engine/build-deployment.py",
+    "audit:matrix": "node gdl-engine/audit-rc72.js",
+    "audit:calendar": "python gdl-engine/audit-calendar.py",
+    "test:browser:john": "python gdl-engine/tests/reapplication-browser.py",
+    "test:browser:acceptance": "python gdl-engine/tests/final-acceptance-browser.py",
+    "audit:ui": "python gdl-engine/audit-ui.py"
+  },
+  "engines": { "node": ">=22" }
+}

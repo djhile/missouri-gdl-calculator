@@ -1,0 +1,61 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const bundlePath = path.join(__dirname, '..', 'gdl-engine-v2.browser.js');
+const bundle = fs.readFileSync(bundlePath, 'utf8');
+
+function loadBrowserEngine() {
+  const context = { window: {}, Date, Set, Map, Object, Array, String, Number, Boolean, Math };
+  vm.runInNewContext(bundle, context, { filename: 'gdl-engine-v2.browser.js' });
+  return context.window.MissouriGDLEngineV2;
+}
+
+test('browser bundle exposes the structured engine and calculates reapplication scenario', () => {
+  const engine = loadBrowserEngine();
+  assert.equal(typeof engine.buildEligibility, 'function');
+  const date = value => new Date(`${value}T00:00:00`);
+  const result = engine.buildEligibility({
+    dob: date('2006-06-21'), asof: date('2026-11-05'),
+    credential: 'Nondriver ID', status: 'none',
+    credentialIssue: date('2026-07-15'), credentialExpiry: date('2029-07-15'),
+    priorHeld: 'Yes', priorCredentialType: 'Intermediate License',
+    priorCredentialIssue: date('2024-06-14'), priorLicenseExpiry: date('2029-10-05'),
+    trafficHistory: 'Yes', trafficDate: date('2026-09-11'),
+    alcoholHistory: 'No', hours40: 'Yes', night10: 'Yes'
+  });
+  assert.equal(result.canCalculate, true);
+  assert.equal(result.intermediate.dateISO, '2027-03-12');
+  assert.equal(result.full.dateISO, '2027-06-21');
+  assert.ok(result.baseline);
+});
+
+test('browser bundle blocks calculation when an applicable traffic date is missing', () => {
+  const engine = loadBrowserEngine();
+  const date = value => new Date(`${value}T00:00:00`);
+  const result = engine.buildEligibility({
+    dob: date('2006-06-21'), asof: date('2026-11-05'),
+    credential: 'None', status: 'none',
+    trafficHistory: 'Yes', trafficDate: null, alcoholHistory: 'No'
+  });
+  assert.equal(result.canCalculate, false);
+  assert.equal(result.permit.state, 'blocked');
+  assert.ok(result.validation.errors.some(error => error.field === 'trafficDate'));
+});
+
+test('live HTML renders structured checklists and does not add a separate points-confirmation field', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(path.join(__dirname,'..','..','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html'), 'utf8');
+  assert.match(html, /Have you received a Point Assessed Traffic Conviction in the past 12 months\?/);
+  assert.match(html, /Have you had an Alcohol Related Contact or Enforcement within the last 12 months\?/);
+  assert.match(html, /contact Missouri DOR to confirm your driving record/);
+  assert.match(html, /trafficAnswer\.appendChild\(\$\(\"trafficDateWrap\"\)\)/);
+  assert.match(html, /alcoholAnswer\.appendChild\(\$\(\"alcoholDateWrap\"\)\)/);
+  assert.doesNotMatch(html, /data-step=\"recordDates\"/);
+  assert.doesNotMatch(html, /When did those events occur\?/);
+  assert.match(html, /function renderStructuredRequirements\(structured\)/);
+  assert.match(html, /Affects projected eligibility date/);
+  assert.doesNotMatch(html, /trafficPointsAssessed|confirmPointsAssessed|pointsConfirmation/);
+});

@@ -1,0 +1,20 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+artifacts/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Local applicant records, audit captures and generated output
+/local-records/
+/evidence/
+/Missouri_GDL_Codex_Handoff.zip
+/deployment/
+/_site/
+/test-results/
+/playwright-report/
+*.bak
+*.tmp
