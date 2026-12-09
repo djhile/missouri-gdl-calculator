@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parents[2]
 base={'dob':'2006-06-21','asof':'2026-12-08','credential':'Nondriver ID','credentialIssue':'2026-07-15','credentialExpiry':'2029-07-15','priorHeld':'Yes','priorCredentialType':'Full License','priorCredentialIssue':'2025-07-10','priorLicenseExpiry':'2027-06-21','privilegeStatus':'none','trafficHistory':'Yes','traffic':'2026-09-11','alcoholHistory':'No'}
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'],timeout=8000)
-    for filename in ['Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html']:
+    for filename in [os.environ.get('GDL_TEST_HTML','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html')]:
         page=browser.new_page(viewport={'width':390,'height':844}); errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.set_content((root/filename).read_text(encoding='utf-8'),wait_until='domcontentloaded',timeout=8000)
         def calculate(values):

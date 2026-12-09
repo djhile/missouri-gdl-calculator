@@ -2,6 +2,15 @@
 
 Independent Missouri GDL eligibility calculator. Release Candidate 1 continues development from the audited Full RC7.2 baseline. Production release and major visual changes remain on hold. See the [milestone log](PLANS.md) and [eligibility decision table](ELIGIBILITY_DECISIONS.md).
 
+## Development preview
+
+- [Public repository](https://github.com/djhile/missouri-gdl-calculator) and [Pages preview](https://djhile.github.io/missouri-gdl-calculator/).
+- Pushes and pull requests run tests and validate the reproducible build. A successful push to `main` deploys only `index.html`, followed by an HTTPS browser smoke test. See [workflow status](https://github.com/djhile/missouri-gdl-calculator/actions/workflows/preview.yml).
+- `npm run build` produces `deployment/index.html` with a script-hash Content Security Policy and a no-referrer policy in HTML. The workflow uploads only that entry point. GitHub Pages does not apply the generated custom response-header manifests. In particular, the HTML policy cannot enforce `frame-ancestors` or replace response headers such as `Permissions-Policy`.
+- The calculator requires no server for applicant inputs. The only persistent setting in the application is the theme preference. Raw records and audit captures remain local. Public fixtures use synthetic dates. The browser smoke test checks for unexpected requests through its questionnaire and edit flows.
+
+Use a feature branch and open a pull request. Check the regression suite, bundle regeneration and browser results before merging. To roll back a preview change, revert it on a branch and merge after the same checks. `rc1-baseline` identifies the reviewed source import.
+
 ## Getting started (Windows or other local desktop)
 
 1. Extract this archive to a project folder. Install Git, Node.js 22+ and Python 3 (Python is needed for the build/deployment and browser/oracle tests). On Windows ensure `python` resolves to Python 3; use `py -3` manually if needed or configure the command in your environment.
@@ -16,7 +25,7 @@ Independent Missouri GDL eligibility calculator. Release Candidate 1 continues d
 - `PLANS.md`: phased corrective plan and progress log.
 - `Missouri_GDL_RC72_Accuracy_and_UX_Audit.md`: current prioritized audit (read first).
 - `gdl-engine/`: authoritative modular calculation engine, input validation, provenance catalog, generated browser bundle, build scripts and tests.
-- `evidence/`: frozen audit results plus fresh handoff checks.
+- The original archive and raw evidence are retained in the local workspace. The published audit and blueprint contain edited historical summaries.
 - `Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html`: full standalone HTML, including the generated engine and presentation logic.
 - `ELIGIBILITY_DECISIONS.md`: sourced rules, expected outcomes, fixture references and open policy questions.
 - Root blueprint, release notes, acceptance checklist: historical development context; latest audit and `PLANS.md` take precedence on schedule.

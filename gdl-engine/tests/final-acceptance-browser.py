@@ -2,12 +2,20 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
-HTML=Path(__file__).resolve().parents[2]/'Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html'
+ROOT=Path(__file__).resolve().parents[2]
+HTML=ROOT/os.environ.get('GDL_TEST_HTML','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html')
+URL=os.environ.get('GDL_TEST_URL')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     page=browser.new_page(viewport={'width':390,'height':844},reduced_motion='reduce',timezone_id='America/Chicago');page.set_default_timeout(4000)
     errors=[];requests=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('request',lambda r:requests.append(r.url))
-    page.set_content(HTML.read_text(encoding='utf-8'),wait_until='domcontentloaded')
+    if URL:
+        response=page.goto(URL,wait_until='domcontentloaded')
+        assert response and response.ok and page.url.startswith('https://')
+        assert 'Release Candidate 1' in page.title()
+        assert page.locator('meta[http-equiv="Content-Security-Policy"]').count()==1
+    else:
+        page.set_content(HTML.read_text(encoding='utf-8'),wait_until='domcontentloaded')
     def click(s): page.locator(s).click()
     def next_step(): click('#questionNext')
     def answer(field,value): click(f'[data-history="{field}"][data-value="{value}"]')
@@ -28,5 +36,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Edit Alcohol-related contact?',exact=True).click();page.locator('.overview-item.is-editing select').select_option('No');assert page.locator('#alcohol').input_value()=='';wait_result();print('PASS: Overview privilege and alcohol edits, dependent answer clearing.')
     page.get_by_role('button',name='Edit Date of birth',exact=True).click();click('#resetBtn');page.wait_for_timeout(250);assert page.locator('#dob').input_value()=='';assert page.evaluate('window.__gdlStructuredResult') is None;assert page.locator('.overview-item.is-editing').count()==0;assert page.locator('#questionFlow').is_visible();print('PASS: Start Over clears edit state and results.')
     fill_applicant('2007-06-14');next_step();answer('trafficHistory','No');answer('alcoholHistory','No');next_step();choose('privilegeStatus','none');next_step();choose('credential','None');next_step();wait_result();assert page.evaluate('window.__gdlStructuredResult.next.name')=='Full License (Under 21)';assert not page.locator('#questionFlow').is_visible();print('PASS: adult direct path through actual questionnaire.')
-    assert not errors,errors;assert not requests,requests;print('PASS: no uncaught errors or network requests during tested flows.')
+    assert not errors,errors
+    assert requests==([URL] if URL else []),requests
+    print('PASS: no uncaught errors or application network requests during tested flows.')
     browser.close()
