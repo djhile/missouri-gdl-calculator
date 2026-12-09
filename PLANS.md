@@ -13,6 +13,8 @@ Full RC7.2 unchanged; original 66 tests are baseline regression coverage. See au
 ## Phase 2 — transaction-aware framework
 Resolve remaining policy questions in audit §3, establish credential state and verified permit completion, distinguish ordinary renewal, return, retest, graduation and direct adult routes. Evaluate earliest available credential and earliest Full separately, with optional paths clearly labeled. Unknown controlling facts require answers or DOR review. Preserve existing owner-confirmed decisions. Work on independent pieces while awaiting clarification.
 
+The [implementation plan](PHASE_2_PLAN.md) defines the migration order and test gates. The first two characterization tests cover distinct dates for the earliest credential and Full License, and same-day age-21 reinstatement and retest. The existing eligibility engine is unchanged.
+
 ## Phase 3 — streamlined questionnaire and unified results
 Four sections: applicant, credential, privilege, driving record; inline dependent questions and single normalized state/validator for wizard and Overview. Retain full planning interface; reduce redundancy. Verify all edit, reset, Back, Skip, conditional-input and print flows.
 
@@ -40,3 +42,11 @@ Resume only when accuracy gates are satisfied. Accessibility, cross-browser and 
 - Corrected two impossible historical inputs. The older reapplication duplicate now uses the confirmed prior Full License and December 8 calculation date. A future-lookback fixture now issues the permit on the 15th birthday. Updated one legacy revoked-Intermediate fixture’s Full date from September 5 to October 5, 2028 because the inputs establish no valid Intermediate for early graduation. Kept its reinstatement, lookback and retest checks.
 - All 77 tests passed in America/Chicago, UTC and America/Los_Angeles using VS Code’s bundled Node 20.19. The independent .NET oracle reported 179,712 calendar comparisons with zero mismatches. The matrix found zero source/bundle mismatches, exceptions, premature projected issuances, or controlling lookbacks on held stages across 34,320 cases. It retains 280 cases with Intermediate later than Full. Local Chrome verified the reapplication applicant’s questionnaire and print and the stale credential edit. Python Playwright suites were unavailable on this host.
 - **Next:** Review the unresolved DOR questions and credential/retest facts in the decision table, then implement transaction-aware renewal, return, reapplication and direct-adult pathways. The public release remains on hold.
+
+### GitHub baseline and public preview — December 9, 2026
+
+- The owner authorized a public RC1 development preview. Formal production acceptance remains on hold. The reviewed import is on `main` and tagged `rc1-baseline`.
+- Original applicant dates, archive and raw audit captures were kept local. Public fixtures use synthetic equivalents. The 77 public tests and seven private reapplication checks passed. Rebuilding the browser bundle and standalone HTML reproduced both files byte for byte.
+- The Pages pull request added branch and pull request checks, the independently built `index.html`, a preview and privacy notice, and an HTTPS smoke test. The first CI attempt passed regression and build checks but failed to install browser dependencies on Ubuntu 26.04. The workflow now pins Ubuntu 24.04 for Playwright compatibility.
+- The browser command was aligned with the public fixture name. Browser waits use visible result state so the tests run under the same script-hash policy as the deployed app. Reapplication, questionnaire, Overview edits, timeline, calendar and print checks passed. The published page returned the RC1 title and privacy notice over HTTPS, and live Chromium checks passed at 390px and 1280px without application network requests. [Pages deployment run](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48427799950)
+- Phase 2 adds a transaction implementation plan, eight tracked policy questions and two characterization tests. The 79-test suite passed in America/Chicago, UTC and America/Los_Angeles. Renewal, return, permit credit and other unresolved policy remain open.

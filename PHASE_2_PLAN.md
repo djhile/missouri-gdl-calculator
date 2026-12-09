@@ -1,0 +1,22 @@
+# Phase 2 transaction-aware eligibility
+
+[Phase 2 tracker](https://github.com/djhile/missouri-gdl-calculator/issues/2)
+
+## Objective
+
+Preserve the verified RC1 results while separating credential validity, driving privilege, creditable history and examination obligations. Resolve a candidate's transaction before evaluating its policy gates. The public preview remains on the verified main branch while development proceeds on a feature branch.
+
+## Implementation order
+
+1. **Applicant facts.** Extend the existing normalized input contract with independent credential status, dated privilege status, confirmed permit completion, and outstanding examination facts. Represent missing, confirmed and explicit negative responses separately. Keep printed issue and expiration, effective validity, projected restoration and actual restoration as separate dates. Require a fact only if it changes an available pathway. Keep the three existing privilege choices and the existing traffic and alcohol questions.
+2. **Validation.** Use one applicability and chronology validator for wizard, Overview and the calculation boundary. A branch that lacks controlling facts should return input errors or a DOR-review result. Preserve currently working chronology checks, dependent-answer invalidation and age exemptions. Keep the exact reapplication fixture local and a synthetic equivalent in CI.
+3. **Transaction candidates.** Classify first issuance, ordinary renewal, GDL graduation, return after suspension or chemical revocation, new issuance after nonchemical revocation, direct adult Full issuance, Nondriver ID transition and expiration-related retesting. Chemical and nonchemical classifications describe the reported loss. Credential return or reapplication is a separate decision. Once actual reinstatement is reported, preserve independent document and examination facts.
+4. **Rule evaluation.** Reuse the authoritative date and requirement helpers. Evaluate each candidate on its own application date, with source rule IDs and applicability. Apply confirmed issuance lookbacks, age thresholds and established permit credit where appropriate. Keep the 184-day retest deadline separate from effective Intermediate validity. Reassess expiration against the projected transaction date if a credential would remain unrenewed. Refer unresolved transactions to DOR review.
+5. **Pathway resolution.** Select earliest supported credential and earliest supported Full License independently. Keep an earlier available Intermediate alternative and label it optional when direct Full issuance is available. Distinguish reported current credentials, conditional prospects, unavailable pathways and mandatory next actions. Show which input or prerequisite controls each result.
+6. **Presentation.** Return typed transaction results from the existing entry point. Convert Overview, dashboard, cards, timeline, calendar and print to the same result rather than recalculating dates or statuses in adapters. Preserve layout and controls until Phase 3.
+
+## Policy and acceptance
+
+The [policy decision table](ELIGIBILITY_DECISIONS.md) is the source register for unresolved questions. Keep the current confirmed lookback next-day convention, age-21 exemption, direct adult route, nonchemical retest and established permit completion. Cover first issuance, graduation, expiration thresholds and confirmed reapplication with independent expected results before migrating logic. Add uncertainty fixtures for each unresolved branch, plus edit and reset tests for any new conditional facts. Compare source and bundle payloads and verify printed and visible results through the questionnaire and Overview.
+
+Begin implementation with characterization fixtures and normalized fact boundaries that do not decide renewal, return, or permit-credit policy. Review DOR responses before implementing those transaction rules.
