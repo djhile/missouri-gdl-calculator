@@ -26,3 +26,10 @@ Develop the full, independent Missouri GDL Calculator with accuracy first. The R
 4. Run `npm test` and relevant audit/visible browser tests. Test statuses, dates, next actions, controlling requirements, missing inputs, UI/print consistency and source/bundle parity. Check dates in America/Chicago and additional time zones; use explicit calculation dates for repeatable fixtures. A passing generated matrix is not proof of legal accuracy.
 5. Update `PLANS.md` and the change log after each step, with finding IDs, rationale, files changed, test commands/results, known blockers and the next step. Stop for input only when an unresolved material policy or authorization prevents safe progress; continue independent fixes otherwise.
 6. Keep production release gated on independent policy review, comprehensive accessibility, real-device/browser acceptance, authorized staging security verification and deployment authorization. Report anything not tested honestly.
+
+## Public development preview
+
+- The owner authorized the public RC1 development preview via GitHub Pages. Keep the RC1 notice, official-source links and local-processing behavior. Production release requires separate authorization.
+- Create a feature branch for significant milestones. Keep commits descriptive and scoped. Check the full regression suite, reproducible build and applicable visible browser flows before merging into main. Never force-push. The `rc1-baseline` tag anchors the reviewed import. Revert published changes with a new commit if rollback is needed.
+- Review the staged files and history before pushing. Keep actual applicant records, source archives, unreviewed audit captures, secrets, local paths and browser artifacts out of Git, Actions artifacts and issues. Use synthetic public fixtures to preserve eligibility gates and maintain exact applicant regressions locally. Adding a software license requires owner approval.
+- Preserve rules with source provenance and document any new policy interpretation. Report the objective, files changed, calculation effects, actual tests, Git and deployment status, open decisions and next step after each milestone.
