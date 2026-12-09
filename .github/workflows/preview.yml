@@ -40,7 +40,7 @@ jobs:
       - name: Install browser test dependencies
         run: |
           python -m pip install -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
+          python -m playwright install --only-shell chromium
       - name: Verify browser questionnaire and generated preview
         env:
           GDL_TEST_HTML: deployment/index.html
@@ -94,5 +94,6 @@ jobs:
           GDL_TEST_URL: ${{ needs.deploy.outputs.page_url }}
         run: |
           python -m pip install -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
+          python -m playwright install --only-shell chromium
           python gdl-engine/tests/final-acceptance-browser.py
+          GDL_TEST_WIDTH=1280 python gdl-engine/tests/final-acceptance-browser.py
