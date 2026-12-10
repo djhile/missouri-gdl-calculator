@@ -1,6 +1,6 @@
 """Create a static deployment artifact and a host-neutral security-header manifest."""
 from pathlib import Path
-import base64,hashlib,json,re
+import base64,hashlib,json,os,re
 root=Path(__file__).resolve().parent.parent
 app=root/'Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html'
 html=app.read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>',html,re.S)
@@ -11,6 +11,11 @@ headers={'Content-Security-Policy':"default-src 'none'; script-src "+' '.join(ha
 # CSP directives in the document, before any style or script is evaluated.
 meta_policy = headers['Content-Security-Policy'].replace("; frame-ancestors 'none'", '')
 meta = f'<meta http-equiv="Content-Security-Policy" content="{meta_policy}">\n<meta name="referrer" content="no-referrer">'
+commit = os.environ.get('GITHUB_SHA')
+if commit:
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('Invalid GitHub build commit')
+    meta += f'\n<meta name="gdl-build-commit" content="{commit}">'
 assert html.count('<head>') == 1, 'Review document head before building'
 out=root/'deployment';out.mkdir(exist_ok=True)
 (out/'index.html').write_bytes(html.replace('<head>', '<head>\n'+meta, 1).encode('utf-8'))

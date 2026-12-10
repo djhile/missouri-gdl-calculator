@@ -1,0 +1,93 @@
+const { parseApplicantDate } = require('./input-validation');
+
+const actionable = new Set(['eligible', 'future', 'conditional']);
+const transactionNames = { ordinary_renewal: 'Renew', credential_return: 'Recover' };
+
+function transactionMilestone(stage, candidate, facts) {
+  const isReturn = candidate.type === 'credential_return';
+  const verb = transactionNames[candidate.type];
+  const conditional = candidate.state === 'conditional';
+  const actionLabel = conditional ? `Conditional ${isReturn ? 'return' : 'renewal'}`
+    : candidate.state === 'future' ? 'Renewal window opens'
+      : isReturn ? 'Eligible for return' : 'Eligible to renew';
+  const requirements = [{
+    id: 'TRANSACTION-NO-LOOKBACK', title: 'GDL issuance lookbacks do not apply',
+    status: 'not_applicable', explanation: 'This candidate is for the existing license.',
+    sourceRuleIds: candidate.sourceRuleIds
+  }];
+  if (facts.privilege.expectedReinstatementDate) requirements.push({
+    id: 'TRANSACTION-REINSTATEMENT', title: 'Confirm actual full reinstatement',
+    status: 'pending', explanation: 'The expected date is a projection.',
+    dueDate: parseApplicantDate(facts.privilege.expectedReinstatementDate), isControlling: true
+  });
+  if (candidate.surrenderNondriverId) requirements.push({
+    id: 'TRANSACTION-SURRENDER-ID', title: 'Surrender the Nondriver ID',
+    status: 'pending', explanation: 'Surrender is required before the license can be returned or renewed.'
+  });
+  return {
+    ...stage, name: stage.baselineName, nextLabel: `${verb} ${stage.baselineName}`,
+    actionLabel, transactionType: candidate.type, state: candidate.state,
+    dateISO: candidate.dateISO, date: parseApplicantDate(candidate.dateISO),
+    reason: `${conditional ? 'Complete the applicable conditions before you can' : 'You can'} ${isReturn ? 'recover' : 'renew'} your existing ${stage.baselineName}.` +
+      (candidate.deadline ? ` The ordinary renewal deadline is ${candidate.deadline}.` : ''),
+    requirements, previousCredentialStatus: undefined
+  };
+}
+
+function reviewMilestone(stage) {
+  const reason = 'Confirm with Missouri DOR whether this credential can be returned or renewed and whether a new application or exams are required.';
+  return { ...stage, dateISO: null, date: null, state: 'blocked', actionLabel: 'Additional information required',
+    reason, requirements: [{ id: 'TRANSACTION-REVIEW', title: 'Confirm the licensing transaction', status: 'review', explanation: reason }] };
+}
+
+function buildPresentation(stages, transactions, facts, applicantStatus) {
+  const recovery = transactions.credentialReturn;
+  const candidates = [recovery, recovery?.renewalAfterReinstatement, transactions.ordinaryRenewal].filter(Boolean);
+  const additional = [];
+  const milestones = stages.map(stage => {
+    const prior = facts.previousCredential;
+    if (stage.baselineName === 'Instruction Permit' && facts.credential?.type === 'Nondriver ID' &&
+        prior?.type === 'Instruction Permit' && prior.concurrentPermitValid === true &&
+        applicantStatus.credentialStatus === 'valid') {
+      return { ...stage, state: 'current', dateISO: prior.issueDate, date: parseApplicantDate(prior.issueDate),
+        actionLabel: 'Currently valid', requirements: [],
+        reason: 'The reported noncommercial permit remains valid alongside the Nondriver ID.' };
+    }
+    const related = candidates.filter(candidate => candidate.credentialType === stage.baselineName);
+    const available = related.find(candidate => candidate.dateISO && actionable.has(candidate.state));
+    if (available) {
+      const action = transactionMilestone(stage, available, facts);
+      if (stage.state !== 'current') return action;
+      additional.push(action);
+    }
+    const expired = facts.credential?.effectiveExpirationDate < facts.asOfDate;
+    if (stage.state !== 'current' && stage.state !== 'blocked' && !transactions.reapplication &&
+        related.some(candidate => candidate.state === 'review' &&
+          (candidate.type === 'credential_return' || expired))) return reviewMilestone(stage);
+    const issuanceLabel = transactions.reapplication ? 'Reapply for'
+      : stage.baselineName === 'Full License' && facts.credential?.type === 'Intermediate License' ? 'Graduate to'
+        : 'Apply for';
+    return {
+      ...stage,
+      actionLabel: stage.state === 'current' ? 'Currently valid'
+        : stage.state === 'completed' ? 'Previously completed'
+          : stage.state === 'not-applicable' ? 'Not required'
+            : stage.state === 'blocked' ? 'Additional information required'
+              : stage.state === 'eligible' ? 'Eligible to apply' : 'Projected eligibility',
+      nextLabel: `${issuanceLabel} ${stage.name}`
+    };
+  });
+  const [permit, intermediate, full] = milestones;
+  const earliestFull = full.dateISO && actionable.has(full.state) ? full
+    : additional.find(item => item.baselineName === 'Full License') || null;
+  if (earliestFull && intermediate.dateISO > earliestFull.dateISO && actionable.has(intermediate.state) &&
+      intermediate.transactionType === undefined) {
+    intermediate.optional = true;
+    intermediate.actionLabel = 'Optional Intermediate pathway';
+  }
+  const next = [...milestones, ...additional].filter(stage => !stage.optional && stage.dateISO && actionable.has(stage.state))
+    .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || Number(Boolean(b.transactionType)) - Number(Boolean(a.transactionType)))[0] || null;
+  return { permit, intermediate, full, next, earliestFull, additional };
+}
+
+module.exports = { buildPresentation };

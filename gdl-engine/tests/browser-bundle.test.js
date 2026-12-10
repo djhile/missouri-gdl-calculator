@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const { buildEligibility } = require('../gdl-engine-v2');
 
 const bundlePath = path.join(__dirname, '..', 'gdl-engine-v2.browser.js');
 const bundle = fs.readFileSync(bundlePath, 'utf8');
@@ -45,6 +46,34 @@ test('browser bundle blocks calculation when an applicable traffic date is missi
   assert.ok(result.validation.errors.some(error => error.field === 'trafficDate'));
 });
 
+test('browser bundle exposes the same independent applicant facts as Node', () => {
+  const input = {
+    dob: '1998-01-10', asof: '2026-12-08', status: 'none',
+    credential: 'Full License', credentialIssue: '2024-01-10', credentialExpiry: '2030-01-10',
+    credentialValidity: 'invalid', actualReinstatementDate: '2026-12-01', outstandingRetest: 'Yes'
+  };
+  const browser = loadBrowserEngine().buildEligibility(input);
+  const node = buildEligibility(input);
+  assert.equal(browser.canCalculate, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(browser.applicantFacts)), node.applicantFacts);
+  assert.equal(JSON.stringify(browser.transactions), JSON.stringify(node.transactions));
+  assert.deepEqual(JSON.parse(JSON.stringify(browser.applicantStatus)), node.applicantStatus);
+});
+
+test('Node and browser agree on post-restoration issuance and examination timing', () => {
+  const input = {
+    dob: '2007-01-15', asof: '2026-12-08', activeLoss: 'No', credential: 'Full License',
+    credentialIssue: '2025-02-01', credentialExpiry: '2028-01-15', credentialValidity: 'valid',
+    actualReinstatementDate: '2026-12-01', reinstatementFrom: 'nonchemical_revocation',
+    permitCompletion: 'Yes', trafficHistory: 'Yes', trafficDate: '2026-09-09', alcoholHistory: 'No',
+    writtenExamCompletedDate: '2026-08-01', skillsExamCompletedDate: '2026-10-01'
+  };
+  const browser = loadBrowserEngine().buildEligibility(input);
+  const node = buildEligibility(input);
+  assert.equal(browser.canCalculate, true);
+  assert.equal(JSON.stringify(browser.transactions.reapplication), JSON.stringify(node.transactions.reapplication));
+});
+
 test('live HTML renders structured checklists and does not add a separate points-confirmation field', () => {
   const fs = require('node:fs');
   const html = fs.readFileSync(path.join(__dirname,'..','..','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html'), 'utf8');
@@ -58,4 +87,21 @@ test('live HTML renders structured checklists and does not add a separate points
   assert.match(html, /function renderStructuredRequirements\(structured\)/);
   assert.match(html, /Affects projected eligibility date/);
   assert.doesNotMatch(html, /trafficPointsAssessed|confirmPointsAssessed|pointsConfirmation/);
+});
+
+test('browser and Node share scoped credential validation and independent order review', () => {
+  const input = {
+    dob: '2007-01-15', asof: '2026-12-08', activeLoss: 'No', credential: 'Full License',
+    credentialIssue: '2025-02-01', credentialExpiry: '2027-01-15',
+    trafficHistory: 'No', alcoholHistory: 'No',
+    examinationOrders: [{ transaction: 'ordinary_renewal', credentialType: 'Full License',
+      reason: 'Independent DOR order', components: ['vision'] }]
+  };
+  const browser = loadBrowserEngine().buildEligibility(input);
+  const node = buildEligibility(input);
+  assert.equal(browser.canCalculate, true);
+  assert.equal(JSON.stringify(browser.validation), JSON.stringify(node.validation));
+  assert.equal(JSON.stringify(browser.transactions), JSON.stringify(node.transactions));
+  assert.equal(browser.full.dateISO, null);
+  assert.equal(browser.applicantStatus.primary, 'Not determined');
 });

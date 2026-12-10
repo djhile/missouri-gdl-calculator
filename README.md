@@ -5,6 +5,8 @@ Independent Missouri GDL eligibility calculator. Release Candidate 1 continues d
 ## Development preview
 
 - [Public repository](https://github.com/djhile/missouri-gdl-calculator) and [Pages preview](https://djhile.github.io/missouri-gdl-calculator/).
+- The Phase 2.5 development preview identifies RC1 on screen, in Focus Mode, and in printed reports. It includes the confirmed functional integration and retains explicit review states for unresolved policy.
+- The build records its Git commit in the generated page. The Pages workflow compares the live HTTPS document hash with the verified artifact, including the embedded engine. The [previous public RC1 checkpoint](https://github.com/djhile/missouri-gdl-calculator/tree/rc1-preview-before-phase25) is tagged for rollback through the normal reviewed release workflow.
 - Pushes and pull requests run tests and validate the reproducible build. A successful push to `main` deploys only `index.html`, followed by an HTTPS browser smoke test. See [workflow status](https://github.com/djhile/missouri-gdl-calculator/actions/workflows/preview.yml).
 - `npm run build` produces `deployment/index.html` with a script-hash Content Security Policy and a no-referrer policy in HTML. The workflow uploads only that entry point. GitHub Pages does not apply the generated custom response-header manifests. In particular, the HTML policy cannot enforce `frame-ancestors` or replace response headers such as `Permissions-Policy`.
 - The calculator requires no server for applicant inputs. The only persistent setting in the application is the theme preference. Raw records and audit captures remain local. Public fixtures use synthetic dates. The browser smoke test checks for unexpected requests through its questionnaire and edit flows.
@@ -16,11 +18,14 @@ Use a feature branch and open a pull request. Check the regression suite, bundle
 1. Extract this archive to a project folder. Install Git, Node.js 22+ and Python 3 (Python is needed for the build/deployment and browser/oracle tests). On Windows ensure `python` resolves to Python 3; use `py -3` manually if needed or configure the command in your environment.
 2. Open this folder in Codex or your editor. The original ZIP is the audited baseline for comparison.
 3. Run `npm test`. The original handoff contains 66 tests and RC1 contains 77. Use `node gdl-engine/build-browser-bundle.js` to regenerate the standalone HTML and browser bundle.
-4. For browser tests: `python -m pip install -r requirements-dev.txt` and `python -m playwright install chromium`. Use a virtual environment if preferred. Optionally set `CHROMIUM_PATH` to an existing Chromium binary. `npm run test:browser:john` and `npm run test:browser:acceptance` exercise the current full application. Other browser tests are in `gdl-engine/tests/` and can be invoked with Python. The deployment security test normally serves local HTTP; `--offline` checks only a subset of CSP. Neither establishes staging security. Some historic suites may require further environment setup. Inspect any failures rather than weakening tests.
+4. For browser tests: `python -m pip install -r requirements-dev.txt` and `python -m playwright install chromium`. Use a virtual environment if preferred. Optionally set `CHROMIUM_PATH` to an existing Chromium binary. `npm run test:browser:reapplication` and `npm run test:browser:acceptance` exercise the current full application. Other browser tests are in `gdl-engine/tests/` and can be invoked with Python. The deployment security test normally serves local HTTP; `--offline` checks only a subset of CSP. Neither establishes staging security. Some historic suites may require further environment setup. Inspect any failures rather than weakening tests.
 5. Run `npm run audit:matrix` (JSON output), `npm run audit:calendar`, and `npm run audit:ui`. The audit probes intentionally expose known issues; a flag is not necessarily a confirmed legal defect. Archived evidence lives in `evidence/`.
 6. Open `Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html` in a browser for a local preview.
 
 ## Code map
+
+- [Phase 2.5 question applicability](QUESTION_APPLICABILITY.md) and [integration plan](PHASE_2_PLAN.md) describe the functional integration in the draft branch. The live development preview continues to serve main.
+- With Python Playwright and Chromium available, run `python gdl-engine/tests/phase25-browser.py` for visible-control transaction journeys, responsive checks, and the public synthetic reapplication. CI also runs the existing questionnaire and print tests.
 - `AGENTS.md`: durable coding instructions and owner-confirmed policy guardrails.
 - `PLANS.md`: phased corrective plan and progress log.
 - `Missouri_GDL_RC72_Accuracy_and_UX_Audit.md`: current prioritized audit (read first).

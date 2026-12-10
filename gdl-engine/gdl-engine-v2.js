@@ -11,15 +11,16 @@
  * remain distinct in rule-catalog.js.
  */
 const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
-const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, parseApplicantDate } = require('./input-validation');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
-function isoDate(value) {
-  if (!value) return null;
-  const d = value instanceof Date ? value : new Date(`${value}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
+const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
+const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
+const { evaluateCredentialReturn } = require('./credential-return');
+const { deriveApplicantStatus } = require('./applicant-status');
+const { evaluateExaminations, evaluateIndependentOrders } = require('./examination-results');
+const { buildPresentation } = require('./eligibility-presentation');
+
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
   if (originalState === 'current' || originalState === 'completed' || originalState === 'not-applicable') return originalState;
@@ -46,8 +47,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
   const base = raw.base || asof;
   const out = [];
-  const priorPermitCompleted = ['Intermediate License','Full License'].includes(input.credential) ||
-    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && ['Intermediate License','Full License'].includes(input.priorCredentialType));
+  const priorPermitCompleted = raw.permitStageCompleted;
   const permitDate = input.credential === 'Instruction Permit' ? input.credentialIssue :
     (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit' ? input.priorCredentialIssue : input.permitDate);
   const evaluationDate = stageDate || base;
@@ -74,7 +74,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
     const minAge=addYears(input.dob,16);
     const ageAtBase=compareDate(stageDate || base,minAge)>=0;
     add('INTERMEDIATE-MINIMUM-AGE','Minimum age / applicable age pathway',ageAtBase?'met':'pending',ageAtBase?'The applicant has reached the standard age-16 threshold.':'The applicant has not yet reached age 16. For ages 18–20, the separate DOR-confirmed administrative pathway is recognized by the calculator.',{actual:isoDate(base),required:isoDate(minAge),dueDate:minAge,isControlling:compareDate(stageDate || base, minAge)===0,sourceRuleIds:['GDL-INTERMEDIATE-AGE-16','GDL-INTERMEDIATE-AGE-18-20']});
-    if (priorPermitCompleted) add('INTERMEDIATE-PRIOR-PERMIT','Previously completed permit stage','met','Prior Intermediate or Full License history carries forward; the permit holding period is not restarted.',{sourceRuleIds:['GDL-PERMIT-HISTORY-CARRIES']});
+    if (priorPermitCompleted) add('INTERMEDIATE-PRIOR-PERMIT','Previously completed permit stage','met','Completed permit history carries forward; the permit holding period is not restarted.',{sourceRuleIds:['GDL-PERMIT-HISTORY-CARRIES']});
     else if (permitDate) { const due=addDays(permitDate,182); const status=applicableDateStatus(due); add('INTERMEDIATE-182-DAY-HOLD','182-day permit holding period',status,status==='met'?'The required permit holding period has elapsed.':'The required permit holding period remains in progress.',{actual:isoDate(permitDate),required:'182 days',unit:'days',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-PERMIT-HOLD-182']}); }
     if (input.credential==='Instruction Permit' || (input.credential==='Nondriver ID' && input.priorCredentialType==='Instruction Permit')) {
       for (const [field,id,title] of [['hours40','INTERMEDIATE-40-HOURS','40 supervised driving hours'],['night10','INTERMEDIATE-10-NIGHT-HOURS','10 nighttime driving hours']]) { const answer=input[field]; const status=answer==='Yes'?'met':'not_met'; add(id,title,status,answer==='Yes'?'The applicant reports this requirement is complete.':'The applicant reports this requirement is not yet complete.',{actual:answer,required:'Yes',isControlling:answer!=='Yes',sourceRuleIds:['GDL-INTERMEDIATE-TRAINING-40-10']}); }
@@ -132,6 +132,7 @@ function blockedResult(validation) {
     'No eligibility date is calculated until every applicable question is answered with valid information.', requirements: reqs });
   return {
     valid: false, canCalculate: false, validation,
+    applicantStatus: { primary: 'Not determined', credentialStatus: 'not_determined', indicators: ['Required information'] },
     permit: blocked('Instruction Permit'),
     intermediate: blocked('Intermediate License'),
     full: blocked('Full License (Under 21)'),
@@ -141,24 +142,7 @@ function blockedResult(validation) {
 }
 
 function buildEligibility(input = {}) {
-  input = {...input};
-  if(input.credential==='None'){input.credentialIssue=null;input.credentialExpiry=null;}
-  if(input.credential!=='Nondriver ID'||input.priorHeld!=='Yes'){input.priorCredentialType='';input.priorCredentialIssue=null;input.priorLicenseExpiry=null;}
-  if(input.status==='none')input.restoreDate=null;
-  if(input.status!=='revoked')input.chemicalRefusal='';
-  if(input.trafficHistory==='No')input.trafficDate=null;
-  if(input.alcoholHistory==='No')input.alcoholDate=null;
-  if(input.credential!=='Instruction Permit'&&input.priorCredentialType!=='Instruction Permit'){input.permitDate=null;input.hours40='';input.night10='';}
-  for(const key of ['dob','asof','credentialIssue','credentialExpiry','priorCredentialIssue','priorLicenseExpiry','restoreDate','trafficDate','alcoholDate','permitDate']){
-    if (input[key]) {
-      const date = parseApplicantDate(input[key]) || new Date(NaN);
-      date.setHours(0, 0, 0, 0);
-      input[key] = date;
-    }
-  }
-  // Ignore stale history for a person already age 21; an absent answer is
-  // not treated as No, but as inapplicable.
-  if(!requiresGDLHistory(input)){input.trafficHistory='';input.alcoholHistory='';input.trafficDate=null;input.alcoholDate=null;}
+  input = normalizeApplicantInput(input);
   const validation = validateApplicantInput(input);
   if (!validation.valid) return blockedResult(validation);
 
@@ -170,14 +154,39 @@ function buildEligibility(input = {}) {
   const pointsApply = input.trafficHistory === 'Yes';
   const priorPermitDate = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit'
     ? input.priorCredentialIssue : null;
-  const calculationInput = { ...input, permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
+  const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
+    permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
+  const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation);
+  const transactions = {
+    ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation),
+    credentialReturn: evaluateCredentialReturn(applicantFacts, raw)
+  };
+  const conflictingEvidence = validation.controllingErrors.some(error => error.code === 'conflicting_evidence');
+  if ((validation.controllingErrors.length && ['eligible', 'future'].includes(transactions.ordinaryRenewal?.state)) ||
+      (conflictingEvidence && transactions.ordinaryRenewal?.reason === 'outstanding_retest')) {
+    transactions.ordinaryRenewal = { ...transactions.ordinaryRenewal, state: 'review', dateISO: null,
+      reason: 'credential_evidence_required' };
+  }
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
 
   const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
     const name = stage.name;
     const rules = sourceIdsForStage(name);
-    const requirements = buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
+    const requirements = stage.needsConfirmation
+      ? [requirement('CONFIRM-CONTROLLING-FACTS', 'Confirm required information', 'review', stage.reason)]
+      : buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
+    const examAssessment = evaluateExaminations(applicantFacts, {
+      baselineName: name, dateISO: isoDate(stage.date), state: stage.state
+    }, raw.retestingRequired);
+    if (examAssessment) requirements.push(requirement(
+      'EXAM-RESULTS-AT-ISSUANCE', 'Examination results on the issuance date',
+      examAssessment.state === 'results_valid' ? 'met' : 'review',
+      examAssessment.state === 'results_valid'
+        ? 'The supplied examination dates satisfy the timing check. The credential still must be issued.'
+        : 'Confirm or complete applicable examination results for this issuance date.',
+      { sourceRuleIds: examAssessment.sourceRuleIds }
+    ));
     (stage.state === 'current' || stage.state === 'completed' ? [] : stage.requirements).forEach((item, index) => requirements.push(requirement(
       `${name.toUpperCase().replace(/[^A-Z0-9]+/g,'-')}-GUIDANCE-${index+1}`,
       typeof item === 'string' ? item.split(/[.;]/)[0] : item.title || 'Additional licensing requirement',
@@ -191,6 +200,7 @@ function buildEligibility(input = {}) {
     return {
       name: name === 'Full License' ? ((stage.state === 'current' ? asof : stage.date) >= addYears(input.dob, 21) ? 'Full License (21+)' : 'Full License (Under 21)') : name, baselineName: name, date: stage.date || null, dateISO: isoDate(stage.date),
       state: statusForDate(stage.date, asof, stage.state),
+      examAssessment,
       reason: stage.reason,
       requirements: requirements.map(req => ({...req, metAtProjection: req.status === 'met' && !!req.dueDate && compareDate(req.dueDate, asof) > 0})),
       controllingDate: stage.date || null,
@@ -199,6 +209,20 @@ function buildEligibility(input = {}) {
   });
 
   const [permit, intermediate, full] = stages;
+  const assessment = applicantFacts.intendedIssuance
+    ? stages.find(stage => stage.baselineName === applicantFacts.intendedIssuance.credentialType)?.examAssessment
+    : full.examAssessment || intermediate.examAssessment || permit.examAssessment;
+  transactions.reapplication = raw.reapplicationRequired ? {
+    type: 'reapplication',
+    state: conflictingEvidence ? 'review' : raw.projectedRestore ? 'conditional'
+      : !raw.retestingRequired || assessment?.state === 'results_valid' ? 'requires_issuance' : 'requires_examination',
+    outstandingCredentials: raw.revocation.outstanding,
+    earliestApplicationBase: isoDate(raw.base),
+    surrenderNondriverId: input.credential === 'Nondriver ID',
+    issuance: { permit, intermediate, full }
+  } : null;
+  transactions.independentExaminationReview = evaluateIndependentOrders(applicantFacts);
+  const applicantStatus = deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
   const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
@@ -223,6 +247,10 @@ function buildEligibility(input = {}) {
     // can consume the exact same stage calculations while the structured results
     // are exposed alongside it.
     baseline: raw,
+    applicantFacts,
+    transactions,
+    presentation: buildPresentation([permit, intermediate, full], transactions, applicantFacts, applicantStatus),
+    applicantStatus,
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,
@@ -240,4 +268,4 @@ function buildEligibility(input = {}) {
   };
 }
 
-module.exports = { buildEligibility, isoDate, ageAt, requiresGDLHistory, requiresPermitProgress, validateApplicantInput };
+module.exports = { buildEligibility, isoDate, ageAt, requiresGDLHistory, requiresPermitProgress, validateApplicantInput, getApplicableFields };

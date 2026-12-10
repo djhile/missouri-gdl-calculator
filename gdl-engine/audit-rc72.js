@@ -49,7 +49,7 @@ probe('P29','Renewal/reapplication deadline crossed while waiting for projected 
 probe('P30','Valid current permit alongside later-issued Nondriver ID',{...permit,credential:'Nondriver ID',credentialIssue:'2026-07-15',credentialExpiry:'2029-07-15',priorHeld:'Yes',priorCredentialType:'Instruction Permit',priorCredentialIssue:'2026-01-01',priorLicenseExpiry:'2027-01-01'},'Distinguish a permit still held alongside ID from former/canceled permit (same current input)',r=>r.permit.state==='current','missing-fact');
 // Matrix: feasible dates for each history category. Synthetic combinations exercise
 // consistency properties, not independently certified legal outcomes.
-const matrix={tested:0,valid:0,invalid:0,throws:0,parityMismatches:0,issueBeforeBase:0,futureIntermediateAfterFull:0,currentWithControllingLookback:0,examples:{}};
+const matrix={tested:0,valid:0,invalid:0,throws:0,parityMismatches:0,presentationParityMismatches:0,issueBeforeBase:0,futureIntermediateAfterFull:0,currentWithControllingLookback:0,examples:{}};
 const sample=(key,input,r)=>{if(!matrix.examples[key])matrix.examples[key]={input,result:summary(r)}};
 const asof='2026-12-08';
 for(const dob of ['2012-01-01','2011-12-08','2010-12-08','2009-01-01','2008-12-08','2007-06-14','2006-06-21','2005-12-09','2005-12-08','2004-06-14']){
@@ -67,6 +67,9 @@ for(const dob of ['2012-01-01','2011-12-08','2010-12-08','2009-01-01','2008-12-0
  for(const h of hist)for(const status of ['none','suspended','revoked'])for(const restoreDate of status==='none'?[null]:[asof,'2027-03-12','2027-12-08'])for(const chemicalRefusal of status==='revoked'?['Yes','No']:[''])for(const trafficDate of [null,'2025-12-08','2026-06-08','2026-09-11'])for(const alcoholDate of [null,'2025-12-08','2026-11-02'])for(const hours of ['Yes','No']){
   const input={...base,dob,...h,status,restoreDate,chemicalRefusal,trafficHistory:trafficDate?'Yes':'No',trafficDate,alcoholHistory:alcoholDate?'Yes':'No',alcoholDate,hours40:hours,night10:hours};matrix.tested++;
   try{const r=buildEligibility(input),b=browser.buildEligibility(input);if(JSON.stringify(summary(r))!==JSON.stringify(summary(b))){matrix.parityMismatches++;sample('parityMismatches',input,r);}if(!r.canCalculate){matrix.invalid++;continue;}matrix.valid++;
+   if(JSON.stringify(r.presentation)!==JSON.stringify(b.presentation)){
+    matrix.presentationParityMismatches++;sample('presentationParityMismatches',input,r);
+   }
    const bound=status==='none'?asof:restoreDate;
    if(['permit','intermediate','full'].some(k=>['eligible','future','conditional'].includes(r[k].state)&&r[k].dateISO<bound)){matrix.issueBeforeBase++;sample('issueBeforeBase',input,r);}
    if(['eligible','future','conditional'].includes(r.intermediate.state)&&r.full.dateISO&&r.intermediate.dateISO>r.full.dateISO){matrix.futureIntermediateAfterFull++;sample('futureIntermediateAfterFull',input,r);}

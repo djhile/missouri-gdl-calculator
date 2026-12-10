@@ -9,6 +9,13 @@ with sync_playwright() as p:
     for filename in [os.environ.get('GDL_TEST_HTML','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html')]:
         page=browser.new_page(viewport={'width':390,'height':844}); errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.set_content((root/filename).read_text(encoding='utf-8'),wait_until='domcontentloaded',timeout=8000)
+        # The golden fixture has established permit completion. The Phase 3
+        # evidence controls are pending, so supply that fact at the engine boundary.
+        page.evaluate("""() => {
+            const engine = window.MissouriGDLEngineV2;
+            const calculate = engine.buildEligibility;
+            engine.buildEligibility = input => calculate({...input, permitCompletion: 'Yes'});
+        }""")
         def calculate(values):
             page.evaluate('''values=>{for(const [id,value] of Object.entries(values))document.getElementById(id).value=value;window.__credentialAnswered=true;window.__privilegeAnswered=true;updateConditionalFields();calculateEligibility()}''',values)
             assert page.evaluate('window.__gdlStructuredResult?.canCalculate') is True

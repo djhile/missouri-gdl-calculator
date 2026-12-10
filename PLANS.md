@@ -13,8 +13,24 @@ Full RC7.2 unchanged; original 66 tests are baseline regression coverage. See au
 ## Phase 2 — transaction-aware framework
 Resolve remaining policy questions in audit §3, establish credential state and verified permit completion, distinguish ordinary renewal, return, retest, graduation and direct adult routes. Evaluate earliest available credential and earliest Full separately, with optional paths clearly labeled. Unknown controlling facts require answers or DOR review. Preserve existing owner-confirmed decisions. Work on independent pieces while awaiting clarification.
 
+The [implementation plan](PHASE_2_PLAN.md) defines the migration order and test gates. The first two characterization tests cover distinct dates for the earliest credential and Full License, and same-day age-21 reinstatement and retest. The existing eligibility engine is unchanged.
+
 ## Phase 3 — streamlined questionnaire and unified results
 Four sections: applicant, credential, privilege, driving record; inline dependent questions and single normalized state/validator for wizard and Overview. Retain full planning interface; reduce redundancy. Verify all edit, reset, Back, Skip, conditional-input and print flows.
+
+## Phase 2.5 — functional UX integration
+
+- Baseline verified on `6becac4` and the existing Phase 2 branch with all 150 tests passing. Added the question applicability matrix and audited the legacy-versus-transaction display path.
+- Integrated the inline loss question, independent historical restoration, confirmed transaction evidence, and shared results presentation. Existing cards, timeline, calendar, Overview and print remain in place.
+- Added unit and visible-control scenarios for confirmed actions and review states. Unresolved policy remains P03, P04, P05-06 detailed rules, P06, P07 and P08. The complete Phase 3 redesign and production release remain on hold.
+- All 155 tests passed across the three configured time zones. The seven exact local reapplication checks passed. The generated audit counted 34,320 scenarios with zero calculation or presentation parity mismatches. The initial draft [CI run](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48489046210) passed the reproducible build and Chromium journeys. Browser coverage includes visible controls for issuance, renewal, return, and reapplication, plus print, Overview synchronization and responsive widths.
+- The current scope is functional integration and targeted keyboard, label, and narrow-layout checks. Full visual design, physical-device and cross-browser acceptance remain separate.
+
+### Authorized Phase 2.5 preview checkpoint
+
+- Publish the reviewed Phase 2.5 development checkpoint through the existing Pages workflow, as authorized on December 10, 2026. The previous public source is tagged `rc1-preview-before-phase25`.
+- Incorporated the reviewed preview preparation changes. CI checks the notice at mobile and desktop widths, light and dark themes, Focus Mode, and print. The deployment verification matches the public HTTPS document to the verified build and commit.
+- Continue from the published commit on a separate development branch. P03, P04, P05-06, P06, P07 and P08 remain open. Version 1.0 and Phase 3 redesign remain on hold.
 
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
@@ -40,3 +56,44 @@ Resume only when accuracy gates are satisfied. Accessibility, cross-browser and 
 - Corrected two impossible historical inputs. The older reapplication duplicate now uses the confirmed prior Full License and December 8 calculation date. A future-lookback fixture now issues the permit on the 15th birthday. Updated one legacy revoked-Intermediate fixture’s Full date from September 5 to October 5, 2028 because the inputs establish no valid Intermediate for early graduation. Kept its reinstatement, lookback and retest checks.
 - All 77 tests passed in America/Chicago, UTC and America/Los_Angeles using VS Code’s bundled Node 20.19. The independent .NET oracle reported 179,712 calendar comparisons with zero mismatches. The matrix found zero source/bundle mismatches, exceptions, premature projected issuances, or controlling lookbacks on held stages across 34,320 cases. It retains 280 cases with Intermediate later than Full. Local Chrome verified the reapplication applicant’s questionnaire and print and the stale credential edit. Python Playwright suites were unavailable on this host.
 - **Next:** Review the unresolved DOR questions and credential/retest facts in the decision table, then implement transaction-aware renewal, return, reapplication and direct-adult pathways. The public release remains on hold.
+
+### GitHub baseline and public preview — December 9, 2026
+
+- The owner authorized a public RC1 development preview. Formal production acceptance remains on hold. The reviewed import is on `main` and tagged `rc1-baseline`.
+- Original applicant dates, archive and raw audit captures were kept local. Public fixtures use synthetic equivalents. The 77 public tests and seven private reapplication checks passed. Rebuilding the browser bundle and standalone HTML reproduced both files byte for byte.
+- The Pages pull request added branch and pull request checks, the independently built `index.html`, a preview and privacy notice, and an HTTPS smoke test. The first CI attempt passed regression and build checks but failed to install browser dependencies on Ubuntu 26.04. The workflow now pins Ubuntu 24.04 for Playwright compatibility.
+- The browser command was aligned with the public fixture name. Browser waits use visible result state so the tests run under the same script-hash policy as the deployed app. Reapplication, questionnaire, Overview edits, timeline, calendar and print checks passed. The published page returned the RC1 title and privacy notice over HTTPS, and live Chromium checks passed at 390px and 1280px without application network requests. [Pages deployment run](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48427799950)
+- Phase 2 adds a transaction implementation plan, eight tracked policy questions and two characterization tests. The 79-test suite passed in America/Chicago, UTC and America/Los_Angeles. Renewal, return, permit credit and other unresolved policy remain open.
+
+### Phase 2 applicant facts
+
+- Added the normalization and facts module, extended input validation, and wired the additive structured result into the source and generated browser engine. Reported actual reinstatement, document validity, permit completion and retest obligations are independently represented. None of the new facts drive RC1 eligibility.
+- Added three evidence regressions and one source/bundle parity test. All 83 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed.
+- Continue transaction classification once the relevant policy questions are resolved. The live RC1 preview is served from main.
+
+### Phase 2 P01 ordinary renewal
+
+- P01 is resolved by project-owner confirmation. Added the separate `ordinary_renewal` engine candidate and recorded distinct rule provenance for the lookback exemption and regulatory renewal window.
+- Confirmed ordinary Intermediate and Under-21 Full renewal bypass issuance lookbacks. Printed and effective expiration remain separate from the renewal deadline. Full graduation retains its own lookbacks. Known complete retests and an elapsed ordinary renewal deadline prevent ordinary renewal. Unresolved return and retest circumstances remain review states under P02 and P05.
+- Added 13 renewal regressions and extended browser parity coverage. The expected-result fixtures include early and late boundaries, Sunday and observed-holiday deadlines, separate Intermediate driving validity, full retest, invalidation, graduation and reapplication. The existing public synthetic and exact private reapplication checks remain in place.
+- All 96 automated tests passed in America/Chicago, UTC and America/Los_Angeles, and all seven exact local reapplication checks passed. The browser bundle and standalone HTML were regenerated.
+- Keep this engine-only candidate on the draft Phase 2 branch. P02–P08 remain open, and the live RC1 preview continues from main.
+
+### Phase 2 P02 credential return and privilege status
+
+- Implemented the owner-confirmed return and post-restoration renewal rules in the transaction engine. It preserves the 184-day adjusted deadline and separate driving-validity extension, uses projected restoration conditionally, requires ID surrender when applicable, and keeps complete retesting independent. The decision register explains the discrepancy with older DOR guidance.
+- Added the normalized loss-answer contract and derived applicant status. The existing questionnaire and Overview use the same validator and normalized input. Overview and print use the derived status, while the full Yes/No flow, evidence intake, and transaction presentation remain Phase 3 work.
+- Added 29 regressions and expanded parity and visible-control checks. All 125 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication regressions passed. Bundle and standalone HTML reproduced byte for byte.
+- The existing Phase 2 draft remains separate from main. P03–P08 remain open. P05 is next for policy review, especially where actual reinstatement leaves document validity or exam status unknown.
+
+### Phase 2 P05 partial resolution
+
+- Implemented six project-owner confirmations. Nonchemical reapplication survives actual reinstatement. Under-21 issuance rules remain applicable. A valid new permit can establish Valid while higher credentials require separate issuance and examinations. A chemical refusal does not erase an independent nonchemical action.
+- Examination results and issuance obligations are distinct. The engine checks written and skills dates separately against the intended or projected issuance date, with an inclusive one-year anniversary and confirmed earlier retest dates. P05-06 discretionary examination orders and P05-08 uncertain credential validity remain under review.
+- Added 13 regression and parity checks. All 138 tests passed in America/Chicago, UTC and America/Los_Angeles, along with all seven exact local reapplication checks. Generated browser assets reproduced byte for byte. The Phase 2 branch remains separate from main and uses engine-only evidence fields.
+
+### Phase 2 remaining P05 decisions
+
+- Resolved P05-08. The shared validator requires definitive applicable validity and reapplication evidence. It withholds dates for affected credentials while retaining independently established results. Questionnaire and Overview share the same answers, DOR guidance, applicability, and dependency clearing.
+- Recorded P05-06 as scope confirmed. Independent orders retain transaction, credential, reason and component evidence, with unresolved legal effects in review. Existing Valid status and unaffected paths are preserved. Confirmed reapplication and independently reported orders can coexist.
+- Added 12 regression and browser-parity checks and extended visible browser flows for credential-date edits and reconfirmation. All 150 tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed. The generated bundle and standalone HTML reproduced byte for byte. P05-06 detailed transaction rules remain open. The full privilege-question layout remains Phase 3 work.

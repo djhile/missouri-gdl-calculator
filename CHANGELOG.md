@@ -1,5 +1,24 @@
 # Changelog
 
+## RC1 Phase 2.5 development preview
+
+- Published the confirmed functional integration through the existing GitHub Pages workflow. Added the development notice and print labeling. The site's build commit is embedded and the HTTPS response is verified against the tested artifact.
+- Kept the earlier public RC1 source at `rc1-preview-before-phase25`. Production release and Phase 3 redesign remain on hold.
+
+## Phase 2 development branch
+
+- Phase 2.5 integrates the inline privilege question, confirmed transaction evidence, and one results presentation for milestones, next action, timeline, calendar and print. The overall RC1 design remains in place.
+
+- Implemented P05-08 scoped required answers and reconfirmation in the questionnaire and Overview. Added transaction-scoped independent examination order records for P05-06, with detailed policy outcomes still in review.
+
+- Implemented the confirmed parts of P05. Post-reinstatement reapplication uses separate credential issuance and examination results, with per-component timing. P05-06 and P05-08 remain in review.
+
+- Implemented P02 credential return, post-reinstatement renewal, and reapplication candidates. Normalized privilege answers and derived independent applicant statuses. The full questionnaire and transaction presentation remain scheduled for Phase 3.
+
+- Implemented P01 as a separate ordinary renewal candidate for confirmed Intermediate and Under-21 Full License renewals. Shared calendar rules preserve the early window and extended deadline. Unresolved return and examination cases retain review states.
+
+- Added a normalized applicant facts contract that separates privilege, document validity, permit history, and reported retest obligations. Four new checks cover independent evidence, unknown and invalid answers, and Node/browser consistency. The RC1 projection continues to use its existing rules.
+
 ## RC1
 
 - Imported the locally verified Phase 1 baseline as `rc1-baseline`, with a synthetic public reapplication fixture and the exact applicant scenario retained locally.
