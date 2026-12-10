@@ -101,7 +101,8 @@ with sync_playwright() as playwright:
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Currently valid')
     page.locator('#applicantOverview > summary').click()
     page.get_by_role('button', name='Edit Credential expiration date', exact=True).click()
-    page.get_by_role('button', name='Cancel editing and restore previous value', exact=True).click()
+    page.locator('.overview-item.is-editing input').press('Escape')
+    expect(page.get_by_role('button', name='Edit Credential expiration date', exact=True)).to_be_focused()
     assert page.locator('#credentialExpiry').input_value() == '2027-01-15'
     assert page.locator('#credentialValidity').input_value() == 'valid'
     valid_status('Valid')
@@ -125,6 +126,37 @@ with sync_playwright() as playwright:
         next_action('Recover Intermediate License')
         expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Conditional return')
         printed('Confirm actual full reinstatement')
+
+    start(events=True, loss='suspended')
+    credential('Intermediate License', details=lambda: (
+        select('credentialValidity', 'withheld'), select('outstandingRetest', 'No')))
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="ordinaryRenewalConfirmed"]')).to_have_count(0)
+    page.locator('[data-overview-edit="restoreDate"]').click()
+    page.locator('.overview-item.is-editing input').fill('2027-02-02')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Additional information required')
+    expect(page.locator('[data-overview-edit="credentialValidity"]')).to_have_count(0)
+    page.locator('[data-overview-edit="ordinaryRenewalConfirmed"]').click()
+    page.locator('.overview-item.is-editing select').select_option('Yes')
+    next_action('Renew Intermediate License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('February 2, 2027')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Conditional renewal')
+    printed('February 2, 2027')
+
+    start(actual='nonchemical_revocation')
+    credential('Intermediate License')
+    page.locator('#applicantOverview > summary').click()
+    page.locator('[data-overview-edit="activeLossAnswer"]').click()
+    page.locator('.overview-item.is-editing select').select_option('Yes')
+    expect(page.locator('.overview-item.is-editing select')).to_have_attribute('aria-label', 'Driving privilege')
+    page.locator('.overview-item.is-editing select').select_option('suspended')
+    page.locator('.overview-item.is-editing input').fill('2026-12-09')
+    valid_status('Suspended')
+    page.locator('[data-overview-edit="activeLossAnswer"]').click()
+    page.locator('.overview-item.is-editing select').select_option('No')
+    expect(page.locator('#overviewChips')).to_contain_text('Invalidated')
+    assert page.locator('#actualReinstatementDate').input_value() == '2026-12-01'
+    assert page.locator('#restoreDate').input_value() == ''
 
     start(events=True, loss='revoked', chemical=True)
     credential('Intermediate License', expires='2026-10-08', details=lambda: (

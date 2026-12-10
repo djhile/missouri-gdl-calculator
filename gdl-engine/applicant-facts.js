@@ -1,4 +1,4 @@
-const { parseApplicantDate, requiresGDLHistory, privilegeStatus, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
+const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
 
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
@@ -8,7 +8,7 @@ const dateFields = [
 ];
 
 function normalizeApplicantInput(answers) {
-  const input = { ...answers, status: privilegeStatus(answers) };
+  const input = applyLossEvidence(answers);
   input.hasIndependentExamOrder = hasIndependentExamOrder(answers);
   input.higherCredentialOrderOnly = higherCredentialOrderOnly(answers);
   if (input.credential === 'None') {
