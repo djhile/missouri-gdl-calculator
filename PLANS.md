@@ -39,6 +39,14 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - The post-deployment workflow also passed the live byte-for-byte HTTPS check and Chromium questionnaire, notice, and print checks. The continuation branch does not deploy.
 - Continue on `phase-2-5-continuation` from the published commit. Prioritize independent regression coverage for cross-view evidence edits and confirmed transactions. Field verification and review states remain the boundary for P03, P04, P05-06, P06, P07 and P08. Keep formal production acceptance separate.
 
+### Phase 2.5 continuation — evidence edits and transaction presentation
+
+- Preserved the in-progress branch changes in `applicant-facts.js`, `input-validation.js`, `gdl-engine.js`, and `eligibility-presentation.js`. The intake now distinguishes evidence for a projected return, renewal after expiration, and a known complete retest at the applicable date. Rejected stale hidden loss history at the shared normalization boundary.
+- Fixed a next-action defect where an established valid Full License without confirmed prior permit history could prompt a new permit while waiting for renewal. The result preserves unknown permit history and shows the future renewal window with matching language. Renewal, return, and review milestones carry the dates and requirements of their own transaction.
+- The full HTML now clears former-credential evidence on identity edits, clears renewal confirmation on forecast edits, and discards Overview drafts on Escape or Cancel. Overview hides inactive questions and associates field guidance with reviewed inputs. Tests exercise a return that becomes renewal after an Overview date edit and actual reinstatement preserved across a current-loss edit.
+- All 161 tests passed in America/Chicago, UTC, and America/Los_Angeles. The seven exact local reapplication checks passed. The browser bundle and full HTML were regenerated. Draft CI runs the reproducible build and visible Chromium checks.
+- Preserve P03, P04, P05-06, P06, P07, and P08 review states. The next independent checkpoint can extend cancellation and evidence combinations across more viewports. The public checkpoint remains the separately authorized Phase 2.5 build.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

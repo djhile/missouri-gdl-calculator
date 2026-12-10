@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 2.5 continuation
+
+- Refined which return, renewal and retest questions apply to each transaction date. Kept confirmed historical reinstatement separate from edits to current driving privilege.
+- Added keyboard cancellation, field-level Overview guidance and evidence reconfirmation after controlling edits. Aligned milestone metadata and action explanations with the selected transaction.
+
 ## RC1 Phase 2.5 development preview
 
 - Published the confirmed functional integration through the existing GitHub Pages workflow. Added the development notice and print labeling. The site's build commit is embedded and the HTTPS response is verified against the tested artifact.
