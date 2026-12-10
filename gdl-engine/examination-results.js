@@ -29,4 +29,19 @@ function evaluateExaminations(facts, stage, required) {
   };
 }
 
-module.exports = { evaluateExaminations };
+function evaluateIndependentOrders(facts) {
+  const { examinations, intendedIssuance, asOfDate } = facts;
+  if (!examinations.discretionaryOrderReported) return null;
+  const orders = examinations.orders.map(order => {
+    const dateISO = order.transaction === 'existing_credential' ? asOfDate
+      : intendedIssuance?.credentialType === order.credentialType ? intendedIssuance.dateISO : null;
+    const components = Object.fromEntries(order.components.map(name => [
+      name, dateISO && examinations[name]
+        ? evaluateComponent(examinations[name], dateISO) : { state: 'not_determined' }
+    ]));
+    return { ...order, dateISO, results: components };
+  });
+  return { state: 'review', reason: 'confirm_discretionary_order_scope', orders };
+}
+
+module.exports = { evaluateExaminations, evaluateIndependentOrders };

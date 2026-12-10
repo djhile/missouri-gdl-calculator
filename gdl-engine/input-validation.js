@@ -8,7 +8,7 @@
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, lookbackEligibilityDate } = require('./gdl-engine');
+const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate } = require('./gdl-engine');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -16,6 +16,19 @@ const CREDENTIALS = new Set([
 const PRIVILEGE_STATUSES = new Set(['none', 'suspended', 'revoked']);
 const YES_NO = new Set(['Yes', 'No']);
 const PRIOR_CREDENTIALS = new Set(['Instruction Permit', 'Intermediate License', 'Full License']);
+const DOCUMENT_VALIDITY = ['valid', 'invalid', 'withheld'];
+const EXAM_TRANSACTIONS = ['ordinary_renewal', 'existing_credential', 'credential_return', 'issuance', 'reapplication'];
+
+function hasIndependentExamOrder(input) {
+  return input.independentExaminationOrder === 'Yes' || (Array.isArray(input.examinationOrders) && input.examinationOrders.length > 0);
+}
+
+function higherCredentialOrderOnly(input) {
+  return input.credential === 'Instruction Permit' && Array.isArray(input.examinationOrders) &&
+    input.examinationOrders.length > 0 &&
+    input.examinationOrders.every(order => order && ['issuance', 'reapplication'].includes(order.transaction) &&
+      ['Intermediate License', 'Full License'].includes(order.credentialType));
+}
 
 function privilegeStatus(input) {
   if (!Object.hasOwn(input, 'activeLoss')) return input.status;
@@ -44,6 +57,57 @@ function dateOnly(value) {
   if (!date) return null;
   date.setHours(0, 0, 0, 0);
   return date;
+}
+
+// These answers control particular transactions. Structural validation can
+// still succeed so that independently supported facts and paths remain visible.
+function credentialEvidence(input) {
+  const fields = [];
+  const errors = [];
+  const result = { fields, errors };
+  const asof = dateOnly(input.asof);
+  const expiry = dateOnly(input.credentialExpiry);
+  if (!Object.hasOwn(input, 'activeLoss') || privilegeStatus(input) !== 'none' ||
+      !PRIOR_CREDENTIALS.has(input.credential) || !asof || !expiry) return result;
+  const unexpired = effectiveCredentialExpiry(input.credential, expiry) >= asof;
+  const actual = dateOnly(input.actualReinstatementDate);
+  const issue = dateOnly(input.credentialIssue);
+  const nonchemical = actual && (input.reinstatementFrom === 'nonchemical_revocation' ||
+    input.independentNonchemicalRevocation === 'Yes');
+  if (nonchemical && issue && issue < actual) return result;
+  const retainedPermit = input.credential === 'Instruction Permit' && input.credentialValidity === 'valid' &&
+    ((nonchemical && issue && (issue > actual ||
+      (+issue === +actual && input.credentialIssuedAfterReinstatement === 'Yes'))) ||
+     higherCredentialOrderOnly(input));
+  const affected = { credential: input.credential };
+  const add = (field, code, message, blocksIssuance = false) =>
+    errors.push({ ...affected, field, code, message, blocksIssuance });
+  if (unexpired) {
+    fields.push('credentialValidity');
+    if (!DOCUMENT_VALIDITY.includes(input.credentialValidity)) {
+      add('credentialValidity', 'required', 'Confirm the status of the driving credential with Missouri DOR.');
+    }
+  }
+  if (unexpired && !retainedPermit) {
+    fields.push('outstandingRetest');
+    if (!YES_NO.has(input.outstandingRetest)) {
+      add('outstandingRetest', 'required', 'Confirm with Missouri DOR whether complete reapplication examinations remain outstanding.', true);
+    }
+  }
+  const confirmedReturn = actual && ['suspension', 'chemical_refusal'].includes(input.reinstatementFrom);
+  if (unexpired && ['invalid', 'withheld'].includes(input.credentialValidity) && !confirmedReturn &&
+      input.outstandingRetest !== 'Yes') {
+    fields.push('reapplicationRequired');
+    if (!YES_NO.has(input.reapplicationRequired)) {
+      add('reapplicationRequired', 'required', 'Confirm with Missouri DOR whether a new application is required.', true);
+    }
+  }
+  if (unexpired && input.credentialValidity === 'valid' &&
+      (input.reapplicationRequired === 'Yes' ||
+        (input.outstandingRetest === 'Yes' && !hasIndependentExamOrder(input) && !retainedPermit))) {
+    add('credentialValidity', 'conflicting_evidence', 'Confirm the claimed credential validity and outstanding reapplication examinations with Missouri DOR.', true);
+  }
+  return result;
 }
 
 // History is a GDL input only for applicants who have not yet reached age 21
@@ -115,13 +179,20 @@ function validateApplicantInput(input = {}) {
   // Phase 2 evidence is optional while RC1 remains the active policy evaluator.
   // Validate supplied evidence without treating an omitted answer as No.
   if (input.credential !== 'None' && hasValue(input.credentialValidity) &&
-      !['valid', 'invalid', 'withheld', 'unknown'].includes(input.credentialValidity)) {
-    add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, withheld, or unknown for document validity.');
+      ![...DOCUMENT_VALIDITY, 'unknown'].includes(input.credentialValidity)) {
+    add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, or withheld for document validity.');
   }
   for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed',
     'nondriverIdDuringLoss', 'concurrentPermitValid', 'independentNonchemicalRevocation',
-    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied']) {
+    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
+  }
+  if (input.examinationOrders !== undefined && (!Array.isArray(input.examinationOrders) ||
+    input.examinationOrders.some(order => !order || !EXAM_TRANSACTIONS.includes(order.transaction) ||
+      !PRIOR_CREDENTIALS.has(order.credentialType) || typeof order.reason !== 'string' || !order.reason.trim() ||
+      !Array.isArray(order.components) || !order.components.length ||
+      order.components.some(name => !['written', 'skills', 'vision', 'roadSigns'].includes(name))))) {
+    add('examinationOrders', 'invalid_order', 'Provide a transaction, credential, reason, and applicable components for each documented examination order.');
   }
   if (hasValue(input.reinstatementFrom) && !['suspension', 'chemical_refusal', 'nonchemical_revocation'].includes(input.reinstatementFrom)) {
     add('reinstatementFrom', 'invalid_choice', 'Select the prior suspension or revocation type.');
@@ -255,6 +326,7 @@ function validateApplicantInput(input = {}) {
   return {
     valid: errors.length === 0,
     errors,
+    controllingErrors: credentialEvidence(input).errors,
     applicableFields: getApplicableFields(input)
   };
 }
@@ -263,6 +335,7 @@ function getApplicableFields(input = {}) {
   input = { ...input, status: privilegeStatus(input) };
   const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
+  for (const field of credentialEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
   if (input.credential && input.credential !== 'None') {
     fields.add('credentialIssue');
@@ -290,4 +363,4 @@ function getApplicableFields(input = {}) {
   return [...fields];
 }
 
-module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, privilegeStatus };
+module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, privilegeStatus, hasIndependentExamOrder, higherCredentialOrderOnly };

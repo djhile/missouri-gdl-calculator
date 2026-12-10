@@ -121,12 +121,14 @@ function buildRoadmap(input) {
   const revocation = revocationIssuance(input, lossActive);
   const historicalReapplication = revocation.restored && revocation.outstanding.length > 0;
   const validNewPermit = revocation.issuedCredential === "Instruction Permit";
+  const permitUnaffected = validNewPermit || input.higherCredentialOrderOnly;
   const validThrough = effectiveCredentialExpiry(credential, credentialExpiry);
   const credentialCurrent = !lossActive && !["invalid", "withheld"].includes(input.credentialValidity) &&
     (!revocation.restored || revocation.issuedCredential === credential) &&
-    (validNewPermit || input.outstandingRetest !== "Yes") && (!validThrough || validThrough >= asof) &&
+    (permitUnaffected || input.outstandingRetest !== "Yes") && input.reapplicationRequired !== "Yes" &&
+    (!validThrough || validThrough >= asof) &&
     (!(Object.hasOwn(input, "activeLoss") || input.actualReinstatementDate) ||
-      (input.credentialValidity === "valid" && (validNewPermit || input.outstandingRetest === "No")));
+      (input.credentialValidity === "valid" && (permitUnaffected || input.outstandingRetest === "No")));
   const ageAtBase = ageAt(dob, base);
   const age15 = addYears(dob, 15), age16 = addYears(dob, 16), age18 = addYears(dob, 18), age21 = addYears(dob, 21);
   const full18Window = addDays(age18, -30);
@@ -156,10 +158,12 @@ function buildRoadmap(input) {
   const lossRelatedId = input.nondriverIdDuringLoss === "Yes";
   const nondriverLicenseReapplication = credential === "Nondriver ID" && !lossRelatedId &&
     ["Intermediate License", "Full License"].includes(priorCredentialType);
-  const reportedRetest = input.outstandingRetest === "Yes" && input.independentExaminationOrder !== "Yes";
+  const reportedRetest = input.outstandingRetest === "Yes" && !input.hasIndependentExamOrder &&
+    input.independentExaminationOrder !== "Yes";
   const retestingRequired = nonChemicalRevocation || historicalReapplication ||
     expiredBeyond184 || nondriverLicenseReapplication || reportedRetest;
-  const documentNeedsReview = !lossActive && !retestingRequired &&
+  const reapplicationRequired = retestingRequired || input.reapplicationRequired === "Yes";
+  const documentNeedsReview = !lossActive && !reapplicationRequired &&
     Boolean(validThrough && validThrough >= asof) && !credentialCurrent;
   const documentReview = "Confirm credential validity and the applicable transaction with Missouri DOR.";
   const retestNotes = [];
@@ -245,7 +249,7 @@ function buildRoadmap(input) {
     intermediate = stage("Intermediate License", input.credentialIssue, "current", "This is the credential reported as most recently issued. Verify its current validity and any record restrictions with DOR." + extension);
   // Prior graduation is historical evidence, not current eligibility when
   // a new examination/application is required. Reapply the lookbacks then.
-  } else if (priorFull && !retestingRequired) {
+  } else if (priorFull && !reapplicationRequired) {
     intermediate = needsPermitEvidence
       ? stage("Intermediate License", null, "not-applicable", "A Full License was previously issued. The record does not establish a prior Intermediate milestone.")
       : stage("Intermediate License", null, "completed", "The applicant reports a Full License history; the Intermediate stage was previously completed.");
@@ -333,13 +337,25 @@ function buildRoadmap(input) {
   }
 
   const stages = [permit, intermediate, full];
+  for (const stage of stages) {
+    if (["completed", "not-applicable", "blocked"].includes(stage.state)) continue;
+    const missing = input.controllingEvidence?.find(item => item.credential === stage.name ||
+      (item.blocksIssuance && stage.state !== "current") ||
+      (item.field === "credentialValidity" && stage.name === "Full License" && stage.date < age18));
+    if (missing) Object.assign(stage, { date: null, state: "blocked", reason: missing.message, requirements: [], needsConfirmation: true });
+    const matchingOrder = input.examinationOrders?.some(order => order.credentialType === stage.name &&
+      (order.transaction === "issuance" || (order.transaction === "reapplication" && reapplicationRequired)));
+    if (matchingOrder && ["eligible", "future", "conditional"].includes(stage.state)) {
+      Object.assign(stage, { date: null, state: "blocked", reason: "Confirm the applicable examination order and issuance requirements with Missouri DOR.", requirements: [], needsConfirmation: true });
+    }
+  }
   const candidates = stages.filter(s => s.date && ["eligible", "future", "conditional"].includes(s.state));
   const tieOrder = (ageAtBase >= 18 && credential !== "Nondriver ID") || priorFull
     ? ["Full License", "Intermediate License", "Instruction Permit"]
     : ["Instruction Permit", "Intermediate License", "Full License"];
   const next = candidates.sort((a,b) => a.date - b.date || tieOrder.indexOf(a.name)-tieOrder.indexOf(b.name))[0] || null;
   return {permit, intermediate, full, next, base, projectedRestore, noReinstatementDate,
-    retestingRequired, retestNotes, ageAtBase, trafficDate, alcoholDate, intTraffic, intAlcohol,
+    retestingRequired, reapplicationRequired, retestNotes, ageAtBase, trafficDate, alcoholDate, intTraffic, intAlcohol,
     fullTraffic, fullAlcohol, directAdultPath, nonChemicalRevocation, chemicalRevocation, expiredBeyond184, nondriverLicenseReapplication, validThrough, permitStageCompleted, revocation};
 }
 

@@ -2,7 +2,7 @@ const { effectiveCredentialExpiry } = require('./gdl-engine');
 const { isoDate } = require('./applicant-facts');
 const { parseApplicantDate } = require('./input-validation');
 
-function deriveApplicantStatus(facts, transactions, retestingRequired) {
+function deriveApplicantStatus(facts, transactions, retestingRequired, controllingErrors) {
   const { credential, previousCredential, asOfDate, privilege } = facts;
   const indicators = [];
   const result = (primary, credentialStatus) => ({ primary, credentialStatus, indicators });
@@ -31,12 +31,18 @@ function deriveApplicantStatus(facts, transactions, retestingRequired) {
     indicators.push('Reinstatement required');
     return result(privilege.status === 'suspended' ? 'Suspended' : 'Revoked', document ? 'withheld_or_restricted' : 'none');
   }
+  if (controllingErrors.some(error => error.code === 'conflicting_evidence')) {
+    indicators.push('Confirm with DOR');
+    return result('Not determined', 'not_determined');
+  }
   if (!document) return result('Eligible', 'none');
   if (indicators.includes('Expired')) return result('Eligible', 'expired');
   if (validity === 'invalid' || validity === 'withheld') return result('Eligible', validity === 'invalid' ? 'invalidated' : 'withheld');
-  const newPermit = document.type === 'Instruction Permit' && document.issuedAfterReinstatement;
-  if (retestingRequired && !newPermit) return result('Eligible', 'retesting_required');
-  if (validity === 'valid' && (newPermit || facts.examinations.reportedOutstandingRetest === false)) {
+  const permitUnaffected = document.type === 'Instruction Permit' &&
+    (document.issuedAfterReinstatement || facts.examinations.higherCredentialOrderOnly);
+  if (retestingRequired && !permitUnaffected) return result('Eligible', 'retesting_required');
+  if (validity === 'valid' && !controllingErrors.length &&
+      (permitUnaffected || facts.examinations.reportedOutstandingRetest === false)) {
     indicators.push(document.type);
     return result('Valid', 'valid');
   }

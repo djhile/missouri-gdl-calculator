@@ -1,4 +1,4 @@
-const { parseApplicantDate, requiresGDLHistory, privilegeStatus } = require('./input-validation');
+const { parseApplicantDate, requiresGDLHistory, privilegeStatus, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
 
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
@@ -9,6 +9,8 @@ const dateFields = [
 
 function normalizeApplicantInput(answers) {
   const input = { ...answers, status: privilegeStatus(answers) };
+  input.hasIndependentExamOrder = hasIndependentExamOrder(answers);
+  input.higherCredentialOrderOnly = higherCredentialOrderOnly(answers);
   if (input.credential === 'None') {
     input.credentialIssue = null;
     input.credentialExpiry = null;
@@ -59,6 +61,11 @@ function isoDate(value) {
 
 const yesNo = answer => answer === 'Yes' ? true : answer === 'No' ? false : null;
 
+function examinationOrderAffects(examinations, transaction, credentialType) {
+  return examinations.discretionaryOrderReported === true && (!examinations.orders.length ||
+    examinations.orders.some(order => order.transaction === transaction && order.credentialType === credentialType));
+}
+
 // Reported facts stay separate from the RC1 projection. An unexpired
 // document supplies timing evidence, while its actual validity is a separate
 // report. Likewise, a Full License alone supplies no permit completion fact.
@@ -105,15 +112,19 @@ function buildApplicantFacts(input, effectiveExpiration, revocation) {
     },
     examinations: {
       reportedOutstandingRetest: yesNo(input.outstandingRetest),
-      discretionaryOrderReported: yesNo(input.independentExaminationOrder),
+      discretionaryOrderReported: input.hasIndependentExamOrder ? true : yesNo(input.independentExaminationOrder),
+      orders: (input.examinationOrders || []).map(({ transaction, credentialType, reason, components }) =>
+        ({ transaction, credentialType, reason: reason.trim(), components: [...new Set(components)] })),
+      higherCredentialOrderOnly: input.higherCredentialOrderOnly,
       written: { completedDate: isoDate(input.writtenExamCompletedDate), retestOn: isoDate(input.writtenExamRetestOn) },
       skills: { completedDate: isoDate(input.skillsExamCompletedDate), retestOn: isoDate(input.skillsExamRetestOn) }
     },
     reapplication: {
       outstandingCredentials: revocation.outstanding,
-      reportedSatisfied: yesNo(input.reapplicationSatisfied)
+      reportedSatisfied: yesNo(input.reapplicationSatisfied),
+      independentlyRequired: yesNo(input.reapplicationRequired)
     }
   };
 }
 
-module.exports = { normalizeApplicantInput, buildApplicantFacts, isoDate };
+module.exports = { normalizeApplicantInput, buildApplicantFacts, isoDate, examinationOrderAffects };

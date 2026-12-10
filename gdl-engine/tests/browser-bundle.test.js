@@ -88,3 +88,20 @@ test('live HTML renders structured checklists and does not add a separate points
   assert.match(html, /Affects projected eligibility date/);
   assert.doesNotMatch(html, /trafficPointsAssessed|confirmPointsAssessed|pointsConfirmation/);
 });
+
+test('browser and Node share scoped credential validation and independent order review', () => {
+  const input = {
+    dob: '2007-01-15', asof: '2026-12-08', activeLoss: 'No', credential: 'Full License',
+    credentialIssue: '2025-02-01', credentialExpiry: '2027-01-15',
+    trafficHistory: 'No', alcoholHistory: 'No',
+    examinationOrders: [{ transaction: 'ordinary_renewal', credentialType: 'Full License',
+      reason: 'Independent DOR order', components: ['vision'] }]
+  };
+  const browser = loadBrowserEngine().buildEligibility(input);
+  const node = buildEligibility(input);
+  assert.equal(browser.canCalculate, true);
+  assert.equal(JSON.stringify(browser.validation), JSON.stringify(node.validation));
+  assert.equal(JSON.stringify(browser.transactions), JSON.stringify(node.transactions));
+  assert.equal(browser.full.dateISO, null);
+  assert.equal(browser.applicantStatus.primary, 'Not determined');
+});

@@ -145,7 +145,7 @@ for (const [label, answers, primary, status] of [
   ['invalidated', { credentialValidity: 'invalid' }, 'Eligible', 'invalidated'],
   ['ID only', { ...id, priorHeld: 'No' }, 'Eligible', 'none'],
   ['concurrent permit', { ...id, priorCredentialType: 'Instruction Permit', concurrentPermitValid: 'Yes' }, 'Valid', 'valid'],
-  ['actual restoration with retest', { ...suspension, credentialValidity: 'valid', outstandingRetest: 'Yes' }, 'Eligible', 'retesting_required'],
+  ['actual restoration with retest', { ...suspension, credentialValidity: 'withheld', outstandingRetest: 'Yes' }, 'Eligible', 'withheld'],
   ['unknown validity', { credentialValidity: 'unknown' }, 'Not determined', 'not_determined'],
   ['suspended', { ...chemical, lossStatus: 'suspended' }, 'Suspended', 'withheld_or_restricted'],
   ['revoked', chemical, 'Revoked', 'withheld_or_restricted']

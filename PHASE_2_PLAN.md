@@ -47,4 +47,10 @@ Six confirmations are implemented. Historical nonchemical reapplication is track
 
 The engine-only inputs include `independentNonchemicalRevocation`, `credentialIssuedAfterReinstatement` (for same-day sequence confirmation), `reapplicationSatisfied`, and component dates `writtenExamCompletedDate`, `skillsExamCompletedDate`, `writtenExamRetestOn`, and `skillsExamRetestOn`. An optional `intendedCredential` and `intendedIssuanceDate` select a later exam evaluation date for that credential. Evidence collection remains Phase 3 work.
 
-P05-06 discretionary DOR examination orders and P05-08 uncertain credential validity remain open. A reported discretionary order uses a review result. Do not infer issuance, credential validity, or a GDL reset from that order.
+At this checkpoint, P05-06 and P05-08 remained open. See the subsequent checkpoint for the confirmed scope and validation rules.
+
+## Remaining P05 decisions checkpoint
+
+P05-08 is resolved. The shared validator returns structural errors and transaction-scoped `controllingErrors` separately. The existing dates section and Overview edit the same definitive validity, outstanding complete examination, and reapplication answers. They use applicability from the same engine. Changing credential, privilege, or controlling dates clears relevant answers. Applicants can review unrelated results while affected dates are withheld. Full privilege-question layout work remains Phase 3.
+
+P05-06 scope is confirmed. Engine callers may report multiple `examinationOrders` with a reason, transaction, credential type, and components. An order's recorded results remain separate from credential issuance and confirmed reapplication triggers. Renewal, return, issuance and existing-credential cases retain the reported scope and use review wherever policy is pending. A higher-credential order does not invalidate a confirmed valid permit. The decision register tracks the outstanding transaction-specific rules.

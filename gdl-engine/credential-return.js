@@ -1,5 +1,5 @@
 const { effectiveCredentialExpiry, retestDeadline } = require('./gdl-engine');
-const { isoDate } = require('./applicant-facts');
+const { isoDate, examinationOrderAffects } = require('./applicant-facts');
 const { parseApplicantDate } = require('./input-validation');
 
 const driverLicenses = new Set(['Intermediate License', 'Full License']);
@@ -27,17 +27,17 @@ function evaluateCredentialReturn(facts, raw) {
   const supportedLoss = activeLoss
     ? privilege.status === 'suspended' || privilege.chemicalRefusal === true
     : ['suspension', 'chemical_refusal'].includes(privilege.reinstatementFrom);
-  if (raw.retestingRequired || transactionDate > deadline) {
+  if (raw.reapplicationRequired || transactionDate > deadline) {
     return { ...result, state: 'reapplication_required', reapplyOnOrAfter: transactionDate };
   }
-  if (!supportedLoss || !transactionDate || examinations.discretionaryOrderReported === true ||
+  if (!supportedLoss || !transactionDate ||
       examinations.reportedOutstandingRetest !== false ||
       (surrenderNondriverId && credential.nondriverIdDuringLoss !== true) ||
       credential.reportedValidity === 'invalid') {
     return { ...result, state: 'review', reason: 'confirm_credential_and_retest_status' };
   }
   if (transactionDate > validThrough) {
-    if (credential.ordinaryRenewalConfirmed !== true) {
+    if (credential.ordinaryRenewalConfirmed !== true || examinationOrderAffects(examinations, 'ordinary_renewal', license.type)) {
       return { ...result, state: 'review', reason: 'confirm_post_reinstatement_renewal' };
     }
     return { ...result, state: 'not_applicable', reason: 'credential_expired',
@@ -47,6 +47,9 @@ function evaluateCredentialReturn(facts, raw) {
         dateISO: transactionDate, surrenderNondriverId, gdlLookbacks: 'not_applicable',
         sourceRuleIds: [...result.sourceRuleIds, 'GDL-ORDINARY-RENEWAL-LOOKBACK-EXEMPTION']
       } };
+  }
+  if (examinationOrderAffects(examinations, 'credential_return', license.type)) {
+    return { ...result, state: 'review', reason: 'discretionary_examination_order' };
   }
   if (!['valid', 'withheld'].includes(credential.reportedValidity)) {
     return { ...result, state: 'review', reason: 'confirm_document_returnability' };

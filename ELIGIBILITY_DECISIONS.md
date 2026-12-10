@@ -21,11 +21,15 @@ The Phase 2 candidate requires confirmation specific to ordinary renewal and an 
 
 **Published-guidance discrepancy.** The project owner confirmed that the calculator will withhold ordinary renewal during active loss and will apply the working-day-adjusted deadline at the first available transaction date after reinstatement. Older published DOR guidance described renewal processing during suspension or qualifying revocations, with release of the license deferred until reinstatement. The calculator's rule is project-owner confirmation. Refer case-specific questions to DOR. [Missouri Driver Guide, older renewal guidance](https://dor.mo.gov/forms/Driver%20Guide.pdf#page=13)
 
-## P05 partially resolved
+## P05 confirmed decisions and remaining scope
 
 The project owner confirmed six decisions. After actual nonchemical reinstatement, the old credential remains invalidated and applicable reapplication remains outstanding until new issuance or confirmed resolution. Under-21 applicants continue through the applicable issuance lookbacks after restoration. Passing examinations alone does not establish Valid status. A newly issued valid Instruction Permit establishes Valid for that permit while higher-stage obligations remain. Applicable examination results are checked separately at the intended or projected issuance date, including any independently confirmed earlier retest requirement. A separate nonchemical revocation requiring complete retesting continues to apply alongside chemical refusal.
 
 The ordinary examination validity period is one year under [12 CSR 10-24.190(4)](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10). The fixtures treat the anniversary as inclusive and use the date of each applicable result. A reported earlier mandatory retest date governs that component.
+
+**P05-08 resolved by project-owner confirmation.** Require definitive answers for applicable credential validity and reapplication questions. Missing or conflicting information withholds the affected calculation and leaves independently established results available. A printed expiration date or an unanswered question does not establish validity or an active loss. Show neutral status when validity remains unconfirmed and direct applicants to DOR.
+
+**P05-06 scope confirmed by the project owner.** Independent DOR examination orders are in scope. Track each reported order's reason, transaction, credential, applicable components, and result evidence separately from credential validity and mandatory reapplication. Sections [302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) and [302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291) provide statutory context. They do not establish a blanket GDL reset in the calculator. Detailed transaction-specific treatment remains in review.
 
 ## Pending DOR review
 
@@ -33,8 +37,7 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 |---|---|
 | P03 | Which prerequisites apply to a previously licensed adult who seeks Intermediate and never completed the permit stage? |
 | P04 | Which holding days and training credit count for renewed, expired or interrupted permits? |
-| P05-06 | What is the scope of a discretionary examination order under [§302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) or [§302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291)? A reported order calls for review. It supplies no independent GDL reset rule. |
-| P05-08 | What final questionnaire and calculation behavior should apply when the applicant cannot establish prior credential validity? Keep missing or conflicting controlling evidence in review where the confirmed nonchemical invalidation rule cannot decide the result. |
+| P05-06 | Transaction-specific treatment of independent orders, including when an order affects renewal, credential return, or new issuance. Evaluate only confirmed outcomes and retain review for the order's affected transaction. |
 | P06 | May an applicant receive or renew Intermediate and graduate to Full on the same day in the early window? |
 | P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |
 | P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |

@@ -11,14 +11,14 @@
  * remain distinct in rule-catalog.js.
  */
 const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
-const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress } = require('./input-validation');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
 const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
 const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 const { evaluateCredentialReturn } = require('./credential-return');
 const { deriveApplicantStatus } = require('./applicant-status');
-const { evaluateExaminations } = require('./examination-results');
+const { evaluateExaminations, evaluateIndependentOrders } = require('./examination-results');
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -153,19 +153,28 @@ function buildEligibility(input = {}) {
   const pointsApply = input.trafficHistory === 'Yes';
   const priorPermitDate = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit'
     ? input.priorCredentialIssue : null;
-  const calculationInput = { ...input, permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
+  const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
+    permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
   const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation);
   const transactions = {
     ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation),
     credentialReturn: evaluateCredentialReturn(applicantFacts, raw)
   };
+  const conflictingEvidence = validation.controllingErrors.some(error => error.code === 'conflicting_evidence');
+  if ((validation.controllingErrors.length && ['eligible', 'future'].includes(transactions.ordinaryRenewal?.state)) ||
+      (conflictingEvidence && transactions.ordinaryRenewal?.reason === 'outstanding_retest')) {
+    transactions.ordinaryRenewal = { ...transactions.ordinaryRenewal, state: 'review', dateISO: null,
+      reason: 'credential_evidence_required' };
+  }
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
 
   const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
     const name = stage.name;
     const rules = sourceIdsForStage(name);
-    const requirements = buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
+    const requirements = stage.needsConfirmation
+      ? [requirement('CONFIRM-CONTROLLING-FACTS', 'Confirm required information', 'review', stage.reason)]
+      : buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
     const examAssessment = evaluateExaminations(applicantFacts, {
       baselineName: name, dateISO: isoDate(stage.date), state: stage.state
     }, raw.retestingRequired);
@@ -202,17 +211,16 @@ function buildEligibility(input = {}) {
   const assessment = applicantFacts.intendedIssuance
     ? stages.find(stage => stage.baselineName === applicantFacts.intendedIssuance.credentialType)?.examAssessment
     : full.examAssessment || intermediate.examAssessment || permit.examAssessment;
-  transactions.reapplication = raw.retestingRequired ? {
+  transactions.reapplication = raw.reapplicationRequired ? {
     type: 'reapplication',
-    state: raw.projectedRestore ? 'conditional'
-      : assessment?.state === 'results_valid' ? 'requires_issuance' : 'requires_examination',
+    state: conflictingEvidence ? 'review' : raw.projectedRestore ? 'conditional'
+      : !raw.retestingRequired || assessment?.state === 'results_valid' ? 'requires_issuance' : 'requires_examination',
     outstandingCredentials: raw.revocation.outstanding,
     earliestApplicationBase: isoDate(raw.base),
     surrenderNondriverId: input.credential === 'Nondriver ID',
     issuance: { permit, intermediate, full }
   } : null;
-  transactions.independentExaminationReview = applicantFacts.examinations.discretionaryOrderReported === true
-    ? { state: 'review', reason: 'confirm_discretionary_order_scope' } : null;
+  transactions.independentExaminationReview = evaluateIndependentOrders(applicantFacts);
   const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
@@ -239,7 +247,7 @@ function buildEligibility(input = {}) {
     baseline: raw,
     applicantFacts,
     transactions,
-    applicantStatus: deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired),
+    applicantStatus: deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors),
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,
@@ -257,4 +265,4 @@ function buildEligibility(input = {}) {
   };
 }
 
-module.exports = { buildEligibility, isoDate, ageAt, requiresGDLHistory, requiresPermitProgress, validateApplicantInput };
+module.exports = { buildEligibility, isoDate, ageAt, requiresGDLHistory, requiresPermitProgress, validateApplicantInput, getApplicableFields };

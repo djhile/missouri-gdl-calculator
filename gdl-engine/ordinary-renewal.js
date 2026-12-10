@@ -1,5 +1,5 @@
 const { addDays, retestDeadline } = require('./gdl-engine');
-const { isoDate } = require('./applicant-facts');
+const { isoDate, examinationOrderAffects } = require('./applicant-facts');
 const { parseApplicantDate } = require('./input-validation');
 
 const renewableLicenses = new Set(['Intermediate License', 'Full License']);
@@ -28,17 +28,17 @@ function evaluateOrdinaryRenewal(facts, nonChemicalRevocation) {
       sourceRuleIds: nonChemicalRevocation
         ? [...timingRuleIds, 'GDL-NONCHEMICAL-RETEST-ALL-RELEVANT'] : timingRuleIds };
   }
-  if (facts.reapplication.outstandingCredentials.includes(license.type)) {
+  if (facts.reapplication.independentlyRequired || facts.reapplication.outstandingCredentials.includes(license.type)) {
     return { ...candidate, state: 'reapplication_required', dateISO: null,
       reason: 'credential_issuance_outstanding',
       sourceRuleIds: [...timingRuleIds, 'GDL-REAPPLICATION-AFTER-ACTUAL-REINSTATEMENT'] };
   }
-  if (examinations.discretionaryOrderReported === true) {
-    return { ...candidate, state: 'review', dateISO: null, reason: 'discretionary_examination_order' };
-  }
   if (privilege.status !== 'none') {
     return { ...candidate, state: 'blocked', dateISO: null, reason: 'active_loss',
       sourceRuleIds: [...timingRuleIds, 'GDL-NO-RENEWAL-DURING-ACTIVE-LOSS'] };
+  }
+  if (examinationOrderAffects(examinations, 'ordinary_renewal', license.type)) {
+    return { ...candidate, state: 'review', dateISO: null, reason: 'discretionary_examination_order' };
   }
   if (license !== credential || credential.invalidatedByRevocation || ['invalid', 'withheld'].includes(credential.reportedValidity)) {
     return { ...candidate, state: 'review', dateISO: null, reason: 'credential_or_privilege_requires_review' };
