@@ -699,7 +699,10 @@ function invalidateDependentAnswers(id) {
     dob: [...credentialDates, "priorHeld", ...formerCredential, ...training, ...holding, ...record, ...privilege, ...history, ...exams, "restorationReported", "independentNonchemicalRevocation"],
     asof: [...record, ...privilege, ...evidence, ...training]
   };
-  for (const field of dependencies[id] || []) $(field).value = "";
+  for (const field of dependencies[id] || []) {
+    $(field).value = "";
+    if (field === "permitLossPeriods") syncPermitLossEditor(true);
+  }
   // Discard the previous result immediately while replacement answers are pending.
   if (window.__gdlStructuredResult) renderAgePreview();
 }
@@ -725,7 +728,7 @@ function readLossRows(value) {
 
 // Both surfaces edit a single committed list. Drafts stay in the editor
 // until Apply is pressed, so Overview cancellation preserves saved evidence.
-function permitLossEditor(value, apply, cancel) {
+function permitLossEditor(value, apply, cancel, markDirty = () => {}) {
   const editor = document.createElement("div");
   const rows = readLossRows(value);
   const button = (label, action) => {
@@ -753,7 +756,7 @@ function permitLossEditor(value, apply, cancel) {
         control.value = row[key] || "";
         wrap.append(label, control);
         group.append(wrap);
-        control.addEventListener("input", () => { row[key] = control.value; });
+        control.addEventListener("input", () => { row[key] = control.value; markDirty(); });
         return control;
       };
       const type = field("type", "Loss type", [["suspension", "Suspension"], ["revocation", "Revocation"]]);
@@ -771,12 +774,21 @@ function permitLossEditor(value, apply, cancel) {
         if (row.type !== "revocation") { delete row.reissueRequired; delete row.permitReissueDate; }
         render(index);
       });
-      group.append(button("Remove period", () => { rows.splice(index, 1); render(Math.min(index, rows.length - 1)); }));
+      group.append(button("Remove period", () => {
+        rows.splice(index, 1);
+        markDirty();
+        render(Math.min(index, rows.length - 1));
+      }));
       editor.append(group);
       return type;
     });
-    const add = button("Add historical loss", () => { rows.push({type: "suspension"}); render(rows.length - 1); });
+    const add = button("Add historical loss", () => {
+      rows.push({type: "suspension"});
+      markDirty();
+      render(rows.length - 1);
+    });
     editor.append(add, button("Apply loss periods", () => apply(rows.length ? JSON.stringify(rows) : "")));
+    if (cancel) editor.append(button("Cancel loss edits", cancel));
     if (focusIndex !== undefined) (controls[focusIndex] || add).focus();
   };
   if (cancel) editor.addEventListener("keydown", event => {
@@ -784,6 +796,23 @@ function permitLossEditor(value, apply, cancel) {
   });
   render();
   return editor;
+}
+
+function syncPermitLossEditor(force = false) {
+  const source = $("permitLossPeriods");
+  if (!force && source.dataset.renderedValue === source.value) return;
+  const host = $("permitLossEditor");
+  source.dataset.renderedValue = source.value;
+  delete host.dataset.unsaved;
+  host.replaceChildren(permitLossEditor(source.value, value => {
+    setApplicantAnswer(source.id, value);
+    source.dataset.renderedValue = value;
+    delete host.dataset.unsaved;
+    source.dispatchEvent(new Event("change", {bubbles:true}));
+  }, () => {
+    syncPermitLossEditor(true);
+    host.querySelector("button").focus();
+  }, () => { host.dataset.unsaved = "true"; }));
 }
 
 function updateConditionalFields() {
@@ -829,15 +858,7 @@ function updateConditionalFields() {
   setVisible("permitSection", permitHistoryNeeded);
   const applicable = window.MissouriGDLEngineV2.getApplicableFields(readApplicantInput());
   for (const id of transactionEvidenceFields) setVisible(id + "Wrap", applicable.includes(id));
-  const periods = $("permitLossPeriods");
-  if (applicable.includes(periods.id) && periods.dataset.renderedValue !== periods.value) {
-    periods.dataset.renderedValue = periods.value;
-    $("permitLossEditor").replaceChildren(permitLossEditor(periods.value, value => {
-      setApplicantAnswer(periods.id, value);
-      periods.dataset.renderedValue = value;
-      periods.dispatchEvent(new Event("change", {bubbles:true}));
-    }));
-  }
+  if (applicable.includes("permitLossPeriods")) syncPermitLossEditor();
   const hasPermit = credential === "Instruction Permit" ||
     (credential === "Nondriver ID" && $("priorHeld").value === "Yes" && $("priorCredentialType").value === "Instruction Permit");
   for (const option of $("permitHistoryBasis").options) {
@@ -1183,6 +1204,7 @@ function resetCalculator() {
   if ($("trafficHistory")) $("trafficHistory").value = "";
   if ($("alcoholHistory")) $("alcoholHistory").value = "";
   for (const id of ["activeLossAnswer", ...transactionEvidenceFields]) $(id).value = "";
+  syncPermitLossEditor(true);
   $("priorCredentialType").value = "";
   $("priorCredentialIssue").value = "";
   $("hours40").value = "";
@@ -1309,6 +1331,10 @@ function initializeProgressiveExperience() {
   }
   function validateStep(){
     const step=activeSteps[current];
+    const lossEditor=$("permitLossEditor");
+    if (lossEditor.dataset.unsaved && lossEditor.checkVisibility()) {
+      return questionError("Apply or cancel your historical loss edits before continuing.", "permitLossEditor");
+    }
     if(step==="dob" && !$("dob").value){return questionError("Enter the applicant’s date of birth.","dob");}
     if(step==="record") {
       if(!$("trafficHistory").value||!$("alcoholHistory").value){return questionError("Please answer both driving-history questions.");}

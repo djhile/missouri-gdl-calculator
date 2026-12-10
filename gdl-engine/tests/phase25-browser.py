@@ -303,6 +303,8 @@ with sync_playwright() as playwright:
         editor.get_by_role('button', name='Add historical loss').click()
         editor.get_by_label('Loss start date').fill('2026-08-31')
         editor.get_by_label('Actual reinstatement date').fill('2026-09-15')
+        next_step()
+        expect(page.locator('#questionError')).to_contain_text('Apply or cancel your historical loss edits')
         editor.get_by_role('button', name='Apply loss periods').click()
 
     credential('Instruction Permit', '2026-06-01', '2027-06-01', details=enter_historical_permit_loss)
