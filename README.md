@@ -23,6 +23,7 @@ Use a feature branch and open a pull request. Check the regression suite, bundle
 ## Code map
 
 - [Phase 2.5 question applicability](QUESTION_APPLICABILITY.md) and [integration plan](PHASE_2_PLAN.md) describe the functional integration in the draft branch. The live development preview continues to serve main.
+- With Python Playwright and Chromium available, run `python gdl-engine/tests/phase25-browser.py` for visible-control transaction journeys, responsive checks, and the public synthetic reapplication. CI also runs the existing questionnaire and print tests.
 - `AGENTS.md`: durable coding instructions and owner-confirmed policy guardrails.
 - `PLANS.md`: phased corrective plan and progress log.
 - `Missouri_GDL_RC72_Accuracy_and_UX_Audit.md`: current prioritized audit (read first).

@@ -23,6 +23,8 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - Baseline verified on `6becac4` and the existing Phase 2 branch with all 150 tests passing. Added the question applicability matrix and audited the legacy-versus-transaction display path.
 - Integrated the inline loss question, independent historical restoration, confirmed transaction evidence, and shared results presentation. Existing cards, timeline, calendar, Overview and print remain in place.
 - Added unit and visible-control scenarios for confirmed actions and review states. Unresolved policy remains P03, P04, P05-06 detailed rules, P06, P07 and P08. The complete Phase 3 redesign and production release remain on hold.
+- All 155 tests passed across the three configured time zones. The seven exact local reapplication checks passed. The generated audit counted 34,320 scenarios with zero calculation or presentation parity mismatches. The initial draft [CI run](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48489046210) passed the reproducible build and Chromium journeys. Browser coverage includes visible controls for issuance, renewal, return, and reapplication, plus print, Overview synchronization and responsive widths.
+- The current scope is functional integration and targeted keyboard, label, and narrow-layout checks. Full visual design, physical-device and cross-browser acceptance remain separate.
 
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.

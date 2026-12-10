@@ -410,7 +410,7 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
   <p>Choose the situation that best describes the applicant's Missouri driving privilege. A license document and the legal privilege to drive are not always the same thing.</p>
   <div class="grid">
     <div><select id="activeLossAnswer" hidden aria-label="Are you currently suspended or revoked?"><option value=""></option><option>Yes</option><option>No</option></select>
-    <div class="choice-row" role="group" aria-label="Are you currently suspended or revoked?">
+    <div id="activeLossGroup" class="choice-row" role="group" aria-label="Are you currently suspended or revoked?">
       <button type="button" class="choice-btn" data-active-loss="Yes" aria-pressed="false" aria-controls="lossTypeWrap">Yes</button>
       <button type="button" class="choice-btn" data-active-loss="No" aria-pressed="false">No</button>
     </div><div class="help">Contact Missouri DOR if you are unsure about your status or reinstatement requirements.</div></div>
@@ -1187,12 +1187,16 @@ function initializeProgressiveExperience() {
   // Keep validation in the page, readable by assistive technology.
   function questionError(message,field){
     const error=$("questionError"); error.textContent=message; error.hidden=false;
+    stepsRoot.querySelectorAll('[aria-describedby="questionError"]').forEach(el=>{el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");});
     const anchor=field && $(field);
     const control=anchor?.matches("input,select,button") ? anchor : anchor?.querySelector("button:not([hidden]),input:not([hidden]),select:not([hidden])");
     if(control?.checkVisibility()){
+      anchor.insertAdjacentElement("afterend",error);
       control.setAttribute("aria-invalid","true"); control.setAttribute("aria-describedby","questionError");
       control.focus();
-    } else error.focus();
+    } else {
+      stepsRoot.insertAdjacentElement("afterend",error); error.focus();
+    }
     return false;
   }
   function validateStep(){
@@ -1206,7 +1210,7 @@ function initializeProgressiveExperience() {
     if(step==="status") {
       const fields = ["activeLoss", "lossStatus", "restoreDate", "chemicalRefusal", "independentNonchemicalRevocation", "actualReinstatementDate", "reinstatementFrom"];
       const issue = window.MissouriGDLEngineV2.validateApplicantInput(readApplicantInput()).errors.find(error => fields.includes(error.field));
-      if(issue) return questionError(issue.message, issue.field === "lossStatus" ? "lossTypeWrap" : issue.field);
+      if(issue) return questionError(issue.message, ({activeLoss:"activeLossGroup",lossStatus:"lossTypeWrap",chemicalRefusal:"chemicalWrap"})[issue.field] || issue.field);
     }
     if(step==="credential" && !window.__credentialAnswered){return questionError("Please select your most recently issued credential.");}
     if(step==="credentialDates" && $("credential").value!=="None" && (!$("credentialIssue").value||!$("credentialExpiry").value)){return questionError("Please enter the credential issue and expiration dates.");}

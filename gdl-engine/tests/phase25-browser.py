@@ -38,9 +38,11 @@ with sync_playwright() as playwright:
         next_step()
         if page.locator('[data-step="record"]').is_visible():
             for field in ('trafficHistory', 'alcoholHistory'):
-                page.locator(f'[data-history="{field}"][data-value="{"Yes" if events else "No"}"]').click()
+                reported = events and (events != 'traffic' or field == 'trafficHistory')
+                page.locator(f'[data-history="{field}"][data-value="{"Yes" if reported else "No"}"]').click()
             if events:
                 fill('traffic', '2026-09-11')
+            if events and events != 'traffic':
                 fill('alcohol', '2026-09-21')
             next_step()
         # The first answer is followed by the applicable controls on the same step.
@@ -97,6 +99,12 @@ with sync_playwright() as playwright:
     credential('Intermediate License', details=lambda: (select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
     valid_status('Valid')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Currently valid')
+    page.locator('#applicantOverview > summary').click()
+    page.get_by_role('button', name='Edit Credential expiration date', exact=True).click()
+    page.get_by_role('button', name='Cancel editing and restore previous value', exact=True).click()
+    assert page.locator('#credentialExpiry').input_value() == '2027-01-15'
+    assert page.locator('#credentialValidity').input_value() == 'valid'
+    valid_status('Valid')
 
     for kind in ('Intermediate License', 'Full License'):
         start(events=True)
@@ -170,13 +178,34 @@ with sync_playwright() as playwright:
     expect(page.locator('#overviewChips')).to_contain_text('Retesting required')
     next_action('Reapply for Full License')
 
+    def confirmed_prior_full():
+        page.locator('#priorHeld + .simple-choice button').filter(has_text='Yes').click()
+        select('priorCredentialType', 'Full License')
+        fill('priorCredentialIssue', '2025-07-10')
+        fill('priorLicenseExpiry', '2027-06-21')
+        select('permitCompletion', 'Yes')
+
+    start(dob='2006-06-21', events='traffic')
+    credential('Nondriver ID', '2026-07-15', '2029-07-15', details=confirmed_prior_full)
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('June 21, 2027')
+
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})
         toggle = page.locator('#themeToggle')
         if toggle.is_visible():
+            theme_before = page.locator('html').get_attribute('data-theme')
             toggle.focus()
             toggle.press('Space')
+            assert page.locator('html').get_attribute('data-theme') != theme_before
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+
+    page.locator('#resetBtn').click()
+    fill('dob', '2007-01-15')
+    page.locator('#questionSkip').click()
+    expect(page.locator('#applicantOverview')).to_have_attribute('open', '')
+    expect(page.locator('#overviewChips')).to_contain_text('Not determined')
+    assert page.evaluate('window.__gdlStructuredResult') is None
 
     assert not errors, errors
     print('PASS: Phase 2.5 visible renewal, return, reapplication, status and responsive journeys.')
