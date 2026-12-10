@@ -205,7 +205,7 @@ function buildEligibility(input = {}) {
     // are exposed alongside it.
     baseline: raw,
     applicantFacts,
-    transactions: { ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts) },
+    transactions: { ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation) },
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

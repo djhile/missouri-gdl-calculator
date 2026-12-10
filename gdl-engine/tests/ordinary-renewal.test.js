@@ -83,6 +83,9 @@ test('P01: an independent complete retest overrides an otherwise open renewal wi
   assert.equal(renewal.state, 'reapplication_required');
   assert.equal(renewal.reason, 'outstanding_retest');
   assert.equal(renewal.dateISO, null);
+  const revoked = calculate({ status: 'revoked', chemicalRefusal: 'No', restoreDate: '2027-01-01' }).renewal;
+  assert.equal(revoked.state, 'reapplication_required');
+  assert.equal(revoked.reason, 'nonchemical_revocation_retest');
 });
 
 test('P01: invalidation and unresolved return or retest remain review states', () => {

@@ -2129,7 +2129,7 @@ const { parseApplicantDate } = require('./input-validation');
 const renewableLicenses = new Set(['Intermediate License', 'Full License']);
 const timingRuleIds = ['GDL-ORDINARY-RENEWAL-WINDOW', 'GDL-184-DAY-RETEST'];
 
-function evaluateOrdinaryRenewal(facts) {
+function evaluateOrdinaryRenewal(facts, nonChemicalRevocation) {
   const { credential, privilege, examinations } = facts;
   const license = credential?.type === 'Nondriver ID' ? facts.previousCredential : credential;
   if (!renewableLicenses.has(license?.type)) return null;
@@ -2145,9 +2145,11 @@ function evaluateOrdinaryRenewal(facts) {
   };
 
   // A record-specific retest remains controlling even inside the date window.
-  if (examinations.reportedOutstandingRetest === true) {
+  if (nonChemicalRevocation || examinations.reportedOutstandingRetest === true) {
     return { ...candidate, state: 'reapplication_required', dateISO: null,
-      reason: 'outstanding_retest' };
+      reason: nonChemicalRevocation ? 'nonchemical_revocation_retest' : 'outstanding_retest',
+      sourceRuleIds: nonChemicalRevocation
+        ? [...timingRuleIds, 'GDL-NONCHEMICAL-RETEST-ALL-RELEVANT'] : timingRuleIds };
   }
   if (privilege.status !== 'none' || license !== credential || credential.reportedValidity === 'invalid') {
     return { ...candidate, state: 'review', dateISO: null, reason: 'credential_or_privilege_requires_review' };
@@ -2557,7 +2559,7 @@ function buildEligibility(input = {}) {
     // are exposed alongside it.
     baseline: raw,
     applicantFacts,
-    transactions: { ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts) },
+    transactions: { ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation) },
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,
