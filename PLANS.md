@@ -32,6 +32,13 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - Incorporated the reviewed preview preparation changes. CI checks the notice at mobile and desktop widths, light and dark themes, Focus Mode, and print. The deployment verification matches the public HTTPS document to the verified build and commit.
 - Continue from the published commit on a separate development branch. P03, P04, P05-06, P06, P07 and P08 remain open. Version 1.0 and Phase 3 redesign remain on hold.
 
+#### Published checkpoint and continuation
+
+- The existing public Pages site serves commit `36b7d7ae1392f5200521e43e74e6c23b63990a68`. The public HTTPS response contained that commit marker and the exact local verified browser bundle. Response SHA-256 is `c7a6c7b0a1151313cecf3b54864b516f0aeea4b4e8e8a18ba6f1ab62f10e8909`. [Deployment workflow](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48491991656)
+- All 155 tests passed across the three configured time zones, and all seven private local reapplication checks passed. The publication PR verified the reproducible build and notice in light and dark themes, normal and Focus Mode, mobile and desktop widths, and PDF. [Publication checks](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48491850711)
+- The post-deployment workflow also passed the live byte-for-byte HTTPS check and Chromium questionnaire, notice, and print checks. The continuation branch does not deploy.
+- Continue on `phase-2-5-continuation` from the published commit. Prioritize independent regression coverage for cross-view evidence edits and confirmed transactions. Field verification and review states remain the boundary for P03, P04, P05-06, P06, P07 and P08. Keep formal production acceptance separate.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 
