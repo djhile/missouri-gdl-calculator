@@ -10,6 +10,7 @@ function evaluateCredentialReturn(facts, raw) {
   const surrenderNondriverId = credential?.type === 'Nondriver ID';
   const license = surrenderNondriverId ? facts.previousCredential : credential;
   if (!driverLicenses.has(license?.type)) return null;
+  if (credential.issuedAfterReinstatement) return null;
 
   const activeLoss = privilege.status !== 'none';
   const actual = privilege.actualReinstatementDate;
@@ -29,7 +30,8 @@ function evaluateCredentialReturn(facts, raw) {
   if (raw.retestingRequired || transactionDate > deadline) {
     return { ...result, state: 'reapplication_required', reapplyOnOrAfter: transactionDate };
   }
-  if (!supportedLoss || !transactionDate || examinations.reportedOutstandingRetest !== false ||
+  if (!supportedLoss || !transactionDate || examinations.discretionaryOrderReported === true ||
+      examinations.reportedOutstandingRetest !== false ||
       (surrenderNondriverId && credential.nondriverIdDuringLoss !== true) ||
       credential.reportedValidity === 'invalid') {
     return { ...result, state: 'review', reason: 'confirm_credential_and_retest_status' };

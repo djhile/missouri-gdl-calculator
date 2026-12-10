@@ -118,7 +118,9 @@ function validateApplicantInput(input = {}) {
       !['valid', 'invalid', 'withheld', 'unknown'].includes(input.credentialValidity)) {
     add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, withheld, or unknown for document validity.');
   }
-  for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed', 'nondriverIdDuringLoss', 'concurrentPermitValid']) {
+  for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed',
+    'nondriverIdDuringLoss', 'concurrentPermitValid', 'independentNonchemicalRevocation',
+    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (hasValue(input.reinstatementFrom) && !['suspension', 'chemical_refusal', 'nonchemical_revocation'].includes(input.reinstatementFrom)) {
@@ -129,6 +131,23 @@ function validateApplicantInput(input = {}) {
     const actual = dateOnly(input.actualReinstatementDate);
     if (actual && dob && actual < dob) add('actualReinstatementDate', 'before_birth', 'Actual reinstatement cannot be before the applicant’s date of birth.');
     if (actual && asof && actual > asof) add('actualReinstatementDate', 'future_reinstatement', 'Actual reinstatement cannot be after the calculation date.');
+  }
+  for (const field of ['writtenExamCompletedDate', 'skillsExamCompletedDate', 'writtenExamRetestOn', 'skillsExamRetestOn']) {
+    if (!hasValue(input[field])) continue;
+    requireDate(field, 'Enter a valid examination date.');
+    const date = dateOnly(input[field]);
+    if (date && dob && date < dob) add(field, 'before_birth', 'The examination date cannot precede birth.');
+    if (field.endsWith('CompletedDate') && date && asof && date > asof) {
+      add(field, 'future_exam_completion', 'A completed examination cannot be after the calculation date.');
+    }
+  }
+  if (hasValue(input.intendedCredential) || hasValue(input.intendedIssuanceDate)) {
+    if (!PRIOR_CREDENTIALS.has(input.intendedCredential)) {
+      add('intendedCredential', 'invalid_choice', 'Select the intended driving credential.');
+    }
+    requireDate('intendedIssuanceDate', 'Enter the intended credential issuance date.');
+    const intended = dateOnly(input.intendedIssuanceDate);
+    if (intended && asof && intended < asof) add('intendedIssuanceDate', 'past_issuance', 'The intended issuance date cannot precede the calculation date.');
   }
 
   function checkIssueAge(field, issue, type) {

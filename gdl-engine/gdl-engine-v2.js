@@ -18,6 +18,7 @@ const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./app
 const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 const { evaluateCredentialReturn } = require('./credential-return');
 const { deriveApplicantStatus } = require('./applicant-status');
+const { evaluateExaminations } = require('./examination-results');
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -154,7 +155,7 @@ function buildEligibility(input = {}) {
     ? input.priorCredentialIssue : null;
   const calculationInput = { ...input, permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
-  const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough);
+  const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation);
   const transactions = {
     ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation),
     credentialReturn: evaluateCredentialReturn(applicantFacts, raw)
@@ -165,6 +166,17 @@ function buildEligibility(input = {}) {
     const name = stage.name;
     const rules = sourceIdsForStage(name);
     const requirements = buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
+    const examAssessment = evaluateExaminations(applicantFacts, {
+      baselineName: name, dateISO: isoDate(stage.date), state: stage.state
+    }, raw.retestingRequired);
+    if (examAssessment) requirements.push(requirement(
+      'EXAM-RESULTS-AT-ISSUANCE', 'Examination results on the issuance date',
+      examAssessment.state === 'results_valid' ? 'met' : 'review',
+      examAssessment.state === 'results_valid'
+        ? 'The supplied examination dates satisfy the timing check. The credential still must be issued.'
+        : 'Confirm or complete applicable examination results for this issuance date.',
+      { sourceRuleIds: examAssessment.sourceRuleIds }
+    ));
     (stage.state === 'current' || stage.state === 'completed' ? [] : stage.requirements).forEach((item, index) => requirements.push(requirement(
       `${name.toUpperCase().replace(/[^A-Z0-9]+/g,'-')}-GUIDANCE-${index+1}`,
       typeof item === 'string' ? item.split(/[.;]/)[0] : item.title || 'Additional licensing requirement',
@@ -178,6 +190,7 @@ function buildEligibility(input = {}) {
     return {
       name: name === 'Full License' ? ((stage.state === 'current' ? asof : stage.date) >= addYears(input.dob, 21) ? 'Full License (21+)' : 'Full License (Under 21)') : name, baselineName: name, date: stage.date || null, dateISO: isoDate(stage.date),
       state: statusForDate(stage.date, asof, stage.state),
+      examAssessment,
       reason: stage.reason,
       requirements: requirements.map(req => ({...req, metAtProjection: req.status === 'met' && !!req.dueDate && compareDate(req.dueDate, asof) > 0})),
       controllingDate: stage.date || null,
@@ -186,13 +199,20 @@ function buildEligibility(input = {}) {
   });
 
   const [permit, intermediate, full] = stages;
+  const assessment = applicantFacts.intendedIssuance
+    ? stages.find(stage => stage.baselineName === applicantFacts.intendedIssuance.credentialType)?.examAssessment
+    : full.examAssessment || intermediate.examAssessment || permit.examAssessment;
   transactions.reapplication = raw.retestingRequired ? {
     type: 'reapplication',
-    state: raw.projectedRestore ? 'conditional' : 'requires_examination',
+    state: raw.projectedRestore ? 'conditional'
+      : assessment?.state === 'results_valid' ? 'requires_issuance' : 'requires_examination',
+    outstandingCredentials: raw.revocation.outstanding,
     earliestApplicationBase: isoDate(raw.base),
     surrenderNondriverId: input.credential === 'Nondriver ID',
     issuance: { permit, intermediate, full }
   } : null;
+  transactions.independentExaminationReview = applicantFacts.examinations.discretionaryOrderReported === true
+    ? { state: 'review', reason: 'confirm_discretionary_order_scope' } : null;
   const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');

@@ -2,6 +2,8 @@
 
 ## Phase 2 development branch
 
+- Implemented the confirmed parts of P05. Post-reinstatement reapplication uses separate credential issuance and examination results, with per-component timing. P05-06 and P05-08 remain in review.
+
 - Implemented P02 credential return, post-reinstatement renewal, and reapplication candidates. Normalized privilege answers and derived independent applicant statuses. The full questionnaire and transaction presentation remain scheduled for Phase 3.
 
 - Implemented P01 as a separate ordinary renewal candidate for confirmed Intermediate and Under-21 Full License renewals. Shared calendar rules preserve the early window and extended deadline. Unresolved return and examination cases retain review states.

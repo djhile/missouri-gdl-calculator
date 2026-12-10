@@ -60,6 +60,20 @@ test('browser bundle exposes the same independent applicant facts as Node', () =
   assert.deepEqual(JSON.parse(JSON.stringify(browser.applicantStatus)), node.applicantStatus);
 });
 
+test('Node and browser agree on post-restoration issuance and examination timing', () => {
+  const input = {
+    dob: '2007-01-15', asof: '2026-12-08', activeLoss: 'No', credential: 'Full License',
+    credentialIssue: '2025-02-01', credentialExpiry: '2028-01-15', credentialValidity: 'valid',
+    actualReinstatementDate: '2026-12-01', reinstatementFrom: 'nonchemical_revocation',
+    permitCompletion: 'Yes', trafficHistory: 'Yes', trafficDate: '2026-09-09', alcoholHistory: 'No',
+    writtenExamCompletedDate: '2026-08-01', skillsExamCompletedDate: '2026-10-01'
+  };
+  const browser = loadBrowserEngine().buildEligibility(input);
+  const node = buildEligibility(input);
+  assert.equal(browser.canCalculate, true);
+  assert.equal(JSON.stringify(browser.transactions.reapplication), JSON.stringify(node.transactions.reapplication));
+});
+
 test('live HTML renders structured checklists and does not add a separate points-confirmation field', () => {
   const fs = require('node:fs');
   const html = fs.readFileSync(path.join(__dirname,'..','..','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html'), 'utf8');

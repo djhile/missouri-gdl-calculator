@@ -40,3 +40,11 @@ P02 is resolved by project-owner confirmation. The engine separates `credentialR
 The shared validator accepts `activeLoss` (Yes or No) and, when Yes, `lossStatus`, the expected reinstatement date, and the chemical classification if revoked. The existing questionnaire and Overview adapt their three controls to these inputs. Actual reinstatement has independent `reinstatementFrom` evidence. `nondriverIdDuringLoss`, `concurrentPermitValid`, reported validity including `withheld`, and examination evidence support the independent status result. For a prior Full reapplication under the Phase 2 contract, unconfirmed permit credit is sent for review. The older flat status contract remains available for the RC1 regression harness.
 
 Phase 3 will present the Yes/No flow, evidence fields, and transaction-aware cards, timeline, calendar and print using the shared engine results. The Overview and print already use the derived primary status. Existing milestone projections are still separate from the new transaction candidates. P03–P08 remain open. P05 is the next policy review.
+
+## P05 partial implementation
+
+Six confirmations are implemented. Historical nonchemical reapplication is tracked by credential stage. Document evidence, examination results, and issuance outstanding are independent. A new permit clears its applicable stage and can be Valid while higher requirements remain. A separate nonchemical action persists alongside chemical refusal. The date engine evaluates written and skills evidence independently at the candidate issuance date or the later reported intended date, and honors earlier confirmed retest dates.
+
+The engine-only inputs include `independentNonchemicalRevocation`, `credentialIssuedAfterReinstatement` (for same-day sequence confirmation), `reapplicationSatisfied`, and component dates `writtenExamCompletedDate`, `skillsExamCompletedDate`, `writtenExamRetestOn`, and `skillsExamRetestOn`. An optional `intendedCredential` and `intendedIssuanceDate` select a later exam evaluation date for that credential. Evidence collection remains Phase 3 work.
+
+P05-06 discretionary DOR examination orders and P05-08 uncertain credential validity remain open. A reported discretionary order uses a review result. Do not infer issuance, credential validity, or a GDL reset from that order.

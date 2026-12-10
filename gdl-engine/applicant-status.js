@@ -12,14 +12,15 @@ function deriveApplicantStatus(facts, transactions, retestingRequired) {
   const validThrough = concurrentPermit
     ? isoDate(effectiveCredentialExpiry(document.type, parseApplicantDate(document.printedExpirationDate)))
     : document?.effectiveExpirationDate;
-  const validity = concurrentPermit
+  const validity = document?.invalidatedByRevocation ? 'invalid' : concurrentPermit
     ? previousCredential.concurrentPermitValid === true ? 'valid' : previousCredential.concurrentPermitValid === false ? 'invalid' : 'unknown'
     : document?.reportedValidity;
 
   if (nondriverId) indicators.push('Nondriver ID');
   if (document && validThrough < asOfDate) indicators.push('Expired');
   if (validity === 'invalid') indicators.push('Invalidated');
-  if (retestingRequired) indicators.push('Retesting required');
+  if (retestingRequired) indicators.push(transactions.reapplication?.state === 'requires_issuance'
+    ? 'Credential issuance required' : 'Retesting required');
   const renewal = transactions.credentialReturn?.renewalAfterReinstatement || transactions.ordinaryRenewal;
   if (renewal?.state === 'eligible') indicators.push('Renewal eligible');
   if (transactions.credentialReturn?.state === 'eligible') indicators.push('Credential return eligible');
@@ -33,8 +34,9 @@ function deriveApplicantStatus(facts, transactions, retestingRequired) {
   if (!document) return result('Eligible', 'none');
   if (indicators.includes('Expired')) return result('Eligible', 'expired');
   if (validity === 'invalid' || validity === 'withheld') return result('Eligible', validity === 'invalid' ? 'invalidated' : 'withheld');
-  if (retestingRequired) return result('Eligible', 'retesting_required');
-  if (validity === 'valid' && facts.examinations.reportedOutstandingRetest === false) {
+  const newPermit = document.type === 'Instruction Permit' && document.issuedAfterReinstatement;
+  if (retestingRequired && !newPermit) return result('Eligible', 'retesting_required');
+  if (validity === 'valid' && (newPermit || facts.examinations.reportedOutstandingRetest === false)) {
     indicators.push(document.type);
     return result('Valid', 'valid');
   }

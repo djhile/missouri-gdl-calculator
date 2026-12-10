@@ -3,7 +3,8 @@ const { parseApplicantDate, requiresGDLHistory, privilegeStatus } = require('./i
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
   'priorLicenseExpiry', 'restoreDate', 'actualReinstatementDate', 'trafficDate',
-  'alcoholDate', 'permitDate'
+  'alcoholDate', 'permitDate', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
+  'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate'
 ];
 
 function normalizeApplicantInput(answers) {
@@ -61,10 +62,14 @@ const yesNo = answer => answer === 'Yes' ? true : answer === 'No' ? false : null
 // Reported facts stay separate from the RC1 projection. An unexpired
 // document supplies timing evidence, while its actual validity is a separate
 // report. Likewise, a Full License alone supplies no permit completion fact.
-function buildApplicantFacts(input, effectiveExpiration) {
+function buildApplicantFacts(input, effectiveExpiration, revocation) {
   return {
     birthDate: isoDate(input.dob),
     asOfDate: isoDate(input.asof),
+    intendedIssuance: input.intendedCredential ? {
+      credentialType: input.intendedCredential,
+      dateISO: isoDate(input.intendedIssuanceDate)
+    } : null,
     credential: input.credential === 'None' ? null : {
       type: input.credential,
       issueDate: isoDate(input.credentialIssue),
@@ -73,7 +78,10 @@ function buildApplicantFacts(input, effectiveExpiration) {
       reportedValidity: ['valid', 'invalid', 'withheld'].includes(input.credentialValidity)
         ? input.credentialValidity : 'unknown',
       ordinaryRenewalConfirmed: yesNo(input.ordinaryRenewalConfirmed),
-      nondriverIdDuringLoss: yesNo(input.nondriverIdDuringLoss)
+      nondriverIdDuringLoss: yesNo(input.nondriverIdDuringLoss),
+      invalidatedByRevocation: revocation.restored && input.credentialIssue < input.actualReinstatementDate &&
+        ['Instruction Permit', 'Intermediate License', 'Full License'].includes(input.credential),
+      issuedAfterReinstatement: revocation.issuedCredential === input.credential
     },
     previousCredential: input.priorCredentialType ? {
       type: input.priorCredentialType,
@@ -86,7 +94,8 @@ function buildApplicantFacts(input, effectiveExpiration) {
       chemicalRefusal: yesNo(input.chemicalRefusal),
       expectedReinstatementDate: isoDate(input.restoreDate),
       actualReinstatementDate: isoDate(input.actualReinstatementDate),
-      reinstatementFrom: input.reinstatementFrom || null
+      reinstatementFrom: input.reinstatementFrom || null,
+      independentNonchemicalRevocation: yesNo(input.independentNonchemicalRevocation)
     },
     permitHistory: {
       reportedIssueDate: isoDate(input.permitDate),
@@ -95,7 +104,14 @@ function buildApplicantFacts(input, effectiveExpiration) {
       nightHoursComplete: yesNo(input.night10)
     },
     examinations: {
-      reportedOutstandingRetest: yesNo(input.outstandingRetest)
+      reportedOutstandingRetest: yesNo(input.outstandingRetest),
+      discretionaryOrderReported: yesNo(input.independentExaminationOrder),
+      written: { completedDate: isoDate(input.writtenExamCompletedDate), retestOn: isoDate(input.writtenExamRetestOn) },
+      skills: { completedDate: isoDate(input.skillsExamCompletedDate), retestOn: isoDate(input.skillsExamRetestOn) }
+    },
+    reapplication: {
+      outstandingCredentials: revocation.outstanding,
+      reportedSatisfied: yesNo(input.reapplicationSatisfied)
     }
   };
 }

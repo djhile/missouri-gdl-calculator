@@ -71,3 +71,9 @@ Resume only when accuracy gates are satisfied. Accessibility, cross-browser and 
 - Added the normalized loss-answer contract and derived applicant status. The existing questionnaire and Overview use the same validator and normalized input. Overview and print use the derived status, while the full Yes/No flow, evidence intake, and transaction presentation remain Phase 3 work.
 - Added 29 regressions and expanded parity and visible-control checks. All 125 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication regressions passed. Bundle and standalone HTML reproduced byte for byte.
 - The existing Phase 2 draft remains separate from main. P03–P08 remain open. P05 is next for policy review, especially where actual reinstatement leaves document validity or exam status unknown.
+
+### Phase 2 P05 partial resolution
+
+- Implemented six project-owner confirmations. Nonchemical reapplication survives actual reinstatement. Under-21 issuance rules remain applicable. A valid new permit can establish Valid while higher credentials require separate issuance and examinations. A chemical refusal does not erase an independent nonchemical action.
+- Examination results and issuance obligations are distinct. The engine checks written and skills dates separately against the intended or projected issuance date, with an inclusive one-year anniversary and confirmed earlier retest dates. P05-06 discretionary examination orders and P05-08 uncertain credential validity remain under review.
+- Added 13 regression and parity checks. All 138 tests passed in America/Chicago, UTC and America/Los_Angeles, along with all seven exact local reapplication checks. Generated browser assets reproduced byte for byte. The Phase 2 branch remains separate from main and uses engine-only evidence fields.

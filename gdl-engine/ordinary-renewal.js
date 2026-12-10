@@ -21,17 +21,26 @@ function evaluateOrdinaryRenewal(facts, nonChemicalRevocation) {
   };
 
   // A record-specific retest remains controlling even inside the date window.
-  if (nonChemicalRevocation || examinations.reportedOutstandingRetest === true) {
+  if (nonChemicalRevocation ||
+      (examinations.reportedOutstandingRetest === true && examinations.discretionaryOrderReported !== true)) {
     return { ...candidate, state: 'reapplication_required', dateISO: null,
       reason: nonChemicalRevocation ? 'nonchemical_revocation_retest' : 'outstanding_retest',
       sourceRuleIds: nonChemicalRevocation
         ? [...timingRuleIds, 'GDL-NONCHEMICAL-RETEST-ALL-RELEVANT'] : timingRuleIds };
   }
+  if (facts.reapplication.outstandingCredentials.includes(license.type)) {
+    return { ...candidate, state: 'reapplication_required', dateISO: null,
+      reason: 'credential_issuance_outstanding',
+      sourceRuleIds: [...timingRuleIds, 'GDL-REAPPLICATION-AFTER-ACTUAL-REINSTATEMENT'] };
+  }
+  if (examinations.discretionaryOrderReported === true) {
+    return { ...candidate, state: 'review', dateISO: null, reason: 'discretionary_examination_order' };
+  }
   if (privilege.status !== 'none') {
     return { ...candidate, state: 'blocked', dateISO: null, reason: 'active_loss',
       sourceRuleIds: [...timingRuleIds, 'GDL-NO-RENEWAL-DURING-ACTIVE-LOSS'] };
   }
-  if (license !== credential || ['invalid', 'withheld'].includes(credential.reportedValidity)) {
+  if (license !== credential || credential.invalidatedByRevocation || ['invalid', 'withheld'].includes(credential.reportedValidity)) {
     return { ...candidate, state: 'review', dateISO: null, reason: 'credential_or_privilege_requires_review' };
   }
   if (facts.asOfDate > deadline) {

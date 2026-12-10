@@ -23,7 +23,7 @@ test('reported document, permit and examination facts remain independent after a
   const facts = result.applicantFacts;
   assert.deepEqual(facts.privilege, {
     status: 'none', chemicalRefusal: null, expectedReinstatementDate: null,
-    actualReinstatementDate: '2026-12-01', reinstatementFrom: null
+    actualReinstatementDate: '2026-12-01', reinstatementFrom: null, independentNonchemicalRevocation: null
   });
   assert.equal(facts.credential.reportedValidity, 'invalid');
   assert.equal(facts.credential.effectiveExpirationDate, '2027-08-10');

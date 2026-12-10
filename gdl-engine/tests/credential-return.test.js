@@ -98,7 +98,7 @@ test('P05: missing post-reinstatement examination or document facts stay in revi
     assert.notEqual(result.applicantStatus.primary, 'Valid');
   }
   const nonchemical = calculate({ ...suspension, reinstatementFrom: 'nonchemical_revocation', outstandingRetest: '' });
-  assert.equal(nonchemical.transactions.credentialReturn.state, 'review');
+  assert.equal(nonchemical.transactions.credentialReturn.state, 'reapplication_required');
   assert.equal(nonchemical.applicantFacts.examinations.reportedOutstandingRetest, null);
 });
 
