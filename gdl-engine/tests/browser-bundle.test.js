@@ -116,3 +116,19 @@ test('P03 prospective ages, exemptions and recommendation match in source and bu
   assert.equal(JSON.stringify(browser.presentation), JSON.stringify(node.presentation));
   assert.equal(JSON.stringify(browser.validation), JSON.stringify(node.validation));
 });
+
+test('P04 holding credit, examination timing and direct graduation match in source and bundle', () => {
+  const browser = loadBrowserEngine();
+  const input = { dob: '2009-03-01', asof: '2026-12-08', credential: 'Instruction Permit', activeLoss: 'No',
+    credentialIssue: '2026-06-01', credentialExpiry: '2026-12-01', permitHistoryBasis: 'first',
+    functionalIntake: true, trafficHistory: 'No', alcoholHistory: 'No', hours40: 'Yes', night10: 'Yes' };
+  const confirmed = buildEligibility(input);
+  assert.equal(confirmed.presentation.next.nextLabel, 'Graduate to Intermediate License');
+  for (const candidate of [input, { ...input, permitHistoryBasis: 'reissued' }]) {
+    const node = buildEligibility(candidate);
+    const bundled = browser.buildEligibility(candidate);
+    assert.equal(JSON.stringify(bundled.presentation), JSON.stringify(node.presentation));
+    assert.equal(JSON.stringify(bundled.validation), JSON.stringify(node.validation));
+    assert.equal(JSON.stringify(bundled.applicantFacts.permitHistory), JSON.stringify(node.applicantFacts.permitHistory));
+  }
+});

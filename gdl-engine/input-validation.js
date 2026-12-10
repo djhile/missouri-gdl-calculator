@@ -8,7 +8,7 @@
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline, revocationIssuance } = require('./gdl-engine');
+const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -69,7 +69,9 @@ function transactionQuestionFields(input) {
   if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
       evaluationDate < addYears(dateOnly(input.dob), 18) &&
       (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
-  if (examEvidenceApplies) {
+  const permitExpiry = dateOnly(permitDocuments(input).expiry);
+  const dob = dateOnly(input.dob);
+  if (examEvidenceApplies || (dob && permitExpiry && permitExpiry < addYears(dob, 18) && permitHistoryInquiry(input))) {
     fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
     if (dateOnly(input.writtenExamCompletedDate)) fields.push('writtenExamRetestOn');
     if (dateOnly(input.skillsExamCompletedDate)) fields.push('skillsExamRetestOn');
@@ -202,24 +204,70 @@ function requiresGDLHistory(input = {}) {
   return !dob || !asof || asof < addYears(dob,21);
 }
 
-// Collect training answers only when they can improve an under-18
-// Intermediate pathway. P03 takes effect at the issuance date.
-function requiresPermitProgress(input = {}) {
-  const permitHistory = input.credential === 'Instruction Permit' ||
-    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit');
-  if (!permitHistory) return false;
+function permitHistoryInquiry(input) {
+  if (!['Instruction Permit', 'None', 'Nondriver ID'].includes(input.credential) ||
+      (input.credential === 'Nondriver ID' && ['Intermediate License', 'Full License'].includes(input.priorCredentialType))) return false;
   const dob=dateOnly(input.dob), asof=dateOnly(input.asof);
   if (!dob || !asof) return true;
   const status = privilegeStatus(input);
   const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
   const adult = addYears(dob, 18);
   if (asof >= adult || base >= adult || input.permitCompletion === 'Yes') return false;
-  const issue = dateOnly(input.credential === 'Instruction Permit' ? input.credentialIssue : input.priorCredentialIssue);
   const traffic = input.trafficHistory === 'Yes' && dateOnly(input.trafficDate);
   const alcohol = input.alcoholHistory === 'Yes' && dateOnly(input.alcoholDate);
-  return !(issue && addDays(issue, 182) >= adult ||
-    traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
+  return !(traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
     alcohol && lookbackEligibilityDate(alcohol, 12) >= adult);
+}
+
+// The latest printed issue date may be a renewal or duplicate. Only the
+// original qualifying date can establish that training could improve the path.
+function requiresPermitProgress(input = {}) {
+  if (!permitHistoryInquiry(input)) return false;
+  const { issue } = permitDocuments(input);
+  const basis = input.permitHistoryBasis;
+  if ((!issue && !['accepted', 'training_only'].includes(basis)) || (input.functionalIntake && !basis)) return false;
+  const dob = dateOnly(input.dob);
+  const original = basis === 'training_only' ? dateOnly(input.asof)
+    : dateOnly(['accepted', 'reissued'].includes(basis) ? input.originalPermitIssue : issue);
+  return !dob || !!original && addDays(original, 182) < addYears(dob, 18);
+}
+
+function permitHistoryEvidence(input) {
+  const fields = [], errors = [];
+  if (!permitHistoryInquiry(input) || (!input.functionalIntake && !input.permitHistoryBasis)) return { fields, errors };
+  const { issue } = permitDocuments(input);
+  const basis = input.permitHistoryBasis;
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  const add = (field, code, message) => errors.push({ field, code, message });
+  fields.push('permitHistoryBasis');
+  const choices = issue ? ['first', 'reissued', 'accepted'] : ['none', 'training_only', 'accepted'];
+  if (!choices.includes(basis) && (issue || basis)) {
+    add('permitHistoryBasis', 'required', 'Confirm which permit issue date establishes holding credit with Missouri DOR.');
+  }
+  let original = basis === 'first' ? dateOnly(issue) : null;
+  if (['reissued', 'accepted'].includes(basis)) {
+    fields.push('originalPermitIssue');
+    original = dateOnly(input.originalPermitIssue);
+    const latest = dateOnly(issue) || asof;
+    if (!original) add('originalPermitIssue', 'required', 'Enter the original qualifying issue date. For out-of-state credit, enter only the start date accepted by Missouri DOR.');
+    else if ((dob && original < (basis === 'accepted' ? dob : addYears(dob, 15))) || (latest && original > latest)) {
+      add('originalPermitIssue', 'date_order', 'The qualifying date must be consistent with the applicant’s age and on or before the latest permit issue or calculation date. Verify it with Missouri DOR.');
+    }
+  }
+  const restoration = dateOnly(input.actualReinstatementDate);
+  if (original && (['suspended', 'revoked'].includes(input.status) || restoration && restoration > original) &&
+      (!dob || addDays(original, 182) < addYears(dob, 18))) {
+    fields.push('permitCreditInterruption');
+    if (!['Yes', 'No', 'completed'].includes(input.permitCreditInterruption)) {
+      add('permitCreditInterruption', 'required', 'Confirm whether a suspension or revocation interrupted the holding period before completion.');
+    } else if (input.permitCreditInterruption !== 'Yes' &&
+        ((restoration && restoration > original && restoration < addDays(original, 182)) ||
+        (asof && addDays(original, 182) > asof && (input.permitCreditInterruption === 'completed' ||
+          ['suspended', 'revoked'].includes(input.status))))) {
+      add('permitCreditInterruption', 'date_order', 'The reported holding dates and privilege interruption need confirmation from Missouri DOR.');
+    }
+  }
+  return { fields, errors };
 }
 
 function validateApplicantInput(input = {}) {
@@ -418,6 +466,7 @@ function validateApplicantInput(input = {}) {
   return {
     valid: errors.length === 0,
     errors,
+    permitErrors: permitHistoryEvidence(input).errors,
     controllingErrors: credentialEvidence(input).errors,
     applicableFields: getApplicableFields(input)
   };
@@ -429,6 +478,7 @@ function getApplicableFields(input = {}) {
   for (const field of transactionQuestionFields(input)) fields.add(field);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
   for (const field of credentialEvidence(input).fields) fields.add(field);
+  for (const field of permitHistoryEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
   if (input.credential && input.credential !== 'None') {
     fields.add('credentialIssue');

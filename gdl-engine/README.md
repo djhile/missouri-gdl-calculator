@@ -4,6 +4,8 @@
 
 ## Historical extraction notes
 
+For P04, use `tests/p04-permit-credit.test.js` for independently dated credit, graduation, examination and review-state scenarios. The Chromium Phase 2.5 suite exercises original issue edits, direct graduation, and the shared questionnaire and reporting outputs. The source/bundle suite compares the scoped review result and the direct-graduation presentation.
+
 This folder contains a behavior-preserving extraction of the current HTML prototype's `buildRoadmap(input)` calculation function and its pure date helpers.
 
 - `gdl-engine.js` — extracted calculation logic; no DOM or browser-global references.

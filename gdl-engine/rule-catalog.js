@@ -74,6 +74,25 @@ const RULES = [
     note: 'Operational interpretation confirmed by the project owner. Linked public sources provide context.'
   },
   {
+    id: 'GDL-P04-PERMIT-CONTINUITY', stage: 'intermediate', title: 'Original permit issue and preserved holding credit',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Renewal, duplicate and replacement issuance preserve original qualifying credit. Completed credit survives expiration. Expiration followed by reissuance retains original calendar counting. Use a qualifying out-of-state start accepted by Missouri DOR.',
+    sourceIds: ['rsmo302130', 'rsmo302178', 'dorGdlDetails'],
+    note: 'P04-01, P04-02, P04-03 and P04-09. Incomplete credit affected by suspension or revocation, and completion during an expiration gap without reissuance, remain in review.'
+  },
+  {
+    id: 'GDL-P04-TRAINING-CARRYFORWARD', stage: 'intermediate', title: 'Qualifying supervised training carries forward',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Lawful, certifiable training carries forward across renewal, expiration, loss and reissuance. Include accepted out-of-state hours. Nighttime hours count within the 40 total; evaluate the two thresholds separately.',
+    sourceIds: ['rsmo302178', 'dorGdlDetails'], note: 'P04-06 and P04-10.'
+  },
+  {
+    id: 'GDL-P04-DIRECT-INTERMEDIATE', stage: 'intermediate', title: 'Direct Intermediate graduation with an expired permit',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'With established holding and training credit, proceed directly after applicable examinations, including mandatory retesting after the adjusted 184-day deadline. Permit expiry does not establish driving authority.',
+    sourceIds: ['rsmo302178', 'csrChapter1024'], note: 'P04-07 and P04-08. Public sources provide context.'
+  },
+  {
     id: 'GDL-INTERMEDIATE-TRAINING-40-10', stage: 'intermediate', title: 'Supervised driving hours',
     ruleType: 'statute_and_dor_guidance', status: 'documented',
     effect: 'At least 40 hours of supervised driving, including at least 10 hours at night, must be certified for the standard GDL progression.',

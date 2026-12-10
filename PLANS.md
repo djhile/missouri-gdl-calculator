@@ -56,6 +56,14 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - The 173 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact private checks passed. The generated audit evaluated 34,320 cases with zero source/bundle calculation or presentation mismatches. The continuation branch runs reproducible-build and visible Chromium verification using the existing workflow.
 - Next, extend review-state and edit coverage for P04, P05-06, P06, P07 and P08 without establishing policy outcomes. The previously published `36b7d7a` checkpoint remains the public preview.
 
+### Phase 2.5 continuation — confirmed P04 permit credit
+
+- Implemented eight project-owner-confirmed P04 decisions. Track original qualifying issue and latest document separately. Preserve credit through renewal, replacement, expiration and reissuance, and accept DOR-confirmed out-of-state evidence without adding overlapping periods. Keep the 40 total and 10 nighttime thresholds independent of holding and permit validity.
+- Added a separate direct Intermediate presentation for established holding and training credit with an expired permit. The adjusted 184-day deadline can trigger examinations without restarting holding or imposing permit renewal. The shared examination evaluator checks the intended or projected issuance date.
+- Added original-date and loss evidence to shared validation, the questionnaire and Overview. Missing credit evidence affects only the traditional date. Milestone, calendar, timeline and print use the resulting decision. Added independently calculated boundary and transaction fixtures plus source/bundle and Chromium flows.
+- All 184 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. The seven exact local reapplication checks passed. The continuation workflow checks the reproducible deployment artifact and Chromium flows.
+- Continue testing and reviewing P04-04, P04-05 and direct graduation without reissuance when day 182 falls during an expiration gap. Preserve P05-06, P06, P07 and P08 review. The authorized public checkpoint remains separate.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

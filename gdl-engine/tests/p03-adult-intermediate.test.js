@@ -129,7 +129,7 @@ test('P04 permit continuity review holds the traditional date while the P03 date
 });
 
 test('P03 shared validation recalculates applicable training evidence when the calculation date or DOB changes', () => {
-  const completed = { ...base, ...permit, credentialIssue: '2026-05-01', functionalIntake: true,
+  const completed = { ...base, ...permit, credentialIssue: '2026-05-01', functionalIntake: true, permitHistoryBasis: 'first',
     dob: '2008-12-08', asof: '2026-12-07', trafficDate: '2026-06-01', hours40: '', night10: '' };
   assert.ok(getApplicableFields(completed).includes('hours40'));
   assert.ok(buildEligibility(completed).validation.errors.some(error => error.field === 'hours40'));

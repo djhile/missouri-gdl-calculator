@@ -74,6 +74,8 @@ with sync_playwright() as playwright:
         fill('credentialExpiry', expires)
         if details:
             details()
+        if page.locator('#permitHistoryBasis').is_visible() and not page.locator('#permitHistoryBasis').input_value():
+            select('permitHistoryBasis', 'first')
         next_step()
         if page.locator('[data-step="permit"]').is_visible():
             for name in ('hours40', 'night10'):
@@ -266,6 +268,28 @@ with sync_playwright() as playwright:
     page.locator('.overview-item.is-editing input').fill('2026-12-07')
     expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
     assert page.locator('#hours40').input_value() == ''
+
+    start(dob='2009-03-01')
+    credential('Instruction Permit', '2026-10-01', '2027-10-01', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No'),
+        select('permitHistoryBasis', 'reissued'), fill('originalPermitIssue', '2026-06-09')))
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
+    page.locator('#applicantOverview > summary').click()
+    page.locator('[data-overview-edit="originalPermitIssue"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-06-10')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 9, 2026')
+    assert page.locator('#originalPermitIssue').input_value() == '2026-06-10'
+    assert page.locator('#credentialIssue').input_value() == '2026-10-01'
+
+    start(dob='2009-03-01')
+    credential('Instruction Permit', '2026-06-01', '2026-12-01')
+    next_action('Graduate to Intermediate License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Direct Intermediate graduation')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Direct Intermediate graduation')
+    expect(page.locator('#calendarEvents')).to_contain_text('Direct Intermediate graduation')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional supervised practice')
+    printed('Graduate to Intermediate License')
+    printed('Permit renewal is optional')
 
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})

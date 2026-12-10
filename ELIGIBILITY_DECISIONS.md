@@ -24,6 +24,21 @@ The Phase 2 candidate requires confirmation specific to ordinary renewal and an 
 
 **P03 — Intermediate issuance at ages 18–20.** The project owner confirmed the operational exemptions for both first-time applicants and reapplicants, including expiration-related reapplication, nonchemical revocation and voluntary Nondriver ID transitions. A chemical refusal case follows the exemption when an independent reapplication trigger applies. Preserved permit and supervised training facts remain historical evidence. A traditional pathway may remain conditional or require DOR confirmation while an adult date is calculated separately. Adult permits can be optional for supervised practice. Where Full issuance is available by the Intermediate date, the recommendation can proceed directly to Full. The 21st birthday removes GDL gates while ordinary licensing requirements remain. Public context includes [§302.130](https://revisor.mo.gov/main/OneSection.aspx?section=302.130), [§302.171](https://revisor.mo.gov/main/OneSection.aspx?section=302.171), [§302.177](https://revisor.mo.gov/main/OneSection.aspx?section=302.177), [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) and [DOR GDL guidance](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html).
 
+## P04 partially resolved by project-owner confirmation
+
+| Decision | Applied rule |
+|---|---|
+| P04-01 | Ordinary renewal, duplicate and replacement preserve the original qualifying start. Use the latest issue for the current document only. |
+| P04-02 | Previously completed holding credit survives expiration, including after the adjusted 184-day retesting deadline. |
+| P04-03 | With subsequent reissuance, count 182 calendar days from the original qualifying issue, including days during expiration. Day 182 is the first holding-eligible day. |
+| P04-06 | Carry forward lawfully completed, certifiable training across renewal, expiration, suspension, revocation and reissuance. Check 40 total and 10 nighttime hours separately. Nighttime hours are included in the total. |
+| P04-07 | With applicable holding, training and other eligibility satisfied, an otherwise qualified minor with a recently expired permit can graduate directly after applicable exams. |
+| P04-08 | Direct graduation is also available after the adjusted 184-day deadline with applicable retesting and established holding and training credit. |
+| P04-09 | Accept only the qualifying out-of-state start established by Missouri DOR. Use one qualifying start so periods are never summed. |
+| P04-10 | Include documented qualifying out-of-state training accepted by DOR in the reported thresholds. |
+
+These are project-owner confirmations. The public sources provide statutory, examination and published program context. The calculator evaluates the original start, current permit validity, retest deadline and test-result validity separately. The confirmed rules apply to the traditional Intermediate pathway. P03 retains the independent adult pathways. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [12 CSR 10-24.190](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10) · [Missouri DOR GDL guidance](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html)
+
 ## P05 confirmed decisions and remaining scope
 
 The project owner confirmed six decisions. After actual nonchemical reinstatement, the old credential remains invalidated and applicable reapplication remains outstanding until new issuance or confirmed resolution. Under-21 applicants continue through the applicable issuance lookbacks after restoration. Passing examinations alone does not establish Valid status. A newly issued valid Instruction Permit establishes Valid for that permit while higher-stage obligations remain. Applicable examination results are checked separately at the intended or projected issuance date, including any independently confirmed earlier retest requirement. A separate nonchemical revocation requiring complete retesting continues to apply alongside chemical refusal.
@@ -38,7 +53,9 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 
 | Decision | Question to confirm |
 |---|---|
-| P04 | Which holding days and training credit count for renewed, expired or interrupted permits? |
+| P04-04 | Does incomplete holding credit pause, continue or restart during suspension? |
+| P04-05 | Does incomplete holding credit pause, continue or restart during revocation? |
+| P04 expiration-gap clarification | Can a minor graduate directly if day 182 occurs during an expiration gap and the permit has not been reissued? The confirmed reissuance rule covers a separate situation. |
 | P05-06 | Transaction-specific treatment of independent orders, including when an order affects renewal, credential return, or new issuance. Evaluate only confirmed outcomes and retain review for the order's affected transaction. |
 | P06 | May an applicant receive or renew Intermediate and graduate to Full on the same day in the early window? |
 | P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |

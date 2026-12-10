@@ -71,12 +71,13 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
     if (stage.state !== 'current' && stage.state !== 'blocked' && !transactions.reapplication &&
         related.some(candidate => candidate.state === 'review' &&
           (candidate.type === 'credential_return' || expired))) return reviewMilestone(stage);
-    const issuanceLabel = transactions.reapplication ? 'Reapply for'
+    const issuanceLabel = stage.directPermitGraduation ? 'Graduate to' : transactions.reapplication ? 'Reapply for'
       : stage.baselineName === 'Full License' && holdsIntermediate ? 'Graduate to'
         : 'Apply for';
     return {
       ...stage,
-      actionLabel: stage.optional && actionable.has(stage.state) ? 'Optional supervised practice'
+      actionLabel: stage.directPermitGraduation ? 'Direct Intermediate graduation'
+        : stage.optional && actionable.has(stage.state) ? 'Optional supervised practice'
         : stage.state === 'current' ? 'Currently valid'
         : stage.state === 'completed' ? 'Previously completed'
           : stage.state === 'not-applicable' ? 'Not required'
