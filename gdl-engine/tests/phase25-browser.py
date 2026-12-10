@@ -259,6 +259,9 @@ with sync_playwright() as playwright:
     expect(page.locator('[data-overview-edit="hours40"]')).to_have_count(0)
     assert page.locator('#hours40').input_value() == ''
     assert page.locator('#asof').input_value() == '2026-12-08'
+    # Changing the calculation date advances to the first record answer that
+    # needs reconfirmation. Close that editor before editing the date again.
+    page.locator('.overview-item.is-editing select').press('Escape')
     page.locator('[data-overview-edit="asof"]').click()
     page.locator('.overview-item.is-editing input').fill('2026-12-07')
     expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
