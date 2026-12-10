@@ -401,6 +401,7 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
     <div id="nondriverIdDuringLossWrap" class="hidden"><label for="nondriverIdDuringLoss">Was the Nondriver ID issued during that loss of driving privilege?</label><select id="nondriverIdDuringLoss"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
     <div id="concurrentPermitValidWrap" class="hidden"><label for="concurrentPermitValid">Has DOR confirmed your permit remains valid alongside the ID?</label><select id="concurrentPermitValid"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
     <div id="permitCompletionWrap" class="hidden"><label for="permitCompletion">Did you previously complete the permit stage?</label><select id="permitCompletion"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+    <div id="reapplicationSatisfiedWrap" class="hidden"><label for="reapplicationSatisfied">Has Missouri DOR confirmed that the prior reapplication requirement is satisfied?</label><select id="reapplicationSatisfied"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Use confirmation specific to the prior loss. This answer does not establish the validity of the old credential.</div></div>
     <div id="credentialIssuedAfterReinstatementWrap" class="hidden"><label for="credentialIssuedAfterReinstatement">Was this credential issued after reinstatement on that date?</label><select id="credentialIssuedAfterReinstatement"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
   </div>
   <div id="priorCredentialSection" class="field-section hidden"><h3>Previous driving credential</h3><label for="priorHeld">Did the applicant previously hold an instruction permit or driver license?</label><select id="priorHeld"><option value="">Choose…</option><option value="No">No</option><option value="Yes">Yes</option></select><div id="priorCredentialDetails" class="grid hidden" style="margin-top:12px"><div><label for="priorCredentialType">Previous credential type</label><select id="priorCredentialType"><option value="">Choose…</option><option>Instruction Permit</option><option>Intermediate License</option><option>Full License</option></select></div><div><label for="priorCredentialIssue">Previous credential issue date</label><input id="priorCredentialIssue" type="date"></div><div><label for="priorLicenseExpiry">Previous credential expiration date</label><input id="priorLicenseExpiry" type="date"></div></div><div class="help">The Nondriver ID itself does not establish suspension or revocation. These details help identify the applicant’s previous GDL stage and expiration-based testing rules.</div></div>
@@ -436,6 +437,10 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
 <div id="examEvidence" class="field-section hidden"><h3>Completed examinations</h3><p>Enter dates of successful results on your exam record. Leave unconfirmed results blank.</p><div class="grid">
 <div id="writtenExamCompletedDateWrap" class="hidden"><label for="writtenExamCompletedDate">Written examination completion date</label><input id="writtenExamCompletedDate" type="date"></div>
 <div id="skillsExamCompletedDateWrap" class="hidden"><label for="skillsExamCompletedDate">Driving skills examination completion date</label><input id="skillsExamCompletedDate" type="date"></div>
+<div id="writtenExamRetestOnWrap" class="hidden"><label for="writtenExamRetestOn">DOR-confirmed earlier written retest date</label><input id="writtenExamRetestOn" type="date"></div>
+<div id="skillsExamRetestOnWrap" class="hidden"><label for="skillsExamRetestOn">DOR-confirmed earlier skills retest date</label><input id="skillsExamRetestOn" type="date"></div>
+<div id="intendedCredentialWrap" class="hidden"><label for="intendedCredential">Which credential do you intend to obtain on a specific date?</label><select id="intendedCredential"><option value="">Use the projected date</option><option>Instruction Permit</option><option>Intermediate License</option><option>Full License</option></select></div>
+<div id="intendedIssuanceDateWrap" class="hidden"><label for="intendedIssuanceDate">Intended issuance date</label><input id="intendedIssuanceDate" type="date"></div>
 </div></div>
 <!-- Permit history appears only when needed to calculate or re-establish GDL progress. -->
 <div id="permitSection" class="field-section hidden">
@@ -656,7 +661,7 @@ function invalidateDependentAnswers(id) {
   const privilege = ["restoreDate", "chemicalRefusal"];
   const history = ["actualReinstatementDate", "reinstatementFrom"];
   const activeEvidence = $("actualReinstatementDate").value ? evidence.filter(id => !["outstandingRetest", "reapplicationRequired"].includes(id)) : evidence;
-  const exams = ["writtenExamCompletedDate", "skillsExamCompletedDate"];
+  const exams = ["writtenExamCompletedDate", "skillsExamCompletedDate", "writtenExamRetestOn", "skillsExamRetestOn", "intendedCredential", "intendedIssuanceDate"];
   const dependencies = {
     credential: [...credentialDates, "priorHeld", ...formerCredential, ...training],
     priorHeld: [...formerCredential, ...training, ...evidence],
@@ -670,9 +675,12 @@ function invalidateDependentAnswers(id) {
     nondriverIdDuringLoss: ["ordinaryRenewalConfirmed", "credentialValidity", "outstandingRetest", "reapplicationRequired"],
     restoreDate: ["ordinaryRenewalConfirmed"],
     privilegeStatus: [...privilege, ...training, ...activeEvidence],
-    restorationReported: [...history, ...exams],
-    reinstatementFrom: [...evidence, ...exams],
-    actualReinstatementDate: ["credentialIssuedAfterReinstatement", ...exams],
+    restorationReported: [...history, ...exams, "reapplicationSatisfied"],
+    reinstatementFrom: [...evidence, ...exams, "reapplicationSatisfied"],
+    actualReinstatementDate: ["credentialIssuedAfterReinstatement", "reapplicationSatisfied", ...exams],
+    writtenExamCompletedDate: ["writtenExamRetestOn"],
+    skillsExamCompletedDate: ["skillsExamRetestOn"],
+    intendedCredential: ["intendedIssuanceDate"],
     chemicalRefusal: $("reinstatementFrom").value === "chemical_refusal" ? [] : ["independentNonchemicalRevocation"],
     activeLossAnswer: [...privilege, ...activeEvidence],
     dob: [...credentialDates, "priorHeld", ...formerCredential, ...training, ...record, ...privilege, ...history, ...exams, "restorationReported", "independentNonchemicalRevocation"],
@@ -750,6 +758,9 @@ function updateConditionalFields() {
   setVisible("examEvidence", applicable.includes("writtenExamCompletedDate"));
   const examStep = document.querySelector('[data-step="' + (credential === "None" ? "credential" : "credentialDates") + '"]');
   if (examStep && $("examEvidence").parentElement !== examStep) examStep.appendChild($("examEvidence"));
+  const resolutionStep = credential === "None" ? examStep : $("credentialDatesSection");
+  const resolution = $("reapplicationSatisfiedWrap");
+  if (resolutionStep && !resolutionStep.contains(resolution)) resolutionStep.appendChild(resolution);
   const credentialIssueValue = $("credentialIssue").value;
   if (credential === "Instruction Permit") $("permitDate").value = credentialIssueValue;
   else if (priorPermitOnNondriver) $("permitDate").value = $("priorCredentialIssue").value;
@@ -777,11 +788,12 @@ function updateConditionalFields() {
 const transactionEvidenceFields = ["credentialValidity", "outstandingRetest", "reapplicationRequired",
   "restorationReported", "actualReinstatementDate", "reinstatementFrom", "independentNonchemicalRevocation",
   "ordinaryRenewalConfirmed", "nondriverIdDuringLoss", "concurrentPermitValid", "permitCompletion",
-  "credentialIssuedAfterReinstatement", "writtenExamCompletedDate", "skillsExamCompletedDate"];
+  "credentialIssuedAfterReinstatement", "reapplicationSatisfied", "writtenExamCompletedDate", "skillsExamCompletedDate",
+  "writtenExamRetestOn", "skillsExamRetestOn", "intendedCredential", "intendedIssuanceDate"];
 function readApplicantInput() {
   const value = id => $(id).value;
   const status = window.__privilegeAnswered ? value("privilegeStatus") : "";
-  return {
+  const input = {
     dob: value("dob"), asof: value("asof"),
     credential: window.__credentialAnswered ? value("credential") : "",
     functionalIntake: true,
@@ -796,6 +808,11 @@ function readApplicantInput() {
     trafficHistory: value("trafficHistory"), trafficDate: value("traffic"),
     alcoholHistory: value("alcoholHistory"), alcoholDate: value("alcohol")
   };
+  const applicable = window.MissouriGDLEngineV2.getApplicableFields(input);
+  for (const id of ["writtenExamRetestOn", "skillsExamRetestOn", "intendedCredential", "intendedIssuanceDate", "reapplicationSatisfied"]) {
+    if (!applicable.includes(id)) input[id] = "";
+  }
+  return input;
 }
 
 function validateInputs() {
@@ -1555,8 +1572,8 @@ window.addEventListener("DOMContentLoaded", () => {
   $("asof").value = iso(today());
   initializeDashboardPreferences();
   $("jumpApplicant").addEventListener("click",()=>{$("applicantOverview").open=true;});
-  const dateIds = ["asof", "dob", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorLicenseExpiry", "restoreDate", "permitDate", "traffic", "alcohol", "actualReinstatementDate", "writtenExamCompletedDate", "skillsExamCompletedDate"];
-  const nativeFields = ["dob", "asof", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorLicenseExpiry", "priorCredentialType", "credentialValidity", "outstandingRetest", "actualReinstatementDate", "restorationReported", "reinstatementFrom", "restoreDate", "nondriverIdDuringLoss"];
+  const dateIds = ["asof", "dob", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorLicenseExpiry", "restoreDate", "permitDate", "traffic", "alcohol", "actualReinstatementDate", "writtenExamCompletedDate", "skillsExamCompletedDate", "writtenExamRetestOn", "skillsExamRetestOn", "intendedIssuanceDate"];
+  const nativeFields = ["dob", "asof", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorLicenseExpiry", "priorCredentialType", "credentialValidity", "outstandingRetest", "actualReinstatementDate", "restorationReported", "reinstatementFrom", "restoreDate", "nondriverIdDuringLoss", "writtenExamCompletedDate", "skillsExamCompletedDate", "intendedCredential"];
   for (const id of nativeFields) {
     const field = $(id);
     let previous = field.value;
@@ -2019,10 +2036,11 @@ function transactionQuestionFields(input) {
   const evaluationDate = resting ? actual : dateOnly(input.restoreDate);
   const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
   const deadline = expiry && retestDeadline(expiry);
-  const revocation = revocationIssuance({ ...input, status, credentialIssue: issue,
+  const revocationInput = { ...input, status, credentialIssue: issue,
     actualReinstatementDate: restored,
     independentNonchemicalRevocation: activeChemical || historicalChemical ? input.independentNonchemicalRevocation : ''
-  }, status === 'revoked' || status === 'suspended');
+  };
+  const revocation = revocationIssuance(revocationInput, status === 'revoked' || status === 'suspended');
   const affectedByRevocation = revocation.outstanding.includes(type);
   const expiryRetest = Boolean(PRIOR_CREDENTIALS.has(type) && evaluationDate && deadline && evaluationDate > deadline);
   const voluntaryIdReapplication = hasId && license && (!couldReturn || input.nondriverIdDuringLoss === 'No');
@@ -2050,7 +2068,20 @@ function transactionQuestionFields(input) {
   if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
       requiresGDLHistory({ ...input, asof: evaluationDate }) &&
       (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
-  if (examEvidenceApplies) fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+  if (examEvidenceApplies) {
+    fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+    if (dateOnly(input.writtenExamCompletedDate)) fields.push('writtenExamRetestOn');
+    if (dateOnly(input.skillsExamCompletedDate)) fields.push('skillsExamRetestOn');
+    if (dateOnly(input.writtenExamCompletedDate) || dateOnly(input.skillsExamCompletedDate)) {
+      fields.push('intendedCredential');
+      if (PRIOR_CREDENTIALS.has(input.intendedCredential)) fields.push('intendedIssuanceDate');
+    }
+  }
+  if (revocation.restored && resting && (revocation.outstanding.length ||
+      (input.reapplicationSatisfied === 'Yes' &&
+        revocationIssuance({ ...revocationInput, reapplicationSatisfied: '' }, false).outstanding.length))) {
+    fields.push('reapplicationSatisfied');
+  }
   if (revocation.restored && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
     fields.push('credentialIssuedAfterReinstatement');
   }

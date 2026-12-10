@@ -37,10 +37,11 @@ function transactionQuestionFields(input) {
   const evaluationDate = resting ? actual : dateOnly(input.restoreDate);
   const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
   const deadline = expiry && retestDeadline(expiry);
-  const revocation = revocationIssuance({ ...input, status, credentialIssue: issue,
+  const revocationInput = { ...input, status, credentialIssue: issue,
     actualReinstatementDate: restored,
     independentNonchemicalRevocation: activeChemical || historicalChemical ? input.independentNonchemicalRevocation : ''
-  }, status === 'revoked' || status === 'suspended');
+  };
+  const revocation = revocationIssuance(revocationInput, status === 'revoked' || status === 'suspended');
   const affectedByRevocation = revocation.outstanding.includes(type);
   const expiryRetest = Boolean(PRIOR_CREDENTIALS.has(type) && evaluationDate && deadline && evaluationDate > deadline);
   const voluntaryIdReapplication = hasId && license && (!couldReturn || input.nondriverIdDuringLoss === 'No');
@@ -68,7 +69,20 @@ function transactionQuestionFields(input) {
   if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
       requiresGDLHistory({ ...input, asof: evaluationDate }) &&
       (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
-  if (examEvidenceApplies) fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+  if (examEvidenceApplies) {
+    fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+    if (dateOnly(input.writtenExamCompletedDate)) fields.push('writtenExamRetestOn');
+    if (dateOnly(input.skillsExamCompletedDate)) fields.push('skillsExamRetestOn');
+    if (dateOnly(input.writtenExamCompletedDate) || dateOnly(input.skillsExamCompletedDate)) {
+      fields.push('intendedCredential');
+      if (PRIOR_CREDENTIALS.has(input.intendedCredential)) fields.push('intendedIssuanceDate');
+    }
+  }
+  if (revocation.restored && resting && (revocation.outstanding.length ||
+      (input.reapplicationSatisfied === 'Yes' &&
+        revocationIssuance({ ...revocationInput, reapplicationSatisfied: '' }, false).outstanding.length))) {
+    fields.push('reapplicationSatisfied');
+  }
   if (revocation.restored && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
     fields.push('credentialIssuedAfterReinstatement');
   }

@@ -4,6 +4,7 @@
 
 - Refined which return, renewal and retest questions apply to each transaction date. Kept confirmed historical reinstatement separate from edits to current driving privilege.
 - Added keyboard cancellation, field-level Overview guidance and evidence reconfirmation after controlling edits. Aligned milestone metadata and action explanations with the selected transaction.
+- Exposed confirmed earlier exam retest dates, intended issuance dates, and DOR confirmation of historical reapplication satisfaction in the existing evidence controls.
 
 ## RC1 Phase 2.5 development preview
 

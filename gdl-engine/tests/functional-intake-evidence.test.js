@@ -42,3 +42,15 @@ test('confirmed historical nonchemical restoration remains controlling after a c
   assert.equal(afterEdit.transactions.reapplication.state, 'requires_examination');
   assert.ok(!getApplicableFields({ ...historical, activeLoss: 'No' }).includes('outstandingRetest'));
 });
+
+test('confirmed exam evidence enables the applicable result dates without requesting unrelated dates', () => {
+  const input = { ...base, activeLoss: 'No', restorationReported: 'Yes',
+    actualReinstatementDate: '2026-12-01', reinstatementFrom: 'nonchemical_revocation',
+    writtenExamCompletedDate: '2026-12-02', intendedCredential: 'Full License' };
+  const fields = getApplicableFields(input);
+  assert.ok(fields.includes('writtenExamRetestOn'));
+  assert.ok(!fields.includes('skillsExamRetestOn'));
+  assert.ok(fields.includes('intendedIssuanceDate'));
+  assert.ok(fields.includes('reapplicationSatisfied'));
+  assert.ok(getApplicableFields({ ...input, reapplicationSatisfied: 'Yes' }).includes('reapplicationSatisfied'));
+});

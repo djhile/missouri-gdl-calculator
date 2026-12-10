@@ -193,6 +193,14 @@ with sync_playwright() as playwright:
         expect(page.locator('#overviewChips')).to_contain_text('Invalidated')
         expect(page.locator('#overviewChips')).to_contain_text(
             'Credential issuance required' if completed_exams else 'Retesting required')
+        if completed_exams:
+            page.locator('#applicantOverview > summary').click()
+            page.locator('[data-overview-edit="writtenExamRetestOn"]').click()
+            page.locator('.overview-item.is-editing input').fill('2026-12-09')
+            expect(page.locator('#overviewChips')).to_contain_text('Retesting required')
+            assert page.locator('#writtenExamCompletedDate').input_value() == '2026-12-02'
+            assert page.locator('#skillsExamCompletedDate').input_value() == '2026-12-03'
+            assert page.locator('#writtenExamRetestOn').input_value() == '2026-12-09'
 
     start(actual='nonchemical_revocation')
     credential('Instruction Permit', '2026-12-04', '2027-12-04',
