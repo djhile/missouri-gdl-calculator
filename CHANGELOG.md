@@ -1,5 +1,10 @@
 # Changelog
 
+## RC1 Phase 2.5 development preview
+
+- Published the confirmed functional integration through the existing GitHub Pages workflow. Added the development notice and print labeling. The site's build commit is embedded and the HTTPS response is verified against the tested artifact.
+- Kept the earlier public RC1 source at `rc1-preview-before-phase25`. Production release and Phase 3 redesign remain on hold.
+
 ## Phase 2 development branch
 
 - Phase 2.5 integrates the inline privilege question, confirmed transaction evidence, and one results presentation for milestones, next action, timeline, calendar and print. The overall RC1 design remains in place.

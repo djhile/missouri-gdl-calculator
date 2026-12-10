@@ -5,6 +5,8 @@ Independent Missouri GDL eligibility calculator. Release Candidate 1 continues d
 ## Development preview
 
 - [Public repository](https://github.com/djhile/missouri-gdl-calculator) and [Pages preview](https://djhile.github.io/missouri-gdl-calculator/).
+- The Phase 2.5 development preview identifies RC1 on screen, in Focus Mode, and in printed reports. It includes the confirmed functional integration and retains explicit review states for unresolved policy.
+- The build records its Git commit in the generated page. The Pages workflow compares the live HTTPS document hash with the verified artifact, including the embedded engine. The [previous public RC1 checkpoint](https://github.com/djhile/missouri-gdl-calculator/tree/rc1-preview-before-phase25) is tagged for rollback through the normal reviewed release workflow.
 - Pushes and pull requests run tests and validate the reproducible build. A successful push to `main` deploys only `index.html`, followed by an HTTPS browser smoke test. See [workflow status](https://github.com/djhile/missouri-gdl-calculator/actions/workflows/preview.yml).
 - `npm run build` produces `deployment/index.html` with a script-hash Content Security Policy and a no-referrer policy in HTML. The workflow uploads only that entry point. GitHub Pages does not apply the generated custom response-header manifests. In particular, the HTML policy cannot enforce `frame-ancestors` or replace response headers such as `Permissions-Policy`.
 - The calculator requires no server for applicant inputs. The only persistent setting in the application is the theme preference. Raw records and audit captures remain local. Public fixtures use synthetic dates. The browser smoke test checks for unexpected requests through its questionnaire and edit flows.

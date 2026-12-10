@@ -14,7 +14,7 @@ with sync_playwright() as p:
     if URL:
         response=page.goto(URL,wait_until='domcontentloaded')
         assert response and response.ok and page.url.startswith('https://')
-        assert 'Release Candidate 1' in page.title()
+        assert 'RC1 Development Preview' in page.title()
         assert page.locator('meta[http-equiv="Content-Security-Policy"]').count()==1
     else:
         page.set_content(HTML.read_text(encoding='utf-8'),wait_until='domcontentloaded')

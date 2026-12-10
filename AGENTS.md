@@ -38,6 +38,7 @@ Develop the full, independent Missouri GDL Calculator with accuracy first. The R
 
 - Functional integration is authorized on the Phase 2 draft branch. Keep the RC1 layout and static actions. Use the [question applicability matrix](QUESTION_APPLICABILITY.md), shared validation and the authoritative transaction presentation. Keep historical loss facts independent from changes to the current-loss answer.
 - Verify the questionnaire and Overview with visible browser controls, including successful and review states. Keep Phase 3 visual redesign and production release gated separately.
+- The owner authorized publication of the reviewed Phase 2.5 checkpoint through the existing Pages workflow on December 10, 2026. The preview must identify itself in Focus Mode and print. Continue subsequent development on a separate branch and keep the rollback reference `rc1-preview-before-phase25`.
 
 ## Confirmed Phase 2 policies
 

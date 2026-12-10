@@ -26,6 +26,12 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - All 155 tests passed across the three configured time zones. The seven exact local reapplication checks passed. The generated audit counted 34,320 scenarios with zero calculation or presentation parity mismatches. The initial draft [CI run](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48489046210) passed the reproducible build and Chromium journeys. Browser coverage includes visible controls for issuance, renewal, return, and reapplication, plus print, Overview synchronization and responsive widths.
 - The current scope is functional integration and targeted keyboard, label, and narrow-layout checks. Full visual design, physical-device and cross-browser acceptance remain separate.
 
+### Authorized Phase 2.5 preview checkpoint
+
+- Publish the reviewed Phase 2.5 development checkpoint through the existing Pages workflow, as authorized on December 10, 2026. The previous public source is tagged `rc1-preview-before-phase25`.
+- Incorporated the reviewed preview preparation changes. CI checks the notice at mobile and desktop widths, light and dark themes, Focus Mode, and print. The deployment verification matches the public HTTPS document to the verified build and commit.
+- Continue from the published commit on a separate development branch. P03, P04, P05-06, P06, P07 and P08 remain open. Version 1.0 and Phase 3 redesign remain on hold.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 
