@@ -56,6 +56,7 @@ test('nonchemical revocation scenario baseline: permit after reinstatement, Inte
     dob: d('2010-10-05'),
     asof: d('2026-11-05'),
     credential: 'Intermediate License',
+    credentialIssue: d('2026-10-05'),
     credentialExpiry: d('2029-10-05'),
     status: 'revoked',
     restoreDate: d('2027-10-01'),
@@ -69,15 +70,16 @@ test('nonchemical revocation scenario baseline: permit after reinstatement, Inte
   assert.equal(iso(result.full.date), '2028-10-05');
 });
 
-test('first-time age-15 baseline projects permit now and a conditional Intermediate date', () => {
+test('first-time age-15 baseline retains a conditional traditional path and the supported adult date', () => {
   const result = buildRoadmap(baseInput({
     dob: d('2011-01-01'),
     asof: d('2026-12-07')
   }));
   assert.equal(iso(result.permit.date), '2026-12-07');
   assert.equal(result.permit.state, 'eligible');
-  assert.equal(iso(result.intermediate.date), '2027-06-07');
-  assert.equal(result.intermediate.state, 'conditional');
+  assert.equal(iso(result.intermediate.date), '2029-01-01');
+  assert.equal(result.intermediate.state, 'future');
+  assert.deepEqual(result.traditionalIntermediate, { state: 'conditional', date: null });
 });
 
 test('baseline full-license calculation does not treat age 18 as clearing an active lookback', () => {

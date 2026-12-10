@@ -24,6 +24,7 @@ Use a feature branch and open a pull request. Check the regression suite, bundle
 
 ## Code map
 
+- The Phase 2.5 continuation branch implements owner-confirmed P03. Intermediate issuance at ages 18–20 does not require prior permit issuance, the 182-day hold, or the 40/10-hour training thresholds. The engine compares prospective issuance pathways using each candidate date and retains applicable record, examination and reinstatement gates. See the [decision register](ELIGIBILITY_DECISIONS.md) and [question applicability matrix](QUESTION_APPLICABILITY.md).
 - [Phase 2.5 question applicability](QUESTION_APPLICABILITY.md) and [integration plan](PHASE_2_PLAN.md) describe the functional integration in the draft branch. The live development preview continues to serve main.
 - With Python Playwright and Chromium available, run `python gdl-engine/tests/phase25-browser.py` for visible-control transaction journeys, responsive checks, and the public synthetic reapplication. CI also runs the existing questionnaire and print tests.
 - `AGENTS.md`: durable coding instructions and owner-confirmed policy guardrails.

@@ -31,7 +31,7 @@ function transactionMilestone(stage, candidate, facts) {
     ...stage, name: stage.baselineName, nextLabel: `${verb} ${stage.baselineName}`,
     actionLabel, transactionType: candidate.type, state: candidate.state,
     dateISO: candidate.dateISO, date, controllingDate: date,
-    examAssessment: null, sourceRuleIds: candidate.sourceRuleIds,
+    examAssessment: null, optional: false, sourceRuleIds: candidate.sourceRuleIds,
     reason: `${timing} ${isReturn ? 'recover' : 'renew'} your existing ${stage.baselineName}.` +
       (candidate.deadline ? ` The ordinary renewal deadline is ${candidate.deadline}.` : ''),
     requirements, previousCredentialStatus: undefined
@@ -76,7 +76,8 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
         : 'Apply for';
     return {
       ...stage,
-      actionLabel: stage.state === 'current' ? 'Currently valid'
+      actionLabel: stage.optional && actionable.has(stage.state) ? 'Optional supervised practice'
+        : stage.state === 'current' ? 'Currently valid'
         : stage.state === 'completed' ? 'Previously completed'
           : stage.state === 'not-applicable' ? 'Not required'
             : stage.state === 'blocked' ? 'Additional information required'
@@ -86,10 +87,12 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
   });
   const [permit, intermediate, full] = milestones;
   const earliestFull = full.dateISO && actionable.has(full.state) ? full : null;
-  if (earliestFull && intermediate.dateISO > earliestFull.dateISO && actionable.has(intermediate.state) &&
-      intermediate.transactionType === undefined) {
-    intermediate.optional = true;
-    intermediate.actionLabel = 'Optional Intermediate pathway';
+  if (actionable.has(intermediate.state) && intermediate.transactionType === undefined) {
+    intermediate.optional = Boolean(earliestFull && intermediate.dateISO >= earliestFull.dateISO);
+    if (intermediate.optional) {
+      intermediate.actionLabel = 'Optional Intermediate pathway';
+      intermediate.reason += ' The Full License path is available by this date without first obtaining Intermediate.';
+    }
   }
   const next = [...milestones, ...additional].filter(stage => !stage.optional && stage.dateISO && actionable.has(stage.state))
     .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || Number(Boolean(b.transactionType)) - Number(Boolean(a.transactionType)))[0] || null;

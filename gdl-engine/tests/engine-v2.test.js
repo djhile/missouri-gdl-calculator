@@ -18,7 +18,7 @@ test('v2 refuses to calculate when applicable required answers are missing', () 
 
 test('point-assessed traffic conviction applies the six-month and twelve-month lookbacks', () => {
   const result = buildEligibility(valid({
-    trafficHistory: 'Yes', trafficDate: d('2026-09-11')
+    credentialExpiry: d('2027-05-01'), trafficHistory: 'Yes', trafficDate: d('2026-09-11')
   }));
   assert.equal(result.canCalculate, true);
   assert.equal(result.calculationFacts.trafficPointLookbackApplied, true);
@@ -86,7 +86,7 @@ test('v2 preserves nonchemical revocation reinstatement and alcohol lookback seq
 
 test('structured Intermediate checklist identifies the controlling point-lookback date', () => {
   const result = buildEligibility(valid({
-    trafficHistory: 'Yes', trafficDate: d('2026-09-11')
+    credentialExpiry: d('2027-05-01'), trafficHistory: 'Yes', trafficDate: d('2026-09-11')
   }));
   const traffic = result.intermediate.requirements.find(r => r.id === 'INTERMEDIATE-TRAFFIC-LOOKBACK');
   assert.equal(traffic.status, 'met');

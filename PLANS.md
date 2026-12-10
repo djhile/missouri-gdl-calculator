@@ -48,6 +48,14 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - Preserve P03, P04, P05-06, P06, P07, and P08 review states. The next independent checkpoint can extend cancellation and evidence combinations across more viewports. The public checkpoint remains the separately authorized Phase 2.5 build.
 - The intake audit identified confirmed inputs that were still engine-only. Added earlier DOR-confirmed exam retest dates, intended issuance date and credential, and historical reapplication satisfaction. Applicability comes from the engine and applies to both editing surfaces. The expanded suite passed all 162 tests across three time zones and all seven exact local checks. Chromium exercises an earlier retest date entered through Overview while preserving both exam completion dates.
 
+### Phase 2.5 continuation — P03 adult Intermediate issuance
+
+- Resolved P03 by project-owner confirmation. The calculation engine now compares the traditional route before age 18 with an independent Intermediate route beginning on the 18th birthday. Protected the applicable six- and twelve-month gates, actual and projected reinstatement, examination requirements, age 21, and confirmed renewal and return. Unconfirmed permit continuity still requires review for the traditional route.
+- Updated the eligibility adapter, shared applicability, rule catalog and results presentation. Optional practice and Intermediate alternatives remain visible without being recommended as prerequisites. The questionnaire and Overview reuse credential issue dates. They hide training questions when the answers cannot improve the under-18 path. Print shows the adult exemptions.
+- Added independently dated age, record, reapplication and parity cases in `gdl-engine/tests/`. Updated historic expectations for the new recommendation and adult projection. Two point-lookback fixtures now use a permit expiration after projected issuance to isolate the record gate from P04. The public and private reapplication fixtures explicitly record the established completed history.
+- The 173 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact private checks passed. The generated audit evaluated 34,320 cases with zero source/bundle calculation or presentation mismatches. The continuation branch runs reproducible-build and visible Chromium verification using the existing workflow.
+- Next, extend review-state and edit coverage for P04, P05-06, P06, P07 and P08 without establishing policy outcomes. The previously published `36b7d7a` checkpoint remains the public preview.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

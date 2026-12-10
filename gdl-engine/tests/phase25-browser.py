@@ -29,12 +29,12 @@ with sync_playwright() as playwright:
         page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
 
     def start(dob='2007-01-15', events=False, loss=None, restore='2026-12-09',
-              chemical=False, actual=None, overlap=False):
+              chemical=False, actual=None, overlap=False, asof='2026-12-08'):
         page.locator('#resetBtn').click()
         fill('dob', dob)
         if not page.locator('#asof').is_visible():
             page.locator('.advanced-date summary').click()
-        fill('asof', '2026-12-08')
+        fill('asof', asof)
         next_step()
         if page.locator('[data-step="record"]').is_visible():
             for field in ('trafficHistory', 'alcoholHistory'):
@@ -223,12 +223,44 @@ with sync_playwright() as playwright:
         select('priorCredentialType', 'Full License')
         fill('priorCredentialIssue', '2025-07-10')
         fill('priorLicenseExpiry', '2027-06-21')
-        select('permitCompletion', 'Yes')
+        expect(page.locator('#permitCompletion')).to_be_hidden()
 
     start(dob='2006-06-21', events='traffic')
     credential('Nondriver ID', '2026-07-15', '2029-07-15', details=confirmed_prior_full)
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
     expect(page.locator('#fullMilestoneCard')).to_contain_text('June 21, 2027')
+
+    start(dob='2008-02-01', events='traffic')
+    credential('None')
+    next_action('Apply for Intermediate License')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional supervised practice')
+    expect(page.locator('#eligibilityTimeline time[datetime="2027-03-12"]')).to_have_count(1)
+    expect(page.locator('#calendarEvents')).to_contain_text('Intermediate License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
+    page.locator('#eligibilityTimeline button').filter(has_text='Intermediate License').click()
+    expect(page.get_by_text('Exempt — Age 18+', exact=True).first).to_be_visible()
+    printed('March 12, 2027')
+    printed('Optional supervised practice')
+
+    start(dob='2008-02-01', events=True)
+    credential('None')
+    next_action('Apply for Full License')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional Intermediate pathway')
+
+    start(dob='2008-12-08', asof='2026-12-07')
+    credential('Instruction Permit', '2026-06-01', '2027-06-01', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
+    page.locator('[data-overview-edit="asof"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-12-08')
+    expect(page.locator('[data-overview-edit="hours40"]')).to_have_count(0)
+    assert page.locator('#hours40').input_value() == ''
+    assert page.locator('#asof').input_value() == '2026-12-08'
+    page.locator('[data-overview-edit="asof"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-12-07')
+    expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
+    assert page.locator('#hours40').input_value() == ''
 
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})

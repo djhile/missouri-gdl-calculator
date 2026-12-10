@@ -6,7 +6,9 @@ The owner authorized functional integration in the existing RC1 interface while 
 
 The engine publishes one presentation for the cards, requirements, next action, timeline, calendar and print. It overlays confirmed return or renewal, preserves the separate Full path, and withholds conflicting legacy dates for an unresolved same-credential transaction. A currently held credential retains its own date when a separate renewal window opens.
 
-Open policies remain P03, P04, P05-06 detailed transaction rules, P06, P07 and P08. Collect confirmed evidence and preserve review states for the unresolved paths. This functionality stays on the draft branch.
+Open policies remain P04, P05-06 detailed transaction rules, P06, P07 and P08. Collect confirmed evidence and preserve review states for the unresolved paths. This functionality stays on the draft branch.
+
+P03 is resolved by project-owner confirmation. Compare the traditional under-18 Intermediate route against a separate adult candidate from the 18th birthday. The adult candidate retains record gates and independent licensing obligations. Confirm P04 continuity where it can improve a traditional date. Verify the age boundary and optional pathways through the questionnaire, Overview, calendar, timeline and print. See the [decision register](ELIGIBILITY_DECISIONS.md) and [regression fixtures](gdl-engine/tests/p03-adult-intermediate.test.js).
 
 [Phase 2 tracker](https://github.com/djhile/missouri-gdl-calculator/issues/2)
 

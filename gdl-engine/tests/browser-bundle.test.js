@@ -105,3 +105,14 @@ test('browser and Node share scoped credential validation and independent order 
   assert.equal(browser.full.dateISO, null);
   assert.equal(browser.applicantStatus.primary, 'Not determined');
 });
+
+test('P03 prospective ages, exemptions and recommendation match in source and bundle', () => {
+  const input = { dob: '2009-04-01', asof: '2026-12-08', credential: 'None', activeLoss: 'No',
+    trafficHistory: 'Yes', trafficDate: '2026-09-04', alcoholHistory: 'No' };
+  const node = buildEligibility(input);
+  const browser = loadBrowserEngine().buildEligibility(input);
+  assert.equal(node.intermediate.dateISO, '2027-04-01');
+  assert.equal(node.full.dateISO, '2027-09-05');
+  assert.equal(JSON.stringify(browser.presentation), JSON.stringify(node.presentation));
+  assert.equal(JSON.stringify(browser.validation), JSON.stringify(node.validation));
+});

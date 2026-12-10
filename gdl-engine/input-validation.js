@@ -67,7 +67,7 @@ function transactionQuestionFields(input) {
   const examEvidenceApplies = revocation.outstanding.length || expiryRetest ||
     voluntaryIdReapplication || (input.outstandingRetest === 'Yes' && !hasIndependentExamOrder(input));
   if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
-      requiresGDLHistory({ ...input, asof: evaluationDate }) &&
+      evaluationDate < addYears(dateOnly(input.dob), 18) &&
       (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
   if (examEvidenceApplies) {
     fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
@@ -202,8 +202,8 @@ function requiresGDLHistory(input = {}) {
   return !dob || !asof || asof < addYears(dob,21);
 }
 
-// Permit progress is required only when a permit holder may need the
-// Intermediate pathway. A clear adult Full License pathway bypasses it.
+// Collect training answers only when they can improve an under-18
+// Intermediate pathway. P03 takes effect at the issuance date.
 function requiresPermitProgress(input = {}) {
   const permitHistory = input.credential === 'Instruction Permit' ||
     (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit');
@@ -212,16 +212,14 @@ function requiresPermitProgress(input = {}) {
   if (!dob || !asof) return true;
   const status = privilegeStatus(input);
   const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
-  if (!base) return true;
-  if (base>=addYears(dob,21)) return false;
-  if (base<addYears(dob,18)) return true;
-  for (const [answer,event] of [['trafficHistory','trafficDate'],['alcoholHistory','alcoholDate']]) {
-    if (input[answer]==='No') continue;
-    if (input[answer]!=='Yes') return true;
-    const date=dateOnly(input[event]);
-    if (!date || lookbackEligibilityDate(date,12)>base) return true;
-  }
-  return false;
+  const adult = addYears(dob, 18);
+  if (asof >= adult || base >= adult || input.permitCompletion === 'Yes') return false;
+  const issue = dateOnly(input.credential === 'Instruction Permit' ? input.credentialIssue : input.priorCredentialIssue);
+  const traffic = input.trafficHistory === 'Yes' && dateOnly(input.trafficDate);
+  const alcohol = input.alcoholHistory === 'Yes' && dateOnly(input.alcoholDate);
+  return !(issue && addDays(issue, 182) >= adult ||
+    traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
+    alcohol && lookbackEligibilityDate(alcohol, 12) >= adult);
 }
 
 function validateApplicantInput(input = {}) {

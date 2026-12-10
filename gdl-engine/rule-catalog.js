@@ -15,6 +15,7 @@ const SOURCES = {
   rsmo302177: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.177',
   dorReinstatement: 'https://dor.mo.gov/driver-license/revocation-reinstatement/reinstatement-requirements.html',
   rsmo302130: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.130',
+  rsmo302171: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.171',
   dorGdlDetails: 'https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html',
   dorGdlFaq: 'https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html',
   dorDriverGuide: 'https://dor.mo.gov/forms/Driver%20Guide.pdf',
@@ -64,6 +65,13 @@ const RULES = [
     effect: 'DOR has confirmed to the project owner that an otherwise eligible 18–20-year-old may be issued an Intermediate License, including an applicant who did not previously hold one, subject to the applicable timing and other requirements.',
     sourceIds: ['rsmo302178'],
     note: 'Not the literal age range in §302.178(1). Preserve as a separately labeled administrative interpretation.'
+  },
+  {
+    id: 'GDL-P03-ADULT-INTERMEDIATE', stage: 'intermediate', title: 'Permit-stage exemptions for Intermediate issuance at ages 18–20',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'First-time and reapplying applicants ages 18–20 at issuance need no prior permit issuance, 182-day holding period, or 40/10 supervised driving hours. Issuance lookbacks and independent examination, reinstatement and licensing requirements still apply.',
+    sourceIds: ['rsmo302130', 'rsmo302171', 'rsmo302177', 'rsmo302178', 'dorGdlDetails'],
+    note: 'Operational interpretation confirmed by the project owner. Linked public sources provide context.'
   },
   {
     id: 'GDL-INTERMEDIATE-TRAINING-40-10', stage: 'intermediate', title: 'Supervised driving hours',

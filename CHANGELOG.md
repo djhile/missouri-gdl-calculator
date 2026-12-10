@@ -2,6 +2,7 @@
 
 ## Phase 2.5 continuation
 
+- Implemented owner-confirmed P03. Intermediate issuance at ages 18–20 bypasses mandatory permit issuance, the 182-day hold and both supervised-hour thresholds while preserving applicable record and independent licensing gates. Compared traditional eligibility, adult issuance and Full eligibility separately. Added exempt and optional pathway labels and expanded age, reapplication, and presentation regressions.
 - Refined which return, renewal and retest questions apply to each transaction date. Kept confirmed historical reinstatement separate from edits to current driving privilege.
 - Added keyboard cancellation, field-level Overview guidance and evidence reconfirmation after controlling edits. Aligned milestone metadata and action explanations with the selected transaction.
 - Exposed confirmed earlier exam retest dates, intended issuance dates, and DOR confirmation of historical reapplication satisfaction in the existing evidence controls.

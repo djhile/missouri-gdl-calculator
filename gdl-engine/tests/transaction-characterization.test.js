@@ -69,8 +69,10 @@ test('earliest credential and earliest Full License are distinct after confirmed
   assert.equal(result.canCalculate, true);
   // The permit can be pursued at projected restoration. The six-month
   // anniversary falls on May 12; the Full traffic gate extends past age 21.
-  assert.equal(result.next.baselineName, 'Instruction Permit');
-  assert.equal(result.next.dateISO, '2027-01-05');
+  assert.equal(result.permit.dateISO, '2027-01-05');
+  assert.equal(result.presentation.permit.optional, true);
+  assert.equal(result.next.baselineName, 'Intermediate License');
+  assert.equal(result.next.dateISO, '2027-05-13');
   assert.equal(result.intermediate.dateISO, '2027-05-13');
   assert.equal(result.full.dateISO, '2027-08-10');
   assert.equal(result.calculationFacts.projectedRestore, true);
