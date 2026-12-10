@@ -2,6 +2,8 @@
 
 ## Phase 2 development branch
 
+- Phase 2.5 integrates the inline privilege question, confirmed transaction evidence, and one results presentation for milestones, next action, timeline, calendar and print. The overall RC1 design remains in place.
+
 - Implemented P05-08 scoped required answers and reconfirmation in the questionnaire and Overview. Added transaction-scoped independent examination order records for P05-06, with detailed policy outcomes still in review.
 
 - Implemented the confirmed parts of P05. Post-reinstatement reapplication uses separate credential issuance and examination results, with per-component timing. P05-06 and P05-08 remain in review.

@@ -155,7 +155,10 @@ function buildRoadmap(input) {
   // pathway in the project-owner-confirmed scenario. Do not infer privilege loss.
   // An ID reported as loss-related does not prove voluntary replacement.
   // The return evaluator separately requires verified loss and restoration facts.
-  const lossRelatedId = input.nondriverIdDuringLoss === "Yes";
+  const lossRelatedId = input.nondriverIdDuringLoss === "Yes" ||
+    (input.functionalIntake && !input.nondriverIdDuringLoss &&
+      (status === "suspended" || chemicalRevocation ||
+        ["suspension", "chemical_refusal"].includes(input.reinstatementFrom)));
   const nondriverLicenseReapplication = credential === "Nondriver ID" && !lossRelatedId &&
     ["Intermediate License", "Full License"].includes(priorCredentialType);
   const reportedRetest = input.outstandingRetest === "Yes" && !input.hasIndependentExamOrder &&

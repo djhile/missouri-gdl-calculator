@@ -1,0 +1,183 @@
+"""Synthetic Phase 2.5 journeys using questionnaire controls and displayed results."""
+from pathlib import Path
+import os
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+HTML = ROOT / os.environ.get(
+    'GDL_TEST_HTML', 'Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html')
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, timezone_id='America/Chicago',
+                            reduced_motion='reduce')
+    page.set_default_timeout(5000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.set_content(HTML.read_text(encoding='utf-8'), wait_until='domcontentloaded')
+
+    def select(field, value):
+        page.locator('#' + field).select_option(value)
+
+    def fill(field, value):
+        page.locator('#' + field).fill(value)
+
+    def next_step():
+        page.locator('#questionNext').click()
+
+    def choose(field, value):
+        page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
+
+    def start(dob='2007-01-15', events=False, loss=None, restore='2026-12-09',
+              chemical=False, actual=None, overlap=False):
+        page.locator('#resetBtn').click()
+        fill('dob', dob)
+        if not page.locator('#asof').is_visible():
+            page.locator('.advanced-date summary').click()
+        fill('asof', '2026-12-08')
+        next_step()
+        if page.locator('[data-step="record"]').is_visible():
+            for field in ('trafficHistory', 'alcoholHistory'):
+                page.locator(f'[data-history="{field}"][data-value="{"Yes" if events else "No"}"]').click()
+            if events:
+                fill('traffic', '2026-09-11')
+                fill('alcohol', '2026-09-21')
+            next_step()
+        # The first answer is followed by the applicable controls on the same step.
+        page.locator(f'[data-active-loss="{"Yes" if loss else "No"}"]').click()
+        if loss:
+            choose('privilegeStatus', loss)
+            if loss == 'revoked':
+                page.locator('#chemicalRefusal + .simple-choice button').filter(
+                    has_text='Yes' if chemical else 'No').click()
+                if chemical:
+                    select('independentNonchemicalRevocation', 'Yes' if overlap else 'No')
+            expect(page.locator('#restoreDate')).to_be_visible()
+            fill('restoreDate', restore)
+        else:
+            expect(page.locator('#restoreDate')).to_be_hidden()
+            if actual:
+                select('restorationReported', 'Yes')
+                fill('actualReinstatementDate', '2026-12-01')
+                select('reinstatementFrom', actual)
+        next_step()
+        expect(page.locator('[data-step="credential"]')).to_be_visible()
+
+    def credential(kind, issue='2025-02-01', expires='2027-01-15', *, details=None):
+        choose('credential', kind)
+        next_step()
+        if kind == 'None':
+            return
+        fill('credentialIssue', issue)
+        fill('credentialExpiry', expires)
+        if details:
+            details()
+        next_step()
+        if page.locator('[data-step="permit"]').is_visible():
+            for name in ('hours40', 'night10'):
+                page.locator('#' + name + ' + .simple-choice button').filter(has_text='Yes').click()
+            next_step()
+        expect(page.locator('#questionFlow')).to_be_hidden()
+
+    def valid_status(label):
+        expect(page.locator('#overviewChips')).to_contain_text('Status' + label)
+
+    def next_action(label):
+        expect(page.locator('#dashCredential')).to_contain_text(label)
+
+    def printed(label):
+        assert label in page.evaluate('buildPrintRecap().textContent')
+
+    start()
+    credential('None')
+    valid_status('Eligible')
+    next_action('Apply for Full License')
+
+    start()
+    credential('Intermediate License', details=lambda: (select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    valid_status('Valid')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Currently valid')
+
+    for kind in ('Intermediate License', 'Full License'):
+        start(events=True)
+        credential(kind, expires='2026-10-08', details=lambda: (
+            select('outstandingRetest', 'No'), select('ordinaryRenewalConfirmed', 'Yes')))
+        valid_status('Eligible')
+        next_action('Renew ' + kind)
+        key = 'intermediate' if kind.startswith('Intermediate') else 'full'
+        expect(page.locator(f'#{key}MilestoneCard')).to_contain_text('Eligible to renew')
+        expect(page.locator('#eligibilityTimeline')).to_contain_text('Eligible to renew')
+        expect(page.locator('#calendarEvents')).to_contain_text('Eligible to renew')
+        printed('Renew ' + kind)
+
+    for loss_type in ('suspended', 'revoked'):
+        start(events=True, loss=loss_type, chemical=loss_type == 'revoked')
+        credential('Intermediate License', details=lambda: (
+            select('credentialValidity', 'withheld'), select('outstandingRetest', 'No')))
+        next_action('Recover Intermediate License')
+        expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Conditional return')
+        printed('Confirm actual full reinstatement')
+
+    start(events=True, loss='revoked', chemical=True)
+    credential('Intermediate License', expires='2026-10-08', details=lambda: (
+        select('outstandingRetest', 'No'), select('ordinaryRenewalConfirmed', 'Yes')))
+    next_action('Renew Intermediate License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Conditional renewal')
+
+    start(events=True, loss='suspended')
+    credential('Intermediate License', expires='2026-05-08')
+    expect(page.locator('#overviewChips')).to_contain_text('Retesting required')
+
+    def former_during_loss():
+        page.locator('#priorHeld + .simple-choice button').filter(has_text='Yes').click()
+        select('priorCredentialType', 'Intermediate License')
+        fill('priorCredentialIssue', '2025-02-01')
+        fill('priorLicenseExpiry', '2027-01-15')
+        select('nondriverIdDuringLoss', 'Yes')
+        select('credentialValidity', 'withheld')
+        select('outstandingRetest', 'No')
+
+    start(events=True, loss='suspended')
+    credential('Nondriver ID', '2026-07-15', '2029-07-15', details=former_during_loss)
+    next_action('Recover Intermediate License')
+    expect(page.locator('#dashboardExplanation')).to_contain_text('Surrender the Nondriver ID')
+
+    for completed_exams in (False, True):
+        start(events=True, actual='nonchemical_revocation')
+        def historical():
+            if completed_exams:
+                fill('writtenExamCompletedDate', '2026-12-02')
+                fill('skillsExamCompletedDate', '2026-12-03')
+        credential('Intermediate License', details=historical)
+        valid_status('Eligible')
+        expect(page.locator('#overviewChips')).to_contain_text('Invalidated')
+        expect(page.locator('#overviewChips')).to_contain_text(
+            'Credential issuance required' if completed_exams else 'Retesting required')
+
+    start(actual='nonchemical_revocation')
+    credential('Instruction Permit', '2026-12-04', '2027-12-04',
+               details=lambda: select('credentialValidity', 'valid'))
+    valid_status('Valid')
+    expect(page.locator('#permitMilestoneCard')).to_contain_text('Currently valid')
+
+    start()
+    credential('Full License', details=lambda: select('outstandingRetest', 'No'))
+    valid_status('Not determined')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('Additional information required')
+
+    start(dob='2005-12-08', loss='revoked', chemical=True, overlap=True)
+    credential('Full License')
+    expect(page.locator('#overviewChips')).to_contain_text('Retesting required')
+    next_action('Reapply for Full License')
+
+    for width in (360, 768, 1280):
+        page.set_viewport_size({'width': width, 'height': 844})
+        toggle = page.locator('#themeToggle')
+        if toggle.is_visible():
+            toggle.focus()
+            toggle.press('Space')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+
+    assert not errors, errors
+    print('PASS: Phase 2.5 visible renewal, return, reapplication, status and responsive journeys.')
+    browser.close()

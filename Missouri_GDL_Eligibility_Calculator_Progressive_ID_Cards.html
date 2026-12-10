@@ -308,6 +308,8 @@ html[data-theme=dark] .overview-item.is-editing{border-color:var(--primary)!impo
 html[data-theme=dark] .calendar-grid button.calendar-day{background:var(--primary)!important;color:#142e40!important}
 html[data-theme=dark] .required{color:var(--badink)}
 html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.requirement-tile) strong{color:var(--primary)}
+@media(max-width:760px){#privilegeSection .choice-btn,.overview-edit-indicator,.question-nav button{min-height:44px;min-width:44px}}
+#privilegeSection select,.ov-editor select{max-width:100%}
 </style>
 </head>
 <body>
@@ -344,11 +346,10 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
   <div id="questionSteps">
     <div class="question-step active" data-step="dob"><h2>What's your date of birth?</h2><p class="section-intro">We'll use your age to determine which licensing steps apply.</p></div>
     <div class="question-step" data-step="record"><h2>Driving history in the past 12 months</h2><p class="section-intro">Use the 12 months preceding the calculation date. Contact Missouri DOR if you need confirmation.</p></div>
-    <div class="question-step" data-step="status"><h2>What is your current driving privilege status?</h2><p class="section-intro">This is separate from the type of credential you currently hold.</p></div>
+    <div class="question-step" data-step="status"><h2>Are you currently suspended or revoked?</h2><p class="section-intro">This is separate from the type of credential you currently hold.</p></div>
     <div class="question-step" data-step="credential"><h2>What is the most recent credential you've been issued?</h2><p class="section-intro">Include a credential that has expired or was surrendered.</p></div>
     <div class="question-step" data-step="credentialDates"><h2>When was that credential issued?</h2><p class="section-intro">Use the dates printed on the card or shown in your Missouri DOR record.</p></div>
     <div class="question-step" data-step="permit"><h2>Tell us about your permit and supervised driving.</h2><p class="section-intro">Only shown when this history is needed for your pathway.</p></div>
-    <div class="question-step" data-step="other"><h2>One more thing.</h2><p class="section-intro">Complete any additional details that apply to your credential history or reinstatement.</p></div>
   </div>
   <p id="questionError" class="calculation-error" role="alert" tabindex="-1" hidden></p>
   <div class="question-nav no-print"><button type="button" class="back" id="questionBack" disabled>Back</button><button type="button" class="light question-secondary-action" id="questionSkip">Skip to Applicant Overview</button><button type="button" id="questionNext">Continue</button></div>
@@ -393,6 +394,13 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
     <div id="outstandingRetestWrap" class="hidden"><label for="outstandingRetest">Do you still owe complete examinations for reapplication?</label><select id="outstandingRetest" required><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Ask Missouri DOR which exams remain outstanding.</div></div>
     <div id="reapplicationRequiredWrap" class="hidden"><label for="reapplicationRequired">Is a new application still required?</label><select id="reapplicationRequired" required><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm with Missouri DOR whether a new application is required.</div></div>
   </div>
+  <div class="grid">
+    <div id="ordinaryRenewalConfirmedWrap" class="hidden"><label for="ordinaryRenewalConfirmed">Has Missouri DOR confirmed that you may renew this license?</label><select id="ordinaryRenewalConfirmed"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+    <div id="nondriverIdDuringLossWrap" class="hidden"><label for="nondriverIdDuringLoss">Was the Nondriver ID issued during that loss of driving privilege?</label><select id="nondriverIdDuringLoss"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+    <div id="concurrentPermitValidWrap" class="hidden"><label for="concurrentPermitValid">Has DOR confirmed your permit remains valid alongside the ID?</label><select id="concurrentPermitValid"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+    <div id="permitCompletionWrap" class="hidden"><label for="permitCompletion">Did you previously complete the permit stage?</label><select id="permitCompletion"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+    <div id="credentialIssuedAfterReinstatementWrap" class="hidden"><label for="credentialIssuedAfterReinstatement">Was this credential issued after reinstatement on that date?</label><select id="credentialIssuedAfterReinstatement"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+  </div>
   <div id="priorCredentialSection" class="field-section hidden"><h3>Previous driving credential</h3><label for="priorHeld">Did the applicant previously hold an instruction permit or driver license?</label><select id="priorHeld"><option value="">Choose…</option><option value="No">No</option><option value="Yes">Yes</option></select><div id="priorCredentialDetails" class="grid hidden" style="margin-top:12px"><div><label for="priorCredentialType">Previous credential type</label><select id="priorCredentialType"><option value="">Choose…</option><option>Instruction Permit</option><option>Intermediate License</option><option>Full License</option></select></div><div><label for="priorCredentialIssue">Previous credential issue date</label><input id="priorCredentialIssue" type="date"></div><div><label for="priorLicenseExpiry">Previous credential expiration date</label><input id="priorLicenseExpiry" type="date"></div></div><div class="help">The Nondriver ID itself does not establish suspension or revocation. These details help identify the applicant’s previous GDL stage and expiration-based testing rules.</div></div>
 </div>
 
@@ -401,13 +409,32 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
   <h3>Driving Privilege Status</h3>
   <p>Choose the situation that best describes the applicant's Missouri driving privilege. A license document and the legal privilege to drive are not always the same thing.</p>
   <div class="grid">
-    <div><label for="privilegeStatus">Are you currently suspended or revoked? <span class="required">*</span></label><select id="privilegeStatus" style="position:absolute;left:-10000px"><option value="none">No active suspension or revocation</option><option value="suspended">Suspended</option><option value="revoked">Revoked</option></select><div class="choice-row" role="group" aria-label="Driving privilege status"><button type="button" class="choice-btn good" data-select="privilegeStatus" data-value="none" aria-pressed="false"><span class="status-choice-icon" aria-hidden="true">✓</span><span>No active suspension or revocation</span></button><button type="button" class="choice-btn warn" data-select="privilegeStatus" data-value="suspended" aria-pressed="false"><span class="status-choice-icon" aria-hidden="true">!</span><span>Suspended</span></button><button type="button" class="choice-btn bad" data-select="privilegeStatus" data-value="revoked" aria-pressed="false"><span class="status-choice-icon" aria-hidden="true">×</span><span>Revoked</span></button></div><div class="help">Contact Missouri DOR if you are unsure about your driving privilege or reinstatement requirements.</div></div>
+    <div><select id="activeLossAnswer" hidden aria-label="Are you currently suspended or revoked?"><option value=""></option><option>Yes</option><option>No</option></select>
+    <div class="choice-row" role="group" aria-label="Are you currently suspended or revoked?">
+      <button type="button" class="choice-btn" data-active-loss="Yes" aria-pressed="false" aria-controls="lossTypeWrap">Yes</button>
+      <button type="button" class="choice-btn" data-active-loss="No" aria-pressed="false">No</button>
+    </div><div class="help">Contact Missouri DOR if you are unsure about your status or reinstatement requirements.</div></div>
+    <div id="lossTypeWrap" class="hidden"><p>What is your current driving privilege status?</p>
+    <select id="privilegeStatus" hidden aria-label="Current driving privilege status"><option value="">Select status</option><option value="none">No active loss</option><option value="suspended">Suspended</option><option value="revoked">Revoked</option></select>
+    <div class="choice-row" role="group" aria-label="Current driving privilege status">
+    <button type="button" class="choice-btn warn" data-select="privilegeStatus" data-value="suspended" aria-pressed="false">Suspended</button>
+    <button type="button" class="choice-btn bad" data-select="privilegeStatus" data-value="revoked" aria-pressed="false">Revoked</button></div></div>
     <div id="chemicalWrap" class="hidden"><label for="chemicalRefusal">Is this a Chemical Refusal Revocation? <span class="required">*</span></label><select id="chemicalRefusal"><option value="">Choose…</option><option value="Yes">Yes — Chemical Refusal Revocation</option><option value="No">No — other Revocation</option></select><div class="help">Use the classification shown on the official notice or driving record.</div></div>
     <div id="restoreDateWrap" class="hidden"><label for="restoreDate">Expected full reinstatement date <span class="required">*</span></label><input id="restoreDate" type="date" required><div class="help">A date is required to calculate a conditional eligibility projection. This is an estimate, not confirmation that DOR will reinstate driving privileges on that date.</div></div>
+  </div>
+  <div class="grid">
+    <div id="restorationReportedWrap" class="hidden"><label for="restorationReported">Has Missouri DOR already reinstated you after a prior loss?</label><select id="restorationReported"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+    <div id="actualReinstatementDateWrap" class="hidden"><label for="actualReinstatementDate">Actual full reinstatement date</label><input id="actualReinstatementDate" type="date"></div>
+    <div id="reinstatementFromWrap" class="hidden"><label for="reinstatementFrom">What action ended at reinstatement?</label><select id="reinstatementFrom"><option value="">Select an answer</option><option value="suspension">Suspension</option><option value="chemical_refusal">Chemical refusal revocation</option><option value="nonchemical_revocation">Other revocation</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
+    <div id="independentNonchemicalRevocationWrap" class="hidden"><label for="independentNonchemicalRevocation">Does a separate nonchemical revocation still require a complete retest?</label><select id="independentNonchemicalRevocation"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
   </div>
   <div id="revocationNote" class="inline-note hidden"></div>
 </div>
 
+<div id="examEvidence" class="field-section hidden"><h3>Completed examinations</h3><p>Enter dates of successful results on your exam record. Leave unconfirmed results blank.</p><div class="grid">
+<div id="writtenExamCompletedDateWrap" class="hidden"><label for="writtenExamCompletedDate">Written examination completion date</label><input id="writtenExamCompletedDate" type="date"></div>
+<div id="skillsExamCompletedDateWrap" class="hidden"><label for="skillsExamCompletedDate">Driving skills examination completion date</label><input id="skillsExamCompletedDate" type="date"></div>
+</div></div>
 <!-- Permit history appears only when needed to calculate or re-establish GDL progress. -->
 <div id="permitSection" class="field-section hidden">
   <h3>Instruction Permit and Supervised Driving</h3>
@@ -619,12 +646,15 @@ function historyAnswersComplete(){return !gdlHistoryRequired()||Boolean($("traff
    central visibility layer used by the one-question-at-a-time wizard. */
 // Clear answers tied to a changed credential, applicant, or privilege branch.
 function invalidateDependentAnswers(id) {
-  const evidence = ["credentialValidity", "outstandingRetest", "reapplicationRequired"];
+  const evidence = ["credentialValidity", "outstandingRetest", "reapplicationRequired", "ordinaryRenewalConfirmed", "credentialIssuedAfterReinstatement"];
   const credentialDates = ["credentialIssue", "credentialExpiry", ...evidence];
-  const formerCredential = ["priorCredentialType", "priorCredentialIssue", "priorLicenseExpiry"];
+  const formerCredential = ["priorCredentialType", "priorCredentialIssue", "priorLicenseExpiry", "nondriverIdDuringLoss", "concurrentPermitValid", "permitCompletion"];
   const training = ["hours40", "night10"];
   const record = ["trafficHistory", "alcoholHistory", "traffic", "alcohol"];
   const privilege = ["restoreDate", "chemicalRefusal"];
+  const history = ["actualReinstatementDate", "reinstatementFrom"];
+  const activeEvidence = $("actualReinstatementDate").value ? evidence.filter(id => !["outstandingRetest", "reapplicationRequired"].includes(id)) : evidence;
+  const exams = ["writtenExamCompletedDate", "skillsExamCompletedDate"];
   const dependencies = {
     credential: [...credentialDates, "priorHeld", ...formerCredential, ...training],
     priorHeld: [...formerCredential, ...training],
@@ -633,9 +663,15 @@ function invalidateDependentAnswers(id) {
     credentialExpiry: evidence,
     credentialValidity: ["outstandingRetest", "reapplicationRequired"],
     outstandingRetest: ["reapplicationRequired"],
-    priorCredentialIssue: training,
-    privilegeStatus: [...privilege, ...training, ...evidence],
-    dob: [...credentialDates, "priorHeld", ...formerCredential, ...training, ...record, ...privilege],
+    priorCredentialIssue: [...training, "nondriverIdDuringLoss", "concurrentPermitValid", "ordinaryRenewalConfirmed", "permitCompletion"],
+    priorLicenseExpiry: ["nondriverIdDuringLoss", "concurrentPermitValid", "ordinaryRenewalConfirmed"],
+    privilegeStatus: [...privilege, ...training, ...activeEvidence],
+    restorationReported: [...history, ...exams],
+    reinstatementFrom: [...evidence, ...exams],
+    actualReinstatementDate: ["credentialIssuedAfterReinstatement", ...exams],
+    chemicalRefusal: ["independentNonchemicalRevocation"],
+    activeLossAnswer: [...privilege, ...activeEvidence],
+    dob: [...credentialDates, "priorHeld", ...formerCredential, ...training, ...record, ...privilege, ...history, ...exams, "restorationReported", "independentNonchemicalRevocation"],
     asof: [...record, ...privilege, ...evidence]
   };
   for (const field of dependencies[id] || []) $(field).value = "";
@@ -647,6 +683,11 @@ function setApplicantAnswer(id, value) {
   const field = $(id);
   if (field.value === value) return;
   field.value = value;
+  if (id === "activeLossAnswer") {
+    $("privilegeStatus").value = value === "No" ? "none" : "";
+    window.__privilegeAnswered = Boolean(value);
+  }
+  if (id === "privilegeStatus") $("activeLossAnswer").value = value === "none" ? "No" : value ? "Yes" : "";
   invalidateDependentAnswers(id);
 }
 
@@ -675,6 +716,8 @@ function updateConditionalFields() {
   setVisible("credentialDatesSection", starterComplete && credential !== "None");
   setVisible("priorCredentialSection", starterComplete && credential === "Nondriver ID");
   setVisible("priorCredentialDetails", credential === "Nondriver ID" && $("priorHeld").value === "Yes");
+  setVisible("lossTypeWrap", $("activeLossAnswer").value === "Yes" || isActiveLoss(status));
+  document.querySelectorAll("[data-active-loss]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.activeLoss === $("activeLossAnswer").value)));
   setVisible("chemicalWrap", dobValid && status === "revoked");
 
   /* The privilege-status follow-up is shown after the three starter answers have
@@ -699,7 +742,10 @@ function updateConditionalFields() {
   /* The current permit's issue date is already collected in Credential Dates.
      Mirror it into the engine's permit-history field and hide the duplicate input. */
   const applicable = window.MissouriGDLEngineV2.getApplicableFields(readApplicantInput());
-  for (const id of ["credentialValidity", "outstandingRetest", "reapplicationRequired"]) setVisible(id + "Wrap", applicable.includes(id));
+  for (const id of transactionEvidenceFields) setVisible(id + "Wrap", applicable.includes(id));
+  setVisible("examEvidence", applicable.includes("writtenExamCompletedDate"));
+  const examStep = document.querySelector('[data-step="' + (credential === "None" ? "credential" : "credentialDates") + '"]');
+  if (examStep && $("examEvidence").parentElement !== examStep) examStep.appendChild($("examEvidence"));
   const credentialIssueValue = $("credentialIssue").value;
   if (credential === "Instruction Permit") $("permitDate").value = credentialIssueValue;
   else if (priorPermitOnNondriver) $("permitDate").value = $("priorCredentialIssue").value;
@@ -724,17 +770,21 @@ function updateConditionalFields() {
 
 /* Validate required and logically consistent dates before any estimate is made.
    Validation messages keep the user on the same page and point to the relevant input. */
+const transactionEvidenceFields = ["credentialValidity", "outstandingRetest", "reapplicationRequired",
+  "restorationReported", "actualReinstatementDate", "reinstatementFrom", "independentNonchemicalRevocation",
+  "ordinaryRenewalConfirmed", "nondriverIdDuringLoss", "concurrentPermitValid", "permitCompletion",
+  "credentialIssuedAfterReinstatement", "writtenExamCompletedDate", "skillsExamCompletedDate"];
 function readApplicantInput() {
   const value = id => $(id).value;
   const status = window.__privilegeAnswered ? value("privilegeStatus") : "";
   return {
     dob: value("dob"), asof: value("asof"),
     credential: window.__credentialAnswered ? value("credential") : "",
-    activeLoss: status === "none" ? "No" : status ? "Yes" : "",
+    functionalIntake: true,
+    activeLoss: value("activeLossAnswer") || (status === "none" ? "No" : status ? "Yes" : ""),
     lossStatus: status === "none" ? "" : status,
     credentialIssue: value("credentialIssue"), credentialExpiry: value("credentialExpiry"),
-    credentialValidity: value("credentialValidity"), outstandingRetest: value("outstandingRetest"),
-    reapplicationRequired: value("reapplicationRequired"),
+    ...Object.fromEntries(transactionEvidenceFields.map(id => [id, value(id)])),
     priorHeld: value("priorHeld"), priorCredentialType: value("priorCredentialType"),
     priorCredentialIssue: value("priorCredentialIssue"), priorLicenseExpiry: value("priorLicenseExpiry"),
     restoreDate: value("restoreDate"), chemicalRefusal: value("chemicalRefusal"),
@@ -797,6 +847,7 @@ function paintMilestoneCard(stage, cardId) {
   else { card.classList.add("is-pending"); }
   if (stage.previousCredentialStatus === "suspended") { card.classList.remove("is-future","is-eligible"); card.classList.add("is-warning"); status="Suspended · reinstatement pathway"; }
   if (stage.previousCredentialStatus === "revoked") { card.classList.remove("is-future","is-eligible"); card.classList.add("is-blocked"); status="Revoked · reissuance pathway"; }
+  label = stage.actionLabel || label;
   stateEl.textContent = label;
   statusEl.textContent = status;
   dateEl.textContent = date;
@@ -812,7 +863,7 @@ function paintMilestoneCard(stage, cardId) {
     check.setAttribute("aria-label", label);
   }
   if (cardId === "fullMilestoneCard") {
-    card.querySelector("h3").textContent = window.__gdlStructuredResult.full.name;
+    card.querySelector("h3").textContent = window.__gdlStructuredResult.presentation.full.name;
   }
 }
 
@@ -835,7 +886,8 @@ function updateOverviewChips(eligibilityDate, eligibilityCredential){
   if(window.__credentialAnswered&&credential!=="None"&&D($("credentialExpiry").value)) chips.push(["Expires",fmt(D($("credentialExpiry").value))]);
   if(window.__privilegeAnswered&&status!=="none"&&D($("restoreDate").value)) chips.push(["Reinstatement",fmt(D($("restoreDate").value))]);
   if(eligibilityDate) chips.push(["Projected eligibility",(eligibilityCredential?eligibilityCredential+" · ":"")+fmt(eligibilityDate)]);
-  if(!chips.length)chips.push(["Applicant","Awaiting answers"]);
+  if(primary==="Eligible") host.setAttribute("title","No active loss reported; each licensing transaction has its own requirements.");
+  else host.removeAttribute("title");
   host.replaceChildren();chips.forEach(([label,value,tone])=>{const chip=document.createElement('span');chip.className='overview-chip'+(tone?' '+tone:'');const key=document.createElement('b');key.textContent=label;if(label)chip.append(key);chip.append(document.createTextNode(value));host.appendChild(chip);});
 }
 function renderAgePreview() {
@@ -897,8 +949,11 @@ function calculateEligibility() {
     renderAgePreview(); showCalculationError(first ? first.message : "Complete all applicable questions before calculating.");
     return;
   }
-  const roadmap = structured.baseline;
-  roadmap.structured = structured;
+  const view = { ...structured, ...structured.presentation };
+  const roadmap = { ...structured.baseline, next: view.next, structured: view };
+  for (const key of ["permit", "intermediate", "full"]) {
+    roadmap[key] = { ...view[key], requirements: [] };
+  }
   window.__gdlRoadmap = roadmap;
   window.__gdlStructuredResult = structured;
   window.__gdlStageDates = {
@@ -906,7 +961,7 @@ function calculateEligibility() {
   };
   const next = roadmap.next;
   const resultDate = next ? next.date : null;
-  const resultCredential = next ? next.name : "No projected credential date available";
+  const resultCredential = next ? next.nextLabel || next.name : "No projected credential date available";
   showResult(resultDate, resultCredential, roadmap);
 }
 
@@ -974,7 +1029,7 @@ function showResult(date, credential, roadmap) {
     if (selectedForStage && status === "suspended" && stage.state !== "completed") { glyph="!"; label="Selected credential suspended; reinstatement path shown below"; }
     icon.textContent=glyph; icon.className="stage-icon";
     if (glyph==="★") icon.classList.add("is-current"); else if(glyph==="✕")icon.classList.add("is-revoked"); else if(glyph==="!")icon.classList.add("is-suspended"); else if(glyph==="◷")icon.classList.add("is-waiting"); else if(glyph==="✓")icon.classList.add("is-eligible");
-    statusEl.textContent=label;
+    statusEl.textContent=stage.actionLabel || label;
     box.classList.remove("is-good","is-warn","is-bad");
     if (["current","completed","eligible"].includes(stage.state)) box.classList.add("is-good");
     else if (["future","conditional"].includes(stage.state)) box.classList.add("is-warn");
@@ -1019,7 +1074,7 @@ function resetCalculator() {
   $("priorHeld").value = "";
   if ($("trafficHistory")) $("trafficHistory").value = "";
   if ($("alcoholHistory")) $("alcoholHistory").value = "";
-  for (const id of ["credentialValidity", "outstandingRetest", "reapplicationRequired"]) $(id).value = "";
+  for (const id of ["activeLossAnswer", ...transactionEvidenceFields]) $(id).value = "";
   $("priorCredentialType").value = "";
   $("priorCredentialIssue").value = "";
   $("hours40").value = "";
@@ -1059,7 +1114,7 @@ function initializeProgressiveExperience() {
   if(trafficAnswer) trafficAnswer.appendChild($("trafficDateWrap"));
   if(alcoholAnswer) alcoholAnswer.appendChild($("alcoholDateWrap"));
   // Less common conditional controls live in the final details step.
-  ["chemicalWrap","restoreDateWrap","priorCredentialSection","priorCredentialDetails"].forEach(id=>{const el=$(id);if(el)stepMap.other.appendChild(el);});
+  stepMap.credentialDates.appendChild($("examEvidence"));
   // Keep reset/print controls reachable from the applicant flow.
   const actions=document.querySelector("#formCard .form-actions");
   if(actions) $("roadmapBoard") ? $("roadmapBoard").insertAdjacentElement("afterend",actions) : $("milestoneDetailDock").insertAdjacentElement("afterend",actions);
@@ -1099,11 +1154,12 @@ function initializeProgressiveExperience() {
     if(age!==null) list.push("credential");
     if(age!==null && $("credential").value!=="None" && window.__credentialAnswered) list.push("credentialDates");
     if(!$("permitSection").classList.contains("hidden")) list.push("permit");
-    if($("credential").value==="Nondriver ID" || $("privilegeStatus").value==="suspended" || $("privilegeStatus").value==="revoked") list.push("other");
+
     return [...new Set(list)];
   }
   function renderStep(moveFocus=false){
     $("questionError").hidden=true; $("questionError").textContent="";
+    stepsRoot.querySelectorAll('[aria-describedby="questionError"]').forEach(el=>{el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");});
     activeSteps=buildSteps(); if(current>=activeSteps.length) current=activeSteps.length-1;
     stepsRoot.querySelectorAll(".question-step").forEach(el=>el.classList.toggle("active",el.dataset.step===activeSteps[current]));
     const pct=((current+1)/activeSteps.length)*100;
@@ -1129,7 +1185,16 @@ function initializeProgressiveExperience() {
     if(moveFocus){const heading=stepsRoot.querySelector(".question-step.active h2");if(heading){heading.tabIndex=-1;heading.focus();}}
   }
   // Keep validation in the page, readable by assistive technology.
-  function questionError(message,field){const error=$("questionError");error.textContent=message;error.hidden=false;if(field && $(field).checkVisibility())$(field).focus();else error.focus();return false;}
+  function questionError(message,field){
+    const error=$("questionError"); error.textContent=message; error.hidden=false;
+    const anchor=field && $(field);
+    const control=anchor?.matches("input,select,button") ? anchor : anchor?.querySelector("button:not([hidden]),input:not([hidden]),select:not([hidden])");
+    if(control?.checkVisibility()){
+      control.setAttribute("aria-invalid","true"); control.setAttribute("aria-describedby","questionError");
+      control.focus();
+    } else error.focus();
+    return false;
+  }
   function validateStep(){
     const step=activeSteps[current];
     if(step==="dob" && !$("dob").value){return questionError("Enter the applicant’s date of birth.","dob");}
@@ -1138,7 +1203,11 @@ function initializeProgressiveExperience() {
       if($("trafficHistory").value==="Yes" && !$("traffic").value){return questionError("Enter the traffic conviction date below the traffic question.","traffic");}
       if($("alcoholHistory").value==="Yes" && !$("alcohol").value){return questionError("Enter the alcohol-related contact or enforcement date below the alcohol question.","alcohol");}
     }
-    if(step==="status" && !window.__privilegeAnswered){return questionError("Please select your current driving privilege status.");}
+    if(step==="status") {
+      const fields = ["activeLoss", "lossStatus", "restoreDate", "chemicalRefusal", "independentNonchemicalRevocation", "actualReinstatementDate", "reinstatementFrom"];
+      const issue = window.MissouriGDLEngineV2.validateApplicantInput(readApplicantInput()).errors.find(error => fields.includes(error.field));
+      if(issue) return questionError(issue.message, issue.field === "lossStatus" ? "lossTypeWrap" : issue.field);
+    }
     if(step==="credential" && !window.__credentialAnswered){return questionError("Please select your most recently issued credential.");}
     if(step==="credentialDates" && $("credential").value!=="None" && (!$("credentialIssue").value||!$("credentialExpiry").value)){return questionError("Please enter the credential issue and expiration dates.");}
     return true;
@@ -1184,9 +1253,9 @@ function initializeProgressiveExperience() {
       ["Date of birth","dob"], ["Calculation date","asof"],
       ["Point-assessed traffic conviction?","trafficHistory"], ["Most recent point-assessed traffic conviction date","traffic"],
       ["Alcohol-related contact?","alcoholHistory"], ["Alcohol event date","alcohol"],
-      ["Driving privilege","privilegeStatus"], ["Most recent credential","credential"],
+      ["Currently suspended or revoked?","activeLossAnswer"], ["Driving privilege","privilegeStatus"], ["Most recent credential","credential"],
       ["Credential issue date","credentialIssue"], ["Credential expiration date","credentialExpiry"],
-      ["Driving credential status","credentialValidity"], ["Complete examinations for reapplication outstanding?","outstandingRetest"], ["New application required?","reapplicationRequired"],
+      ...transactionEvidenceFields.map(id => [document.querySelector('label[for="'+id+'"]').textContent, id]),
       ["Reinstatement date","restoreDate"], ["Chemical refusal revocation?","chemicalRefusal"],
       ["Permit issue date","permitDate"], ["40 supervised hours completed?","hours40"], ["10 nighttime hours completed?","night10"],
       ["Previously held a driving credential?","priorHeld"], ["Previous credential","priorCredentialType"], ["Previous credential issue date","priorCredentialIssue"], ["Previous credential expiration","priorLicenseExpiry"]
@@ -1194,12 +1263,13 @@ function initializeProgressiveExperience() {
     const grid=$("overviewGrid"); if(!grid)return; grid.innerHTML="";
     const evidenceFields = window.MissouriGDLEngineV2.getApplicableFields(readApplicantInput());
     const isApplicable=(id,el)=>{
-      if (["credentialValidity", "outstandingRetest", "reapplicationRequired"].includes(id)) return evidenceFields.includes(id);
+      if (transactionEvidenceFields.includes(id)) return evidenceFields.includes(id);
+      if(id==="activeLossAnswer") return Boolean($("dob").value);
       if(["dob","asof"].includes(id)) return true;
       if(["trafficHistory","alcoholHistory"].includes(id)) return gdlHistoryRequired();
       if(id==="traffic") return gdlHistoryRequired() && $("trafficHistory").value==="Yes";
       if(id==="alcohol") return gdlHistoryRequired() && $("alcoholHistory").value==="Yes";
-      if(id==="privilegeStatus") return Boolean($("dob").value);
+      if(id==="privilegeStatus") return $("activeLossAnswer").value==="Yes" || isActiveLoss($("privilegeStatus").value);
       if(id==="credential") return ageNow()!==null;
       if(["credentialIssue","credentialExpiry"].includes(id)) return ageNow()!==null && window.__credentialAnswered && $("credential").value!=="None";
       if(["permitDate","hours40","night10"].includes(id)) return permitProgressRequired();
@@ -1212,7 +1282,8 @@ function initializeProgressiveExperience() {
     const unanswered=(id,source)=>id==="credential"?!window.__credentialAnswered:id==="privilegeStatus"?!window.__privilegeAnswered:!source.value;
     const requiredFields=new Set(["dob","asof","trafficHistory","alcoholHistory","privilegeStatus"]);
     requiredFields.add("credential");
-    for (const id of ["credentialValidity", "outstandingRetest", "reapplicationRequired"]) if (evidenceFields.includes(id)) requiredFields.add(id);
+    for (const id of ["credentialValidity", "outstandingRetest", "reapplicationRequired", "actualReinstatementDate", "reinstatementFrom", "independentNonchemicalRevocation"]) if (evidenceFields.includes(id)) requiredFields.add(id);
+    requiredFields.add("activeLossAnswer");
     if($("trafficHistory").value==="Yes") requiredFields.add("traffic");
     if($("alcoholHistory").value==="Yes") requiredFields.add("alcohol");
     if($("credential").value!=="None" && window.__credentialAnswered){requiredFields.add("credentialIssue");requiredFields.add("credentialExpiry");}
@@ -1253,7 +1324,8 @@ function initializeProgressiveExperience() {
       const copy=document.createElement("div");copy.className="ov-copy";
       const lab=document.createElement("div");lab.className="ov-label";lab.textContent=label+(isRequired?" *":"");
       const editor=document.createElement("div");editor.className="ov-editor";
-      const clone=source.cloneNode(true); clone.removeAttribute("id"); clone.removeAttribute("required"); clone.classList.remove("visually-hidden-control");clone.removeAttribute("tabindex");clone.removeAttribute("aria-hidden");clone.removeAttribute("style");
+      const clone=source.cloneNode(true); clone.removeAttribute("id"); clone.removeAttribute("required"); clone.classList.remove("visually-hidden-control");clone.removeAttribute("tabindex");clone.removeAttribute("aria-hidden");clone.removeAttribute("style"); clone.removeAttribute("hidden");
+      if (id === "privilegeStatus") clone.querySelector('option[value="none"]')?.remove();
       clone.required=isRequired; clone.disabled=!isEditing; clone.value=source.value; clone.setAttribute("aria-label",label);
       if((id==="credential"||id==="privilegeStatus")&&unanswered(id,source)&&clone.tagName==="SELECT"){
         const placeholder=document.createElement("option"); placeholder.value="";placeholder.textContent="Select an answer";placeholder.disabled=true;clone.prepend(placeholder);clone.value="";
@@ -1331,7 +1403,8 @@ function buildPrintRecap(){
   if(!window.__privilegeAnswered||!window.__credentialAnswered||!historyAnswersComplete())problem='Complete all applicable questions.';
   window.__gdlStructuredResult=null;
   if(!problem){window.__gdlAutoUpdating=true;try{calculateEligibility();}finally{window.__gdlAutoUpdating=false;}}
-  const result=window.__gdlStructuredResult;
+  const calculated=window.__gdlStructuredResult;
+  const result=calculated?.canCalculate ? {...calculated,...calculated.presentation} : calculated;
   add(recap,'h1','Missouri GDL Eligibility Summary · RC1');
   add(recap,'div','Applicant planning report • Generated '+fmt(today())+' • Not an official DOR determination','print-meta');
   add(recap,'h2','Applicant information');const grid=add(recap,'div','','print-details');
@@ -1350,9 +1423,10 @@ function buildPrintRecap(){
   else {
     add(recap,'p','Applicant status · '+result.applicantStatus.primary);
     add(recap,'h2','Credential milestones');const stages=add(recap,'div','','print-grid');
-    for(const stage of [result.permit,result.intermediate,result.full]){const card=add(stages,'section','','print-stage');add(card,'h3',stage.name);add(card,'div',({current:'Currently held (reported)',completed:'Previously completed',eligible:'Eligible subject to requirements',future:'Projected eligibility',conditional:'Conditional projection',blocked:'Blocked','not-applicable':'Not applicable'})[stage.state]||stage.state);add(card,'div',stage.date?fmt(stage.date):'—','print-date');const relevant=stage.requirements.filter(req=>req.isControlling&&req.dueDate);for(const req of relevant)add(card,'div',req.title+': '+fmt(req.dueDate),'print-small');}
-    add(recap,'h2','Next credential and outstanding requirements');const next=result.next;add(recap,'p',next?next.name+' • '+(next.date?fmt(next.date):'Date unavailable'):(result.full.state === 'current' ? 'Full License already held (reported)' : 'No projected credential date available'),'print-next');
-    if(next)add(recap,'p',next.reason,'print-small');
+    for(const stage of [result.permit,result.intermediate,result.full]){const card=add(stages,'section','','print-stage');add(card,'h3',stage.name);add(card,'div',stage.actionLabel || ({current:'Currently held (reported)',completed:'Previously completed',eligible:'Eligible subject to requirements',future:'Projected eligibility',conditional:'Conditional projection',blocked:'Blocked','not-applicable':'Not applicable'})[stage.state]||stage.state);add(card,'div',stage.date?fmt(stage.date):'—','print-date');const relevant=stage.requirements.filter(req=>req.isControlling&&req.dueDate);for(const req of relevant)add(card,'div',req.title+': '+fmt(req.dueDate),'print-small');}
+    add(recap,'h2','Next credential and outstanding requirements');const next=result.next;add(recap,'p',next?(next.nextLabel||next.name)+' • '+(next.date?fmt(next.date):'Date unavailable'):(result.full.state === 'current' ? 'Full License already held (reported)' : 'No projected credential date available'),'print-next');
+    if(next){add(recap,'p',next.reason,'print-small');for(const req of next.requirements||[])if(req.status==='pending'&&!req.dueDate)add(recap,'p',req.title,'print-small');}
+    if(result.earliestFull?.date)add(recap,'p','Earliest Full License · '+fmt(result.earliestFull.date),'print-small');
     for (const notice of result.notices.slice(2)) add(recap,'p',notice,'print-small');
     const raw=result.baseline;const gates=[];for(const stage of [result.intermediate,result.full])for(const req of stage.requirements){if(req.id.endsWith('LOOKBACK') && req.dueDate && (req.remaining > 0 || req.isControlling))gates.push(stage.name+' — '+req.title+': '+fmt(req.dueDate));}if(gates.length)add(recap,'p','Applicable GDL lookback end dates: '+gates.join(' • '),'print-small');
     if(status!=='none')add(recap,'p','Conditional on actual full reinstatement by DOR on '+val('restoreDate')+'. Do not drive before DOR confirms restoration.','print-small');
@@ -1372,10 +1446,10 @@ function renderEligibilityDashboard(result){
   const asof=D($("asof").value)||today(), dob=D($("dob").value);
   const held = result?.full.state === "current" ? result.full : null;
   const next=result?.next, nextDate=next?.dateISO|| (next?.date?iso(next.date):null);
-  $("dashCredential").textContent=next?.name || held?.name || "—";
+  $("dashCredential").textContent=next?.nextLabel || next?.name || held?.name || "—";
   $("dashDate").textContent=nextDate?fmt(D(nextDate)):"—";
-  $("dashboardState").textContent=result?(held ? "Highest credential already held" : nextDate ? "Projection available" : "Review required"):"Awaiting answers";
-  $("dashboardHint").textContent=result?"Based on your reported information. Dates remain conditional on applicable requirements.":"Complete applicable questions to unlock personalized dates.";
+  $("dashboardState").textContent=result?(nextDate ? "Projection available" : held ? "Highest credential already held" : "Review required"):"Awaiting answers";
+  $("dashboardHint").textContent=result?.applicantStatus.primary === "Eligible" ? "No active loss was reported. Each licensing action has separate requirements." : result ? "Based on your reported information. Dates remain conditional on applicable requirements." : "Complete applicable questions to unlock personalized dates.";
   $("dashboardError").hidden=true; $("dashboardError").textContent="";
   const explanation=$("dashboardExplanation");
   explanation.hidden=!result;
@@ -1386,7 +1460,8 @@ function renderEligibilityDashboard(result){
     const notes=[];
     if(activeLoss&&restore)notes.push("Conditional projection: assumes full reinstatement on "+fmt(restore)+". Do not drive until DOR confirms reinstatement and all requirements are met.");
     if(next?.reason)notes.push(next.reason);
-    else if(result.baseline?.next?.reason)notes.push(result.baseline.next.reason);
+    if(result.earliestFull?.date) notes.push("Earliest Full License: " + fmt(result.earliestFull.date) + ".");
+    if(next) for (const item of next.requirements || []) if(item.status === "pending" && !item.dueDate) notes.push(item.title + ".");
     if(held)notes.push(held.reason);
     else if(!nextDate)notes.push("No next credential date can be projected from these answers. Review the credential requirements and confirm with DOR.");
     if(selected==="Nondriver ID")notes.push("A Nondriver ID does not authorize driving or imply suspension or revocation.");
@@ -1403,13 +1478,18 @@ function renderEligibilityDashboard(result){
     for(const key of ["permit","intermediate","full"]){
       const stage=result[key];if(!stage)continue;
       const state=stage.state, historical=state==="completed", current=state==="current", exempt=["not-applicable","not_applicable"].includes(state);
-      const dt=current?($("credentialIssue").value||null):historical||exempt?null:stage.dateISO||(stage.date?iso(stage.date):null);
-      const status=historical?"Completed":current?"Currently held":exempt?"Not required":state==="blocked"?"Blocked":dt&&dt<=iso(asof)&&state!=="conditional"?"Eligible now":state==="conditional"?"Conditional projection":"Projected eligibility";
+      const dt=historical||exempt?null:stage.dateISO||(stage.date?iso(stage.date):null);
+      const status=stage.actionLabel || (historical?"Completed":current?"Currently held":exempt?"Not required":state==="blocked"?"Blocked":dt&&dt<=iso(asof)&&state!=="conditional"?"Eligible now":state==="conditional"?"Conditional projection":"Projected eligibility");
       const kind=historical?"completed":current?"current":exempt?"exempt":state==="blocked"?"blocked":"future";
       milestones.push({date:dt,label:stage.name,kind,status,stageKey:key});
       if(dt&&!historical&&!exempt)add(dt,stage.name+" · "+status,current?"current":"milestone",key);
       if(!historical&&!current&&!exempt)for(const req of stage.requirements||[]){if(!["pending","not_met"].includes(req.status)&&!req.metAtProjection)continue;const due=req.dueDateISO||(typeof req.dueDate==="string"?req.dueDate:req.dueDate?iso(req.dueDate):null);if(due&&(!dt||due<=dt))add(due,req.title,"requirement",key);}
     }
+  }
+  if(result) for(const action of result.additional || []) {
+    const stageKey=["permit","intermediate","full"].find(key => result[key].baselineName===action.baselineName);
+    milestones.push({date:action.dateISO,label:action.nextLabel,kind:"future",status:action.actionLabel,stageKey});
+    add(action.dateISO,action.nextLabel,"milestone",stageKey);
   }
   dashboardEvents=events.filter((e,i,a)=>a.findIndex(x=>x.date===e.date&&x.label===e.label)===i).sort((a,b)=>a.date.localeCompare(b.date));
   const list=$("eligibilityTimeline");list.replaceChildren();
@@ -1452,8 +1532,8 @@ window.addEventListener("DOMContentLoaded", () => {
   $("asof").value = iso(today());
   initializeDashboardPreferences();
   $("jumpApplicant").addEventListener("click",()=>{$("applicantOverview").open=true;});
-  const dateIds = ["asof", "dob", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorLicenseExpiry", "restoreDate", "permitDate", "traffic", "alcohol"];
-  const nativeFields = ["dob", "asof", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorCredentialType", "credentialValidity", "outstandingRetest"];
+  const dateIds = ["asof", "dob", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorLicenseExpiry", "restoreDate", "permitDate", "traffic", "alcohol", "actualReinstatementDate", "writtenExamCompletedDate", "skillsExamCompletedDate"];
+  const nativeFields = ["dob", "asof", "credentialIssue", "credentialExpiry", "priorCredentialIssue", "priorLicenseExpiry", "priorCredentialType", "credentialValidity", "outstandingRetest", "actualReinstatementDate", "restorationReported", "reinstatementFrom"];
   for (const id of nativeFields) {
     const field = $(id);
     let previous = field.value;
@@ -1464,7 +1544,7 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
   dateIds.forEach(id => { const el=$(id); if(el && el.type==="date") { const wrap=document.createElement("div"); wrap.className="date-field"; el.parentNode.insertBefore(wrap,el); wrap.appendChild(el); el.addEventListener("input",()=>{if(id==="dob" || id==="asof"){updateConditionalFields();renderAgePreview();if(window.__updateApplicantOverview)window.__updateApplicantOverview();} scheduleAutoCalculation();}); el.addEventListener("change",()=>{updateConditionalFields();renderAgePreview();window.__updateApplicantOverview?.();scheduleAutoCalculation();}); }});
-  ["dob","credential","credentialIssue","credentialExpiry","credentialValidity","outstandingRetest","reapplicationRequired","priorHeld","priorCredentialType","priorCredentialIssue","priorLicenseExpiry","privilegeStatus","chemicalRefusal","restoreDate","permitDate","hours40","night10","traffic","alcohol"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",()=>{updateConditionalFields();scheduleAutoCalculation();if(window.__updateApplicantOverview)window.__updateApplicantOverview();});});
+  ["dob","credential","credentialIssue","credentialExpiry",...transactionEvidenceFields,"priorHeld","priorCredentialType","priorCredentialIssue","priorLicenseExpiry","privilegeStatus","chemicalRefusal","restoreDate","permitDate","hours40","night10","traffic","alcohol"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",()=>{updateConditionalFields();scheduleAutoCalculation();if(window.__updateApplicantOverview)window.__updateApplicantOverview();});});
   /* Replace short binary selects with compact, accessible button choices while
      retaining the original select as the single source of truth for calculations. */
   ["hours40","night10","chemicalRefusal","priorHeld"].forEach(id=>{
@@ -1476,6 +1556,11 @@ window.addEventListener("DOMContentLoaded", () => {
     opts.forEach(opt=>{const b=document.createElement("button");b.type="button";b.className="choice-btn";b.textContent=opt.textContent.replace(/^Yes\s*[—-]?\s*/i,"Yes").replace(/^No\s*[—-]?\s*/i,"No");b.dataset.answerField=id;b.dataset.value=opt.value;b.setAttribute("aria-pressed",String(select.value===opt.value));b.addEventListener("click",()=>{setApplicantAnswer(id,opt.value);group.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));updateConditionalFields();scheduleAutoCalculation();});group.appendChild(b);});
     select.insertAdjacentElement("afterend",group);
   });
+  document.querySelectorAll("[data-active-loss]").forEach(btn => btn.addEventListener("click", () => {
+    setApplicantAnswer("activeLossAnswer", btn.dataset.activeLoss);
+    document.querySelectorAll('[data-select="privilegeStatus"]').forEach(choice => choice.setAttribute("aria-pressed", String(choice.dataset.value === $("privilegeStatus").value)));
+    updateConditionalFields(); scheduleAutoCalculation(); window.__updateApplicantOverview?.();
+  }));
   document.querySelectorAll("[data-select]").forEach(btn=>btn.addEventListener("click",()=>{setApplicantAnswer(btn.dataset.select, btn.dataset.value);if(btn.dataset.select==="credential")window.__credentialAnswered=true;if(btn.dataset.select==="privilegeStatus")window.__privilegeAnswered=true;document.querySelectorAll('[data-select="'+btn.dataset.select+'"]').forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));updateConditionalFields();scheduleAutoCalculation();if(window.__updateApplicantOverview)window.__updateApplicantOverview();}));
   document.querySelectorAll("[data-next]").forEach(btn=>btn.addEventListener("click",()=>{window.__openMilestone?.(btn.dataset.next);}));
   document.querySelectorAll("[data-top]").forEach(btn=>btn.addEventListener("click",()=>{const card=$("fullMilestoneCard");if(card.getAttribute("aria-expanded")==="true")card.click();$("roadmapHeading").scrollIntoView({behavior:"smooth",block:"start"});}));
@@ -1659,7 +1744,10 @@ function buildRoadmap(input) {
   // pathway in the project-owner-confirmed scenario. Do not infer privilege loss.
   // An ID reported as loss-related does not prove voluntary replacement.
   // The return evaluator separately requires verified loss and restoration facts.
-  const lossRelatedId = input.nondriverIdDuringLoss === "Yes";
+  const lossRelatedId = input.nondriverIdDuringLoss === "Yes" ||
+    (input.functionalIntake && !input.nondriverIdDuringLoss &&
+      (status === "suspended" || chemicalRevocation ||
+        ["suspension", "chemical_refusal"].includes(input.reinstatementFrom)));
   const nondriverLicenseReapplication = credential === "Nondriver ID" && !lossRelatedId &&
     ["Intermediate License", "Full License"].includes(priorCredentialType);
   const reportedRetest = input.outstandingRetest === "Yes" && !input.hasIndependentExamOrder &&
@@ -1877,7 +1965,7 @@ module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, ad
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate } = require('./gdl-engine');
+const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline } = require('./gdl-engine');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -1887,6 +1975,49 @@ const YES_NO = new Set(['Yes', 'No']);
 const PRIOR_CREDENTIALS = new Set(['Instruction Permit', 'Intermediate License', 'Full License']);
 const DOCUMENT_VALIDITY = ['valid', 'invalid', 'withheld'];
 const EXAM_TRANSACTIONS = ['ordinary_renewal', 'existing_credential', 'credential_return', 'issuance', 'reapplication'];
+
+function transactionQuestionFields(input) {
+  const fields = [];
+  if (!input.functionalIntake) return fields;
+  const status = privilegeStatus(input);
+  const resting = status === 'none';
+  const activeChemical = status === 'revoked' && input.chemicalRefusal === 'Yes';
+  const couldReturn = status === 'suspended' || activeChemical ||
+    (input.restorationReported === 'Yes' && ['suspension', 'chemical_refusal'].includes(input.reinstatementFrom));
+  const hasId = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes';
+  const type = hasId ? input.priorCredentialType : input.credential;
+  const license = ['Intermediate License', 'Full License'].includes(type);
+  if (resting) fields.push('restorationReported');
+  if (input.restorationReported === 'Yes') fields.push('actualReinstatementDate', 'reinstatementFrom');
+  if (activeChemical || (input.restorationReported === 'Yes' && input.reinstatementFrom === 'chemical_refusal')) {
+    fields.push('independentNonchemicalRevocation');
+  }
+  if (hasId && type === 'Instruction Permit' && resting) fields.push('concurrentPermitValid');
+  if (hasId && license && couldReturn) fields.push('nondriverIdDuringLoss');
+  if (license && (resting || couldReturn) && (!hasId || (couldReturn && input.nondriverIdDuringLoss === 'Yes'))) {
+    fields.push('outstandingRetest');
+    if (couldReturn) fields.push('credentialValidity');
+    const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
+    const asof = dateOnly(input.restoreDate) || dateOnly(input.asof);
+    if (expiry && asof && asof >= addDays(expiry, -184) && asof <= retestDeadline(expiry) &&
+        input.outstandingRetest !== 'Yes' && input.reapplicationRequired !== 'Yes') fields.push('ordinaryRenewalConfirmed');
+  }
+  const dob = dateOnly(input.dob);
+  const asof = dateOnly(input.asof);
+  const needsReapply = input.outstandingRetest === 'Yes' || input.reapplicationRequired === 'Yes' ||
+    (status === 'revoked' && input.chemicalRefusal === 'No') || input.independentNonchemicalRevocation === 'Yes' ||
+    (input.restorationReported === 'Yes' && input.reinstatementFrom === 'nonchemical_revocation') ||
+    (hasId && license && input.nondriverIdDuringLoss === 'No');
+  if (type === 'Full License' && dob && asof && requiresGDLHistory(input) &&
+      (needsReapply || (hasId && !couldReturn))) fields.push('permitCompletion');
+  if (needsReapply) fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+  const issue = dateOnly(input.credentialIssue);
+  const restored = dateOnly(input.actualReinstatementDate);
+  if (needsReapply && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
+    fields.push('credentialIssuedAfterReinstatement');
+  }
+  return fields;
+}
 
 function hasIndependentExamOrder(input) {
   return input.independentExaminationOrder === 'Yes' || (Array.isArray(input.examinationOrders) && input.examinationOrders.length > 0);
@@ -2072,6 +2203,15 @@ function validateApplicantInput(input = {}) {
     if (actual && dob && actual < dob) add('actualReinstatementDate', 'before_birth', 'Actual reinstatement cannot be before the applicant’s date of birth.');
     if (actual && asof && actual > asof) add('actualReinstatementDate', 'future_reinstatement', 'Actual reinstatement cannot be after the calculation date.');
   }
+  if (input.functionalIntake && input.restorationReported === 'Yes') {
+    if (!hasValue(input.actualReinstatementDate) && !hasValue(input.reinstatementFrom)) {
+      requireDate('actualReinstatementDate', 'Enter the actual full reinstatement date.');
+    }
+    requireValue('reinstatementFrom', 'Select the action that ended at actual reinstatement.');
+  }
+  if (transactionQuestionFields(input).includes('independentNonchemicalRevocation')) {
+    requireValue('independentNonchemicalRevocation', 'Confirm whether there is a separate nonchemical revocation requiring a complete retest.');
+  }
   for (const field of ['writtenExamCompletedDate', 'skillsExamCompletedDate', 'writtenExamRetestOn', 'skillsExamRetestOn']) {
     if (!hasValue(input[field])) continue;
     requireDate(field, 'Enter a valid examination date.');
@@ -2203,6 +2343,7 @@ function validateApplicantInput(input = {}) {
 function getApplicableFields(input = {}) {
   input = { ...input, status: privilegeStatus(input) };
   const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
+  for (const field of transactionQuestionFields(input)) fields.add(field);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
   for (const field of credentialEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
@@ -2604,6 +2745,102 @@ function evaluateIndependentOrders(facts) {
 module.exports = { evaluateExaminations, evaluateIndependentOrders };
 
   };
+  definitions['./eligibility-presentation'] = function (module, exports, require) {
+const { parseApplicantDate } = require('./input-validation');
+
+const actionable = new Set(['eligible', 'future', 'conditional']);
+const transactionNames = { ordinary_renewal: 'Renew', credential_return: 'Recover' };
+
+function transactionMilestone(stage, candidate, facts) {
+  const isReturn = candidate.type === 'credential_return';
+  const verb = transactionNames[candidate.type];
+  const conditional = candidate.state === 'conditional';
+  const actionLabel = conditional ? `Conditional ${isReturn ? 'return' : 'renewal'}`
+    : candidate.state === 'future' ? 'Renewal window opens'
+      : isReturn ? 'Eligible for return' : 'Eligible to renew';
+  const requirements = [{
+    id: 'TRANSACTION-NO-LOOKBACK', title: 'GDL issuance lookbacks do not apply',
+    status: 'not_applicable', explanation: 'This candidate is for the existing license.',
+    sourceRuleIds: candidate.sourceRuleIds
+  }];
+  if (facts.privilege.expectedReinstatementDate) requirements.push({
+    id: 'TRANSACTION-REINSTATEMENT', title: 'Confirm actual full reinstatement',
+    status: 'pending', explanation: 'The expected date is a projection.',
+    dueDate: parseApplicantDate(facts.privilege.expectedReinstatementDate), isControlling: true
+  });
+  if (candidate.surrenderNondriverId) requirements.push({
+    id: 'TRANSACTION-SURRENDER-ID', title: 'Surrender the Nondriver ID',
+    status: 'pending', explanation: 'Surrender is required before the license can be returned or renewed.'
+  });
+  return {
+    ...stage, name: stage.baselineName, nextLabel: `${verb} ${stage.baselineName}`,
+    actionLabel, transactionType: candidate.type, state: candidate.state,
+    dateISO: candidate.dateISO, date: parseApplicantDate(candidate.dateISO),
+    reason: `${conditional ? 'Complete the applicable conditions before you can' : 'You can'} ${isReturn ? 'recover' : 'renew'} your existing ${stage.baselineName}.` +
+      (candidate.deadline ? ` The ordinary renewal deadline is ${candidate.deadline}.` : ''),
+    requirements, previousCredentialStatus: undefined
+  };
+}
+
+function reviewMilestone(stage) {
+  const reason = 'Confirm with Missouri DOR whether this credential can be returned or renewed and whether a new application or exams are required.';
+  return { ...stage, dateISO: null, date: null, state: 'blocked', actionLabel: 'Additional information required',
+    reason, requirements: [{ id: 'TRANSACTION-REVIEW', title: 'Confirm the licensing transaction', status: 'review', explanation: reason }] };
+}
+
+function buildPresentation(stages, transactions, facts, applicantStatus) {
+  const recovery = transactions.credentialReturn;
+  const candidates = [recovery, recovery?.renewalAfterReinstatement, transactions.ordinaryRenewal].filter(Boolean);
+  const additional = [];
+  const milestones = stages.map(stage => {
+    const prior = facts.previousCredential;
+    if (stage.baselineName === 'Instruction Permit' && facts.credential?.type === 'Nondriver ID' &&
+        prior?.type === 'Instruction Permit' && prior.concurrentPermitValid === true &&
+        applicantStatus.credentialStatus === 'valid') {
+      return { ...stage, state: 'current', dateISO: prior.issueDate, date: parseApplicantDate(prior.issueDate),
+        actionLabel: 'Currently valid', requirements: [],
+        reason: 'The reported noncommercial permit remains valid alongside the Nondriver ID.' };
+    }
+    const related = candidates.filter(candidate => candidate.credentialType === stage.baselineName);
+    const available = related.find(candidate => candidate.dateISO && actionable.has(candidate.state));
+    if (available) {
+      const action = transactionMilestone(stage, available, facts);
+      if (stage.state !== 'current') return action;
+      additional.push(action);
+    }
+    const expired = facts.credential?.effectiveExpirationDate < facts.asOfDate;
+    if (stage.state !== 'current' && stage.state !== 'blocked' && !transactions.reapplication &&
+        related.some(candidate => candidate.state === 'review' &&
+          (candidate.type === 'credential_return' || expired))) return reviewMilestone(stage);
+    const issuanceLabel = transactions.reapplication ? 'Reapply for'
+      : stage.baselineName === 'Full License' && facts.credential?.type === 'Intermediate License' ? 'Graduate to'
+        : 'Apply for';
+    return {
+      ...stage,
+      actionLabel: stage.state === 'current' ? 'Currently valid'
+        : stage.state === 'completed' ? 'Previously completed'
+          : stage.state === 'not-applicable' ? 'Not required'
+            : stage.state === 'blocked' ? 'Additional information required'
+              : stage.state === 'eligible' ? 'Eligible to apply' : 'Projected eligibility',
+      nextLabel: `${issuanceLabel} ${stage.name}`
+    };
+  });
+  const [permit, intermediate, full] = milestones;
+  const earliestFull = full.dateISO && actionable.has(full.state) ? full
+    : additional.find(item => item.baselineName === 'Full License') || null;
+  if (earliestFull && intermediate.dateISO > earliestFull.dateISO && actionable.has(intermediate.state) &&
+      intermediate.transactionType === undefined) {
+    intermediate.optional = true;
+    intermediate.actionLabel = 'Optional Intermediate pathway';
+  }
+  const next = [...milestones, ...additional].filter(stage => !stage.optional && stage.dateISO && actionable.has(stage.state))
+    .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || Number(Boolean(b.transactionType)) - Number(Boolean(a.transactionType)))[0] || null;
+  return { permit, intermediate, full, next, earliestFull, additional };
+}
+
+module.exports = { buildPresentation };
+
+  };
   definitions['./rule-catalog'] = function (module, exports, require) {
 /*
  * Initial Missouri GDL rule catalog.
@@ -2807,6 +3044,7 @@ const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 const { evaluateCredentialReturn } = require('./credential-return');
 const { deriveApplicantStatus } = require('./applicant-status');
 const { evaluateExaminations, evaluateIndependentOrders } = require('./examination-results');
+const { buildPresentation } = require('./eligibility-presentation');
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -3009,6 +3247,7 @@ function buildEligibility(input = {}) {
     issuance: { permit, intermediate, full }
   } : null;
   transactions.independentExaminationReview = evaluateIndependentOrders(applicantFacts);
+  const applicantStatus = deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
   const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
@@ -3035,7 +3274,8 @@ function buildEligibility(input = {}) {
     baseline: raw,
     applicantFacts,
     transactions,
-    applicantStatus: deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors),
+    presentation: buildPresentation([permit, intermediate, full], transactions, applicantFacts, applicantStatus),
+    applicantStatus,
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

@@ -18,6 +18,12 @@ The [implementation plan](PHASE_2_PLAN.md) defines the migration order and test 
 ## Phase 3 — streamlined questionnaire and unified results
 Four sections: applicant, credential, privilege, driving record; inline dependent questions and single normalized state/validator for wizard and Overview. Retain full planning interface; reduce redundancy. Verify all edit, reset, Back, Skip, conditional-input and print flows.
 
+## Phase 2.5 — functional UX integration
+
+- Baseline verified on `6becac4` and the existing Phase 2 branch with all 150 tests passing. Added the question applicability matrix and audited the legacy-versus-transaction display path.
+- Integrated the inline loss question, independent historical restoration, confirmed transaction evidence, and shared results presentation. Existing cards, timeline, calendar, Overview and print remain in place.
+- Added unit and visible-control scenarios for confirmed actions and review states. Unresolved policy remains P03, P04, P05-06 detailed rules, P06, P07 and P08. The complete Phase 3 redesign and production release remain on hold.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

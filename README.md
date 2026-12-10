@@ -21,6 +21,8 @@ Use a feature branch and open a pull request. Check the regression suite, bundle
 6. Open `Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html` in a browser for a local preview.
 
 ## Code map
+
+- [Phase 2.5 question applicability](QUESTION_APPLICABILITY.md) and [integration plan](PHASE_2_PLAN.md) describe the functional integration in the draft branch. The live development preview continues to serve main.
 - `AGENTS.md`: durable coding instructions and owner-confirmed policy guardrails.
 - `PLANS.md`: phased corrective plan and progress log.
 - `Missouri_GDL_RC72_Accuracy_and_UX_Audit.md`: current prioritized audit (read first).

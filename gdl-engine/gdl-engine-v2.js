@@ -19,6 +19,7 @@ const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 const { evaluateCredentialReturn } = require('./credential-return');
 const { deriveApplicantStatus } = require('./applicant-status');
 const { evaluateExaminations, evaluateIndependentOrders } = require('./examination-results');
+const { buildPresentation } = require('./eligibility-presentation');
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -221,6 +222,7 @@ function buildEligibility(input = {}) {
     issuance: { permit, intermediate, full }
   } : null;
   transactions.independentExaminationReview = evaluateIndependentOrders(applicantFacts);
+  const applicantStatus = deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
   const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
@@ -247,7 +249,8 @@ function buildEligibility(input = {}) {
     baseline: raw,
     applicantFacts,
     transactions,
-    applicantStatus: deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors),
+    presentation: buildPresentation([permit, intermediate, full], transactions, applicantFacts, applicantStatus),
+    applicantStatus,
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

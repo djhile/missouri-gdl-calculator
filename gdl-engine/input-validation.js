@@ -8,7 +8,7 @@
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate } = require('./gdl-engine');
+const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline } = require('./gdl-engine');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -18,6 +18,49 @@ const YES_NO = new Set(['Yes', 'No']);
 const PRIOR_CREDENTIALS = new Set(['Instruction Permit', 'Intermediate License', 'Full License']);
 const DOCUMENT_VALIDITY = ['valid', 'invalid', 'withheld'];
 const EXAM_TRANSACTIONS = ['ordinary_renewal', 'existing_credential', 'credential_return', 'issuance', 'reapplication'];
+
+function transactionQuestionFields(input) {
+  const fields = [];
+  if (!input.functionalIntake) return fields;
+  const status = privilegeStatus(input);
+  const resting = status === 'none';
+  const activeChemical = status === 'revoked' && input.chemicalRefusal === 'Yes';
+  const couldReturn = status === 'suspended' || activeChemical ||
+    (input.restorationReported === 'Yes' && ['suspension', 'chemical_refusal'].includes(input.reinstatementFrom));
+  const hasId = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes';
+  const type = hasId ? input.priorCredentialType : input.credential;
+  const license = ['Intermediate License', 'Full License'].includes(type);
+  if (resting) fields.push('restorationReported');
+  if (input.restorationReported === 'Yes') fields.push('actualReinstatementDate', 'reinstatementFrom');
+  if (activeChemical || (input.restorationReported === 'Yes' && input.reinstatementFrom === 'chemical_refusal')) {
+    fields.push('independentNonchemicalRevocation');
+  }
+  if (hasId && type === 'Instruction Permit' && resting) fields.push('concurrentPermitValid');
+  if (hasId && license && couldReturn) fields.push('nondriverIdDuringLoss');
+  if (license && (resting || couldReturn) && (!hasId || (couldReturn && input.nondriverIdDuringLoss === 'Yes'))) {
+    fields.push('outstandingRetest');
+    if (couldReturn) fields.push('credentialValidity');
+    const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
+    const asof = dateOnly(input.restoreDate) || dateOnly(input.asof);
+    if (expiry && asof && asof >= addDays(expiry, -184) && asof <= retestDeadline(expiry) &&
+        input.outstandingRetest !== 'Yes' && input.reapplicationRequired !== 'Yes') fields.push('ordinaryRenewalConfirmed');
+  }
+  const dob = dateOnly(input.dob);
+  const asof = dateOnly(input.asof);
+  const needsReapply = input.outstandingRetest === 'Yes' || input.reapplicationRequired === 'Yes' ||
+    (status === 'revoked' && input.chemicalRefusal === 'No') || input.independentNonchemicalRevocation === 'Yes' ||
+    (input.restorationReported === 'Yes' && input.reinstatementFrom === 'nonchemical_revocation') ||
+    (hasId && license && input.nondriverIdDuringLoss === 'No');
+  if (type === 'Full License' && dob && asof && requiresGDLHistory(input) &&
+      (needsReapply || (hasId && !couldReturn))) fields.push('permitCompletion');
+  if (needsReapply) fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+  const issue = dateOnly(input.credentialIssue);
+  const restored = dateOnly(input.actualReinstatementDate);
+  if (needsReapply && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
+    fields.push('credentialIssuedAfterReinstatement');
+  }
+  return fields;
+}
 
 function hasIndependentExamOrder(input) {
   return input.independentExaminationOrder === 'Yes' || (Array.isArray(input.examinationOrders) && input.examinationOrders.length > 0);
@@ -203,6 +246,15 @@ function validateApplicantInput(input = {}) {
     if (actual && dob && actual < dob) add('actualReinstatementDate', 'before_birth', 'Actual reinstatement cannot be before the applicant’s date of birth.');
     if (actual && asof && actual > asof) add('actualReinstatementDate', 'future_reinstatement', 'Actual reinstatement cannot be after the calculation date.');
   }
+  if (input.functionalIntake && input.restorationReported === 'Yes') {
+    if (!hasValue(input.actualReinstatementDate) && !hasValue(input.reinstatementFrom)) {
+      requireDate('actualReinstatementDate', 'Enter the actual full reinstatement date.');
+    }
+    requireValue('reinstatementFrom', 'Select the action that ended at actual reinstatement.');
+  }
+  if (transactionQuestionFields(input).includes('independentNonchemicalRevocation')) {
+    requireValue('independentNonchemicalRevocation', 'Confirm whether there is a separate nonchemical revocation requiring a complete retest.');
+  }
   for (const field of ['writtenExamCompletedDate', 'skillsExamCompletedDate', 'writtenExamRetestOn', 'skillsExamRetestOn']) {
     if (!hasValue(input[field])) continue;
     requireDate(field, 'Enter a valid examination date.');
@@ -334,6 +386,7 @@ function validateApplicantInput(input = {}) {
 function getApplicableFields(input = {}) {
   input = { ...input, status: privilegeStatus(input) };
   const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
+  for (const field of transactionQuestionFields(input)) fields.add(field);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
   for (const field of credentialEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }

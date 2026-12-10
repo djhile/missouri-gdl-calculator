@@ -34,6 +34,11 @@ Develop the full, independent Missouri GDL Calculator with accuracy first. The R
 - Review the staged files and history before pushing. Keep actual applicant records, source archives, unreviewed audit captures, secrets, local paths and browser artifacts out of Git, Actions artifacts and issues. Use synthetic public fixtures to preserve eligibility gates and maintain exact applicant regressions locally. Adding a software license requires owner approval.
 - Preserve rules with source provenance and document any new policy interpretation. Report the objective, files changed, calculation effects, actual tests, Git and deployment status, open decisions and next step after each milestone.
 
+## Phase 2.5
+
+- Functional integration is authorized on the Phase 2 draft branch. Keep the RC1 layout and static actions. Use the [question applicability matrix](QUESTION_APPLICABILITY.md), shared validation and the authoritative transaction presentation. Keep historical loss facts independent from changes to the current-loss answer.
+- Verify the questionnaire and Overview with visible browser controls, including successful and review states. Keep Phase 3 visual redesign and production release gated separately.
+
 ## Confirmed Phase 2 policies
 
 - Apply the [P01 and P02 decision register](ELIGIBILITY_DECISIONS.md). Separate privilege, validity, and transaction eligibility. Ordinary renewal and confirmed credential return after suspension or chemical refusal bypass issuance lookbacks. No ordinary renewal is projected during an active loss. Preserve deadline extensions, independent retesting, the separate Intermediate validity extension, and voluntary ID reapplication.
