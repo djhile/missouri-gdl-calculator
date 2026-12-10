@@ -23,13 +23,13 @@ test('reported document, permit and examination facts remain independent after a
   const facts = result.applicantFacts;
   assert.deepEqual(facts.privilege, {
     status: 'none', chemicalRefusal: null, expectedReinstatementDate: null,
-    actualReinstatementDate: '2026-12-01'
+    actualReinstatementDate: '2026-12-01', reinstatementFrom: null
   });
   assert.equal(facts.credential.reportedValidity, 'invalid');
   assert.equal(facts.credential.effectiveExpirationDate, '2027-08-10');
   assert.equal(facts.permitHistory.reportedCompletion, false);
   assert.equal(facts.examinations.reportedOutstandingRetest, true);
-  assert.equal(result.calculationFacts.retestingRequired, false);
+  assert.equal(result.calculationFacts.retestingRequired, true);
 });
 
 test('missing evidence remains unknown even with a formerly issued Full License', () => {

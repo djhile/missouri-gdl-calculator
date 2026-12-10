@@ -33,3 +33,9 @@ Develop the full, independent Missouri GDL Calculator with accuracy first. The R
 - Create a feature branch for significant milestones. Keep commits descriptive and scoped. Check the full regression suite, reproducible build and applicable visible browser flows before merging into main. Never force-push. The `rc1-baseline` tag anchors the reviewed import. Revert published changes with a new commit if rollback is needed.
 - Review the staged files and history before pushing. Keep actual applicant records, source archives, unreviewed audit captures, secrets, local paths and browser artifacts out of Git, Actions artifacts and issues. Use synthetic public fixtures to preserve eligibility gates and maintain exact applicant regressions locally. Adding a software license requires owner approval.
 - Preserve rules with source provenance and document any new policy interpretation. Report the objective, files changed, calculation effects, actual tests, Git and deployment status, open decisions and next step after each milestone.
+
+## Confirmed Phase 2 policies
+
+- Apply the [P01 and P02 decision register](ELIGIBILITY_DECISIONS.md). Separate privilege, validity, and transaction eligibility. Ordinary renewal and confirmed credential return after suspension or chemical refusal bypass issuance lookbacks. No ordinary renewal is projected during an active loss. Preserve deadline extensions, independent retesting, the separate Intermediate validity extension, and voluntary ID reapplication.
+- Keep older DOR processing guidance distinct from the project-owner interpretation. Evaluate new issuance separately, preserve actual versus projected reinstatement, and leave outstanding post-restoration obligations in review where evidence is incomplete.
+- For Phase 2 inputs, prior Full possession alone does not establish permit completion. Retain confirmed history for the golden reapplication fixture and the concurrent permit and ID exception.

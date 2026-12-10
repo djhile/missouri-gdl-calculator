@@ -1,4 +1,4 @@
-const { parseApplicantDate, requiresGDLHistory } = require('./input-validation');
+const { parseApplicantDate, requiresGDLHistory, privilegeStatus } = require('./input-validation');
 
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
@@ -7,7 +7,7 @@ const dateFields = [
 ];
 
 function normalizeApplicantInput(answers) {
-  const input = { ...answers };
+  const input = { ...answers, status: privilegeStatus(answers) };
   if (input.credential === 'None') {
     input.credentialIssue = null;
     input.credentialExpiry = null;
@@ -17,6 +17,8 @@ function normalizeApplicantInput(answers) {
     input.priorCredentialType = '';
     input.priorCredentialIssue = null;
     input.priorLicenseExpiry = null;
+    input.nondriverIdDuringLoss = '';
+    input.concurrentPermitValid = '';
   }
   if (input.status === 'none') input.restoreDate = null;
   if (input.status !== 'revoked') input.chemicalRefusal = '';
@@ -68,20 +70,23 @@ function buildApplicantFacts(input, effectiveExpiration) {
       issueDate: isoDate(input.credentialIssue),
       printedExpirationDate: isoDate(input.credentialExpiry),
       effectiveExpirationDate: isoDate(effectiveExpiration),
-      reportedValidity: ['valid', 'invalid'].includes(input.credentialValidity)
+      reportedValidity: ['valid', 'invalid', 'withheld'].includes(input.credentialValidity)
         ? input.credentialValidity : 'unknown',
-      ordinaryRenewalConfirmed: yesNo(input.ordinaryRenewalConfirmed)
+      ordinaryRenewalConfirmed: yesNo(input.ordinaryRenewalConfirmed),
+      nondriverIdDuringLoss: yesNo(input.nondriverIdDuringLoss)
     },
     previousCredential: input.priorCredentialType ? {
       type: input.priorCredentialType,
       issueDate: isoDate(input.priorCredentialIssue),
-      printedExpirationDate: isoDate(input.priorLicenseExpiry)
+      printedExpirationDate: isoDate(input.priorLicenseExpiry),
+      concurrentPermitValid: yesNo(input.concurrentPermitValid)
     } : null,
     privilege: {
       status: input.status,
       chemicalRefusal: yesNo(input.chemicalRefusal),
       expectedReinstatementDate: isoDate(input.restoreDate),
-      actualReinstatementDate: isoDate(input.actualReinstatementDate)
+      actualReinstatementDate: isoDate(input.actualReinstatementDate),
+      reinstatementFrom: input.reinstatementFrom || null
     },
     permitHistory: {
       reportedIssueDate: isoDate(input.permitDate),

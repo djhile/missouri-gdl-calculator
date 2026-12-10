@@ -16,6 +16,8 @@ const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
 const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
 const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
+const { evaluateCredentialReturn } = require('./credential-return');
+const { deriveApplicantStatus } = require('./applicant-status');
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -43,8 +45,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
   const base = raw.base || asof;
   const out = [];
-  const priorPermitCompleted = ['Intermediate License','Full License'].includes(input.credential) ||
-    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && ['Intermediate License','Full License'].includes(input.priorCredentialType));
+  const priorPermitCompleted = raw.permitStageCompleted;
   const permitDate = input.credential === 'Instruction Permit' ? input.credentialIssue :
     (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit' ? input.priorCredentialIssue : input.permitDate);
   const evaluationDate = stageDate || base;
@@ -71,7 +72,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
     const minAge=addYears(input.dob,16);
     const ageAtBase=compareDate(stageDate || base,minAge)>=0;
     add('INTERMEDIATE-MINIMUM-AGE','Minimum age / applicable age pathway',ageAtBase?'met':'pending',ageAtBase?'The applicant has reached the standard age-16 threshold.':'The applicant has not yet reached age 16. For ages 18–20, the separate DOR-confirmed administrative pathway is recognized by the calculator.',{actual:isoDate(base),required:isoDate(minAge),dueDate:minAge,isControlling:compareDate(stageDate || base, minAge)===0,sourceRuleIds:['GDL-INTERMEDIATE-AGE-16','GDL-INTERMEDIATE-AGE-18-20']});
-    if (priorPermitCompleted) add('INTERMEDIATE-PRIOR-PERMIT','Previously completed permit stage','met','Prior Intermediate or Full License history carries forward; the permit holding period is not restarted.',{sourceRuleIds:['GDL-PERMIT-HISTORY-CARRIES']});
+    if (priorPermitCompleted) add('INTERMEDIATE-PRIOR-PERMIT','Previously completed permit stage','met','Completed permit history carries forward; the permit holding period is not restarted.',{sourceRuleIds:['GDL-PERMIT-HISTORY-CARRIES']});
     else if (permitDate) { const due=addDays(permitDate,182); const status=applicableDateStatus(due); add('INTERMEDIATE-182-DAY-HOLD','182-day permit holding period',status,status==='met'?'The required permit holding period has elapsed.':'The required permit holding period remains in progress.',{actual:isoDate(permitDate),required:'182 days',unit:'days',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-PERMIT-HOLD-182']}); }
     if (input.credential==='Instruction Permit' || (input.credential==='Nondriver ID' && input.priorCredentialType==='Instruction Permit')) {
       for (const [field,id,title] of [['hours40','INTERMEDIATE-40-HOURS','40 supervised driving hours'],['night10','INTERMEDIATE-10-NIGHT-HOURS','10 nighttime driving hours']]) { const answer=input[field]; const status=answer==='Yes'?'met':'not_met'; add(id,title,status,answer==='Yes'?'The applicant reports this requirement is complete.':'The applicant reports this requirement is not yet complete.',{actual:answer,required:'Yes',isControlling:answer!=='Yes',sourceRuleIds:['GDL-INTERMEDIATE-TRAINING-40-10']}); }
@@ -129,6 +130,7 @@ function blockedResult(validation) {
     'No eligibility date is calculated until every applicable question is answered with valid information.', requirements: reqs });
   return {
     valid: false, canCalculate: false, validation,
+    applicantStatus: { primary: 'Not determined', credentialStatus: 'not_determined', indicators: ['Required information'] },
     permit: blocked('Instruction Permit'),
     intermediate: blocked('Intermediate License'),
     full: blocked('Full License (Under 21)'),
@@ -153,6 +155,10 @@ function buildEligibility(input = {}) {
   const calculationInput = { ...input, permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
   const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough);
+  const transactions = {
+    ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation),
+    credentialReturn: evaluateCredentialReturn(applicantFacts, raw)
+  };
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
 
   const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
@@ -180,6 +186,13 @@ function buildEligibility(input = {}) {
   });
 
   const [permit, intermediate, full] = stages;
+  transactions.reapplication = raw.retestingRequired ? {
+    type: 'reapplication',
+    state: raw.projectedRestore ? 'conditional' : 'requires_examination',
+    earliestApplicationBase: isoDate(raw.base),
+    surrenderNondriverId: input.credential === 'Nondriver ID',
+    issuance: { permit, intermediate, full }
+  } : null;
   const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
@@ -205,7 +218,8 @@ function buildEligibility(input = {}) {
     // are exposed alongside it.
     baseline: raw,
     applicantFacts,
-    transactions: { ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation) },
+    transactions,
+    applicantStatus: deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired),
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

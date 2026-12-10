@@ -27,7 +27,11 @@ function evaluateOrdinaryRenewal(facts, nonChemicalRevocation) {
       sourceRuleIds: nonChemicalRevocation
         ? [...timingRuleIds, 'GDL-NONCHEMICAL-RETEST-ALL-RELEVANT'] : timingRuleIds };
   }
-  if (privilege.status !== 'none' || license !== credential || credential.reportedValidity === 'invalid') {
+  if (privilege.status !== 'none') {
+    return { ...candidate, state: 'blocked', dateISO: null, reason: 'active_loss',
+      sourceRuleIds: [...timingRuleIds, 'GDL-NO-RENEWAL-DURING-ACTIVE-LOSS'] };
+  }
+  if (license !== credential || ['invalid', 'withheld'].includes(credential.reportedValidity)) {
     return { ...candidate, state: 'review', dateISO: null, reason: 'credential_or_privilege_requires_review' };
   }
   if (facts.asOfDate > deadline) {

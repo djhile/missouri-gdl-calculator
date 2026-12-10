@@ -91,7 +91,6 @@ test('P01: an independent complete retest overrides an otherwise open renewal wi
 test('P01: invalidation and unresolved return or retest remain review states', () => {
   for (const evidence of [
     { credentialValidity: 'invalid' },
-    { status: 'suspended', restoreDate: '2027-01-01' },
     { outstandingRetest: '', actualReinstatementDate: '2026-12-01' },
     { ordinaryRenewalConfirmed: '' }
   ]) {
@@ -99,6 +98,7 @@ test('P01: invalidation and unresolved return or retest remain review states', (
     assert.equal(renewal.state, 'review');
     assert.equal(renewal.dateISO, null);
   }
+  assert.equal(calculate({ status: 'suspended', restoreDate: '2027-01-01' }).renewal.state, 'blocked');
 });
 
 test('P01: Intermediate renewal does not clear Full graduation lookbacks', () => {

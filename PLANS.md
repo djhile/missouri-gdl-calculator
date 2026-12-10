@@ -64,3 +64,10 @@ Resume only when accuracy gates are satisfied. Accessibility, cross-browser and 
 - Added 13 renewal regressions and extended browser parity coverage. The expected-result fixtures include early and late boundaries, Sunday and observed-holiday deadlines, separate Intermediate driving validity, full retest, invalidation, graduation and reapplication. The existing public synthetic and exact private reapplication checks remain in place.
 - All 96 automated tests passed in America/Chicago, UTC and America/Los_Angeles, and all seven exact local reapplication checks passed. The browser bundle and standalone HTML were regenerated.
 - Keep this engine-only candidate on the draft Phase 2 branch. P02–P08 remain open, and the live RC1 preview continues from main.
+
+### Phase 2 P02 credential return and privilege status
+
+- Implemented the owner-confirmed return and post-restoration renewal rules in the transaction engine. It preserves the 184-day adjusted deadline and separate driving-validity extension, uses projected restoration conditionally, requires ID surrender when applicable, and keeps complete retesting independent. The decision register explains the discrepancy with older DOR guidance.
+- Added the normalized loss-answer contract and derived applicant status. The existing questionnaire and Overview use the same validator and normalized input. Overview and print use the derived status, while the full Yes/No flow, evidence intake, and transaction presentation remain Phase 3 work.
+- Added 29 regressions and expanded parity and visible-control checks. All 125 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication regressions passed. Bundle and standalone HTML reproduced byte for byte.
+- The existing Phase 2 draft remains separate from main. P03–P08 remain open. P05 is next for policy review, especially where actual reinstatement leaves document validity or exam status unknown.

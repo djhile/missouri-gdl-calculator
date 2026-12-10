@@ -17,11 +17,14 @@
 
 The Phase 2 candidate requires confirmation specific to ordinary renewal and an explicit answer about outstanding complete retesting. A printed date alone cannot establish eligibility. An expired license inside the renewal window may be renewable. An invalidated credential, active loss, or uncertain return or reapplication transaction calls for review. Graduation is evaluated independently.
 
+**P02 — Credential return and renewal after reinstatement.** The project owner confirmed that Intermediate and Under-21 Full licenses can be returned after full reinstatement from suspension or chemical refusal without issuance lookbacks if independently returnable and free of a complete retest obligation. Chemical refusal alone does not trigger complete retesting. A Nondriver ID obtained during one of these losses does not create a retest by itself and must be surrendered before driver license return or issuance. The voluntary ID reapplication regression remains separate. After reinstatement, an expired but renewable credential uses the ordinary renewal path. If reinstatement is projected, return or later renewal remains conditional. Reapplication with complete retesting reevaluates applicable issuance requirements, including age-21 rules.
+
+**Published-guidance discrepancy.** The project owner confirmed that the calculator will withhold ordinary renewal during active loss and will apply the working-day-adjusted deadline at the first available transaction date after reinstatement. Older published DOR guidance described renewal processing during suspension or qualifying revocations, with release of the license deferred until reinstatement. The calculator's rule is project-owner confirmation. Refer case-specific questions to DOR. [Missouri Driver Guide, older renewal guidance](https://dor.mo.gov/forms/Driver%20Guide.pdf#page=13)
+
 ## Pending DOR review
 
 | Decision | Question to confirm |
 |---|---|
-| P02 | When does suspension or chemical revocation end in return of an existing credential? How does a Nondriver ID affect return versus new issuance? |
 | P03 | Which prerequisites apply to a previously licensed adult who seeks Intermediate and never completed the permit stage? |
 | P04 | Which holding days and training credit count for renewed, expired or interrupted permits? |
 | P05 | Which retest or reapplication obligations survive actual reinstatement, and how can applicants confirm them? |
@@ -29,4 +32,4 @@ The Phase 2 candidate requires confirmation specific to ordinary renewal and an 
 | P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |
 | P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |
 
-See the [historical RC7.2 audit](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for the original questions. P02 and P05 still govern return versus reapplication and obligations after reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.
+See the [historical RC7.2 audit](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for the original questions. P05 still governs unresolved document and examination obligations after actual reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.

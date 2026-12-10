@@ -56,7 +56,8 @@ test('browser bundle exposes the same independent applicant facts as Node', () =
   const node = buildEligibility(input);
   assert.equal(browser.canCalculate, true);
   assert.deepEqual(JSON.parse(JSON.stringify(browser.applicantFacts)), node.applicantFacts);
-  assert.deepEqual(JSON.parse(JSON.stringify(browser.transactions)), node.transactions);
+  assert.equal(JSON.stringify(browser.transactions), JSON.stringify(node.transactions));
+  assert.deepEqual(JSON.parse(JSON.stringify(browser.applicantStatus)), node.applicantStatus);
 });
 
 test('live HTML renders structured checklists and does not add a separate points-confirmation field', () => {

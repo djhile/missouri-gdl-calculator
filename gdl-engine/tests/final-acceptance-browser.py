@@ -40,11 +40,17 @@ with sync_playwright() as p:
     assert not page.locator('#questionFlow').is_visible();assert page.evaluate('window.__gdlStructuredResult.intermediate.dateISO')=='2027-11-03';print('PASS: actual questionnaire, required date error, revoked nonchemical path, projected lookback.')
     assert page.locator('#eligibilityTimeline .stage-event time[datetime="2027-11-03"]').count()==1
     assert page.locator('button[data-date="2027-10-01"]').count()==1
+    expect(page.locator('#overviewChips')).to_contain_text('Revoked')
     page.locator('#applicantOverview > summary').click();page.get_by_role('button',name='Edit Driving privilege',exact=True).click();edit=page.locator('.overview-item.is-editing select');assert edit.is_visible();assert edit.bounding_box()['x']>=0;edit.select_option('none');wait_result()
     assert page.evaluate('window.__gdlStructuredResult.baseline.nonChemicalRevocation') is False
+    assert page.locator('#restoreDate').input_value()==''
+    assert page.locator('#chemicalRefusal').input_value()==''
+    expect(page.locator('#overviewChips')).to_contain_text('Not determined')
     page.get_by_role('button',name='Edit Alcohol-related contact?',exact=True).click();page.locator('.overview-item.is-editing select').select_option('No');assert page.locator('#alcohol').input_value()=='';wait_result();print('PASS: Overview privilege and alcohol edits, dependent answer clearing.')
     page.get_by_role('button',name='Edit Date of birth',exact=True).click();click('#resetBtn');page.wait_for_timeout(250);assert page.locator('#dob').input_value()=='';assert page.evaluate('window.__gdlStructuredResult') is None;assert page.locator('.overview-item.is-editing').count()==0;assert page.locator('#questionFlow').is_visible();print('PASS: Start Over clears edit state and results.')
     fill_applicant('2007-06-14');next_step();answer('trafficHistory','No');answer('alcoholHistory','No');next_step();choose('privilegeStatus','none');next_step();choose('credential','None');next_step();wait_result();assert page.evaluate('window.__gdlStructuredResult.next.name')=='Full License (Under 21)';assert not page.locator('#questionFlow').is_visible();print('PASS: adult direct path through actual questionnaire.')
+    expect(page.locator('#overviewChips')).to_contain_text('StatusEligible')
+    assert 'Applicant status · Eligible' in page.evaluate('buildPrintRecap().textContent')
     assert not errors,errors
     assert requests==([URL] if URL else []),requests
     print('PASS: no uncaught errors or application network requests during tested flows.')

@@ -17,6 +17,13 @@ const PRIVILEGE_STATUSES = new Set(['none', 'suspended', 'revoked']);
 const YES_NO = new Set(['Yes', 'No']);
 const PRIOR_CREDENTIALS = new Set(['Instruction Permit', 'Intermediate License', 'Full License']);
 
+function privilegeStatus(input) {
+  if (!Object.hasOwn(input, 'activeLoss')) return input.status;
+  if (input.activeLoss === 'No') return 'none';
+  if (input.activeLoss === 'Yes') return input.lossStatus;
+  return '';
+}
+
 function hasValue(value) {
   return value !== undefined && value !== null && String(value).trim() !== '';
 }
@@ -54,7 +61,8 @@ function requiresPermitProgress(input = {}) {
   if (!permitHistory) return false;
   const dob=dateOnly(input.dob), asof=dateOnly(input.asof);
   if (!dob || !asof) return true;
-  const base=(input.status==='suspended'||input.status==='revoked') ? dateOnly(input.restoreDate) : asof;
+  const status = privilegeStatus(input);
+  const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
   if (!base) return true;
   if (base>=addYears(dob,21)) return false;
   if (base<addYears(dob,18)) return true;
@@ -68,6 +76,8 @@ function requiresPermitProgress(input = {}) {
 }
 
 function validateApplicantInput(input = {}) {
+  const suppliedPrivilegeQuestion = Object.hasOwn(input, 'activeLoss');
+  input = { ...input, status: privilegeStatus(input) };
   const errors = [];
   const add = (field, code, message) => errors.push({ field, code, message });
   const requireValue = (field, message) => {
@@ -81,7 +91,14 @@ function validateApplicantInput(input = {}) {
   requireDate('dob', 'Enter the applicant date of birth.');
   requireDate('asof', 'Enter the calculation date.');
   requireValue('credential', 'Select the most recent credential, including No credential when applicable.');
-  requireValue('status', 'Select Eligible / Active, Suspended, or Revoked.');
+  if (suppliedPrivilegeQuestion) {
+    if (!YES_NO.has(input.activeLoss)) add('activeLoss', 'required', 'Answer whether you are currently suspended or revoked.');
+    if (input.activeLoss === 'Yes' && !['suspended', 'revoked'].includes(input.lossStatus)) {
+      add('lossStatus', 'required', 'Select Suspended or Revoked.');
+    }
+  } else {
+    requireValue('status', 'Select No active suspension or revocation, Suspended, or Revoked.');
+  }
 
   if (hasValue(input.credential) && !CREDENTIALS.has(input.credential)) {
     add('credential', 'invalid_choice', 'Select a supported credential option.');
@@ -98,13 +115,16 @@ function validateApplicantInput(input = {}) {
   // Phase 2 evidence is optional while RC1 remains the active policy evaluator.
   // Validate supplied evidence without treating an omitted answer as No.
   if (input.credential !== 'None' && hasValue(input.credentialValidity) &&
-      !['valid', 'invalid', 'unknown'].includes(input.credentialValidity)) {
-    add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, or unknown for document validity.');
+      !['valid', 'invalid', 'withheld', 'unknown'].includes(input.credentialValidity)) {
+    add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, withheld, or unknown for document validity.');
   }
-  for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed']) {
+  for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed', 'nondriverIdDuringLoss', 'concurrentPermitValid']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
-  if (hasValue(input.actualReinstatementDate)) {
+  if (hasValue(input.reinstatementFrom) && !['suspension', 'chemical_refusal', 'nonchemical_revocation'].includes(input.reinstatementFrom)) {
+    add('reinstatementFrom', 'invalid_choice', 'Select the prior suspension or revocation type.');
+  }
+  if (hasValue(input.reinstatementFrom) || hasValue(input.actualReinstatementDate)) {
     requireDate('actualReinstatementDate', 'Enter the date of actual reinstatement.');
     const actual = dateOnly(input.actualReinstatementDate);
     if (actual && dob && actual < dob) add('actualReinstatementDate', 'before_birth', 'Actual reinstatement cannot be before the applicant’s date of birth.');
@@ -221,7 +241,9 @@ function validateApplicantInput(input = {}) {
 }
 
 function getApplicableFields(input = {}) {
-  const fields = new Set(['dob', 'asof', 'credential', 'status']);
+  input = { ...input, status: privilegeStatus(input) };
+  const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
+  if (input.activeLoss === 'Yes') fields.add('lossStatus');
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
   if (input.credential && input.credential !== 'None') {
     fields.add('credentialIssue');
@@ -249,4 +271,4 @@ function getApplicableFields(input = {}) {
   return [...fields];
 }
 
-module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate };
+module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, privilegeStatus };
