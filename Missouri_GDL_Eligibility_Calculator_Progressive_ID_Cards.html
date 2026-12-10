@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Missouri GDL Calculator — Release Candidate 1</title>
+<title>Missouri GDL Calculator — RC1 Development Preview</title>
 <style>
 :root{color-scheme:light;--ink:#1d1d1f;--muted:#6e6e73;--primary:#176b87;--primary2:#0b7898;--surface:#fff;--bg:#f5f5f7;--line:#e5e5ea;--soft:#edf6f9;--good:#eaf6ee;--goodink:#17623a;--warn:#fff4e5;--warnink:#8b4d08;--bad:#fff0ef;--badink:#9b3029;--radius:22px;--shadow:0 4px 18px rgba(0,0,0,.045)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,Roboto,"Segoe UI",system-ui,sans-serif;line-height:1.5}.wrap{max-width:1080px;margin:auto;padding:22px 16px 48px}
@@ -310,6 +310,7 @@ html[data-theme=dark] .required{color:var(--badink)}
 html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.requirement-tile) strong{color:var(--primary)}
 @media(max-width:760px){#privilegeSection .choice-btn,.overview-edit-indicator,.question-nav button{min-height:44px;min-width:44px}}
 #privilegeSection select,.ov-editor select{max-width:100%}
+.development-preview-notice{margin:0;padding:12px max(16px,calc((100vw - 1080px)/2));background:#fff0cf;color:#593600;border-bottom:2px solid #ad741f;font-size:.87rem;line-height:1.5;overflow-wrap:anywhere}.development-preview-notice strong{display:block;font-weight:800;letter-spacing:.025em}.development-preview-notice a{color:#593600;text-decoration:underline}.development-preview-notice:focus-within{outline:2px solid currentColor;outline-offset:-2px}@media print{.development-preview-notice{display:none!important}}
 </style>
 </head>
 <body>
@@ -322,6 +323,7 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
     <button type="button" id="themeToggle" class="nav-theme" role="switch" aria-checked="false" aria-label="Dark Mode"><span aria-hidden="true">☀</span><span class="theme-thumb" aria-hidden="true"></span><span aria-hidden="true">☾</span></button>
   </div>
 </nav>
+<aside class="development-preview-notice" aria-label="Development preview notice"><strong>Development Preview · RC1 · Phase 2.5</strong> Testing only — not a production release or an official Missouri DOR determination. Some licensing scenarios remain under review. Confirm actual eligibility with the <a href="https://dor.mo.gov/driver-license/" target="_blank" rel="noopener noreferrer">Missouri Department of Revenue</a>.</aside>
 <div class="wrap" id="top">
 <header class="hero">
   <div class="hero-copy"><div class="eyebrow">Missouri · Graduated Driver License Law</div><h1>Missouri GDL<br><span>Eligibility Calculator RC1</span></h1><p>Find your next licensing step, understand Missouri's graduated driving requirements, and plan for your projected eligibility date.</p><a class="hero-button" href="#calculator">Calculate my eligibility <span aria-hidden="true">→</span></a><p class="hero-note"><strong>Release Candidate 1 development preview.</strong> We are testing accuracy and usability. This independent resource provides informational projections. Official Missouri Department of Revenue records and determinations control actual licensing eligibility. Applicant answers are processed in your browser. The calculator sends no applicant information to a server.</p></div>
@@ -1409,8 +1411,8 @@ function buildPrintRecap(){
   if(!problem){window.__gdlAutoUpdating=true;try{calculateEligibility();}finally{window.__gdlAutoUpdating=false;}}
   const calculated=window.__gdlStructuredResult;
   const result=calculated?.canCalculate ? {...calculated,...calculated.presentation} : calculated;
-  add(recap,'h1','Missouri GDL Eligibility Summary · RC1');
-  add(recap,'div','Applicant planning report • Generated '+fmt(today())+' • Not an official DOR determination','print-meta');
+  add(recap,'h1','Missouri GDL Eligibility Summary · RC1 Development Preview');
+  add(recap,'div','Development preview · Phase 2.5 • Testing only; not a production release • Generated '+fmt(today())+' • Not an official DOR determination','print-meta');
   add(recap,'h2','Applicant information');const grid=add(recap,'div','','print-details');
   const rows=[['Date of birth','dob'],['Calculation date','asof'],['Driving privilege','privilegeStatus'],['Most recent credential','credential']];
   if(gdlHistoryRequired())rows.push(['Point-assessed traffic conviction (12 months)','trafficHistory'],['Alcohol-related contact (12 months)','alcoholHistory']);
