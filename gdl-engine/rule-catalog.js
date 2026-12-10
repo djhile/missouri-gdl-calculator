@@ -26,6 +26,8 @@ const RULES = [
   {id:'GDL-PERMIT-TESTING',stage:'permit',title:'Permit examination and application',ruleType:'published_dor_guidance',status:'documented',effect:'Confirm required vision, road-sign and written tests and application requirements.',sourceIds:['dorGdlDetails','rsmo302130']},
   {id:'GDL-FULL-AGE21-EXCEPTION',stage:'full',title:'Six-year license traffic restriction exception',ruleType:'statute',status:'documented',effect:'The traffic restriction exception requires otherwise qualifying for a six-year license and full driving privileges.',sourceIds:['rsmo302177','rsmo302178']},
   {id:'GDL-184-DAY-RETEST',stage:'reinstatement',title:'Retesting after credential expiration',ruleType:'regulation',status:'documented',effect:'The inclusive 184-day examination deadline rolls forward to the next working day when necessary.',sourceIds:['csrChapter1024','rsmo9010']},
+  {id:'GDL-ORDINARY-RENEWAL-WINDOW',stage:'renewal',title:'Ordinary driver license renewal window',ruleType:'regulation',status:'documented',effect:'The standard early renewal window opens 184 days before the printed expiration date.',sourceIds:['csrChapter1024']},
+  {id:'GDL-ORDINARY-RENEWAL-LOOKBACK-EXEMPTION',stage:'renewal',title:'GDL record lookbacks do not apply to ordinary renewal',ruleType:'dor_confirmed_project_owner',status:'project_owner_confirmed',effect:'Confirmed ordinary Intermediate renewal, including within the extended renewal period, and ordinary Under-21 Full renewal are exempt from GDL issuance lookbacks. Independent privileges and reapplication or retest obligations still apply.',sourceIds:[]},
 
   {
     id: 'GDL-PERMIT-MIN-AGE', stage: 'permit', title: 'Minimum age for instruction permit',

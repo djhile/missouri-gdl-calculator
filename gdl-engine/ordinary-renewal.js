@@ -1,0 +1,48 @@
+const { addDays, retestDeadline } = require('./gdl-engine');
+const { isoDate } = require('./applicant-facts');
+const { parseApplicantDate } = require('./input-validation');
+
+const renewableLicenses = new Set(['Intermediate License', 'Full License']);
+const timingRuleIds = ['GDL-ORDINARY-RENEWAL-WINDOW', 'GDL-184-DAY-RETEST'];
+
+function evaluateOrdinaryRenewal(facts) {
+  const { credential, privilege, examinations } = facts;
+  const license = credential?.type === 'Nondriver ID' ? facts.previousCredential : credential;
+  if (!renewableLicenses.has(license?.type)) return null;
+
+  const expires = parseApplicantDate(license.printedExpirationDate);
+  const opens = isoDate(addDays(expires, -184));
+  const deadline = isoDate(retestDeadline(expires));
+  const candidate = {
+    type: 'ordinary_renewal', credentialType: license.type,
+    windowOpens: opens, deadline,
+    effectiveExpirationDate: license === credential ? credential.effectiveExpirationDate : null,
+    sourceRuleIds: timingRuleIds
+  };
+
+  // A record-specific retest remains controlling even inside the date window.
+  if (examinations.reportedOutstandingRetest === true) {
+    return { ...candidate, state: 'reapplication_required', dateISO: null,
+      reason: 'outstanding_retest' };
+  }
+  if (privilege.status !== 'none' || license !== credential || credential.reportedValidity === 'invalid') {
+    return { ...candidate, state: 'review', dateISO: null, reason: 'credential_or_privilege_requires_review' };
+  }
+  if (facts.asOfDate > deadline) {
+    return { ...candidate, state: 'reapplication_required', dateISO: null, reason: 'renewal_deadline_passed' };
+  }
+  // The confirmation is specific to this license and ordinary renewal. A
+  // printed expiration, elapsed suspension, or report of no retest cannot
+  // independently establish whether DOR will renew, return, or reissue it.
+  if (credential.ordinaryRenewalConfirmed !== true || examinations.reportedOutstandingRetest !== false) {
+    return { ...candidate, state: 'review', dateISO: null, reason: 'renewal_or_retest_status_unconfirmed' };
+  }
+  return {
+    ...candidate, state: facts.asOfDate < opens ? 'future' : 'eligible',
+    dateISO: facts.asOfDate < opens ? opens : facts.asOfDate,
+    gdlLookbacks: 'not_applicable',
+    sourceRuleIds: [...timingRuleIds, 'GDL-ORDINARY-RENEWAL-LOOKBACK-EXEMPTION']
+  };
+}
+
+module.exports = { evaluateOrdinaryRenewal };

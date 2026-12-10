@@ -295,7 +295,7 @@ function buildRoadmap(input) {
     fullTraffic, fullAlcohol, directAdultPath, nonChemicalRevocation, chemicalRevocation, expiredBeyond184, nondriverLicenseReapplication, validThrough};
 }
 
-module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, addYears, maxDate, ageAt, calendarDaysBetween };
+module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, addYears, maxDate, ageAt, calendarDaysBetween, retestDeadline };
 
   };
   definitions['./input-validation'] = function (module, exports, require) {
@@ -402,7 +402,7 @@ function validateApplicantInput(input = {}) {
       !['valid', 'invalid', 'unknown'].includes(input.credentialValidity)) {
     add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, or unknown for document validity.');
   }
-  for (const field of ['permitCompletion', 'outstandingRetest']) {
+  for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (hasValue(input.actualReinstatementDate)) {
@@ -625,7 +625,8 @@ function buildApplicantFacts(input, effectiveExpiration) {
       printedExpirationDate: isoDate(input.credentialExpiry),
       effectiveExpirationDate: isoDate(effectiveExpiration),
       reportedValidity: ['valid', 'invalid'].includes(input.credentialValidity)
-        ? input.credentialValidity : 'unknown'
+        ? input.credentialValidity : 'unknown',
+      ordinaryRenewalConfirmed: yesNo(input.ordinaryRenewalConfirmed)
     },
     previousCredential: input.priorCredentialType ? {
       type: input.priorCredentialType,
@@ -651,6 +652,57 @@ function buildApplicantFacts(input, effectiveExpiration) {
 }
 
 module.exports = { normalizeApplicantInput, buildApplicantFacts, isoDate };
+
+  };
+  definitions['./ordinary-renewal'] = function (module, exports, require) {
+const { addDays, retestDeadline } = require('./gdl-engine');
+const { isoDate } = require('./applicant-facts');
+const { parseApplicantDate } = require('./input-validation');
+
+const renewableLicenses = new Set(['Intermediate License', 'Full License']);
+const timingRuleIds = ['GDL-ORDINARY-RENEWAL-WINDOW', 'GDL-184-DAY-RETEST'];
+
+function evaluateOrdinaryRenewal(facts) {
+  const { credential, privilege, examinations } = facts;
+  const license = credential?.type === 'Nondriver ID' ? facts.previousCredential : credential;
+  if (!renewableLicenses.has(license?.type)) return null;
+
+  const expires = parseApplicantDate(license.printedExpirationDate);
+  const opens = isoDate(addDays(expires, -184));
+  const deadline = isoDate(retestDeadline(expires));
+  const candidate = {
+    type: 'ordinary_renewal', credentialType: license.type,
+    windowOpens: opens, deadline,
+    effectiveExpirationDate: license === credential ? credential.effectiveExpirationDate : null,
+    sourceRuleIds: timingRuleIds
+  };
+
+  // A record-specific retest remains controlling even inside the date window.
+  if (examinations.reportedOutstandingRetest === true) {
+    return { ...candidate, state: 'reapplication_required', dateISO: null,
+      reason: 'outstanding_retest' };
+  }
+  if (privilege.status !== 'none' || license !== credential || credential.reportedValidity === 'invalid') {
+    return { ...candidate, state: 'review', dateISO: null, reason: 'credential_or_privilege_requires_review' };
+  }
+  if (facts.asOfDate > deadline) {
+    return { ...candidate, state: 'reapplication_required', dateISO: null, reason: 'renewal_deadline_passed' };
+  }
+  // The confirmation is specific to this license and ordinary renewal. A
+  // printed expiration, elapsed suspension, or report of no retest cannot
+  // independently establish whether DOR will renew, return, or reissue it.
+  if (credential.ordinaryRenewalConfirmed !== true || examinations.reportedOutstandingRetest !== false) {
+    return { ...candidate, state: 'review', dateISO: null, reason: 'renewal_or_retest_status_unconfirmed' };
+  }
+  return {
+    ...candidate, state: facts.asOfDate < opens ? 'future' : 'eligible',
+    dateISO: facts.asOfDate < opens ? opens : facts.asOfDate,
+    gdlLookbacks: 'not_applicable',
+    sourceRuleIds: [...timingRuleIds, 'GDL-ORDINARY-RENEWAL-LOOKBACK-EXEMPTION']
+  };
+}
+
+module.exports = { evaluateOrdinaryRenewal };
 
   };
   definitions['./rule-catalog'] = function (module, exports, require) {
@@ -682,6 +734,8 @@ const RULES = [
   {id:'GDL-PERMIT-TESTING',stage:'permit',title:'Permit examination and application',ruleType:'published_dor_guidance',status:'documented',effect:'Confirm required vision, road-sign and written tests and application requirements.',sourceIds:['dorGdlDetails','rsmo302130']},
   {id:'GDL-FULL-AGE21-EXCEPTION',stage:'full',title:'Six-year license traffic restriction exception',ruleType:'statute',status:'documented',effect:'The traffic restriction exception requires otherwise qualifying for a six-year license and full driving privileges.',sourceIds:['rsmo302177','rsmo302178']},
   {id:'GDL-184-DAY-RETEST',stage:'reinstatement',title:'Retesting after credential expiration',ruleType:'regulation',status:'documented',effect:'The inclusive 184-day examination deadline rolls forward to the next working day when necessary.',sourceIds:['csrChapter1024','rsmo9010']},
+  {id:'GDL-ORDINARY-RENEWAL-WINDOW',stage:'renewal',title:'Ordinary driver license renewal window',ruleType:'regulation',status:'documented',effect:'The standard early renewal window opens 184 days before the printed expiration date.',sourceIds:['csrChapter1024']},
+  {id:'GDL-ORDINARY-RENEWAL-LOOKBACK-EXEMPTION',stage:'renewal',title:'GDL record lookbacks do not apply to ordinary renewal',ruleType:'dor_confirmed_project_owner',status:'project_owner_confirmed',effect:'Confirmed ordinary Intermediate renewal, including within the extended renewal period, and ordinary Under-21 Full renewal are exempt from GDL issuance lookbacks. Independent privileges and reapplication or retest obligations still apply.',sourceIds:[]},
 
   {
     id: 'GDL-PERMIT-MIN-AGE', stage: 'permit', title: 'Minimum age for instruction permit',
@@ -846,6 +900,7 @@ const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress } = r
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
 const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
+const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -982,6 +1037,7 @@ function buildEligibility(input = {}) {
     ? input.priorCredentialIssue : null;
   const calculationInput = { ...input, permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
+  const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough);
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
 
   const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
@@ -1033,7 +1089,8 @@ function buildEligibility(input = {}) {
     // can consume the exact same stage calculations while the structured results
     // are exposed alongside it.
     baseline: raw,
-    applicantFacts: buildApplicantFacts(calculationInput, raw.validThrough),
+    applicantFacts,
+    transactions: { ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts) },
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

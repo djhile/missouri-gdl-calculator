@@ -2,6 +2,8 @@
 
 ## Phase 2 development branch
 
+- Implemented P01 as a separate ordinary renewal candidate for confirmed Intermediate and Under-21 Full License renewals. Shared calendar rules preserve the early window and extended deadline. Unresolved return and examination cases retain review states.
+
 - Added a normalized applicant facts contract that separates privilege, document validity, permit history, and reported retest obligations. Four new checks cover independent evidence, unknown and invalid answers, and Node/browser consistency. The RC1 projection continues to use its existing rules.
 
 ## RC1

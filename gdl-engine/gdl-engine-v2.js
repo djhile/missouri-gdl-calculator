@@ -15,6 +15,7 @@ const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress } = r
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
 const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
+const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -151,6 +152,7 @@ function buildEligibility(input = {}) {
     ? input.priorCredentialIssue : null;
   const calculationInput = { ...input, permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
+  const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough);
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
 
   const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
@@ -202,7 +204,8 @@ function buildEligibility(input = {}) {
     // can consume the exact same stage calculations while the structured results
     // are exposed alongside it.
     baseline: raw,
-    applicantFacts: buildApplicantFacts(calculationInput, raw.validThrough),
+    applicantFacts,
+    transactions: { ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts) },
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

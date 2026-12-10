@@ -56,3 +56,11 @@ Resume only when accuracy gates are satisfied. Accessibility, cross-browser and 
 - Added the normalization and facts module, extended input validation, and wired the additive structured result into the source and generated browser engine. Reported actual reinstatement, document validity, permit completion and retest obligations are independently represented. None of the new facts drive RC1 eligibility.
 - Added three evidence regressions and one source/bundle parity test. All 83 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed.
 - Continue transaction classification once the relevant policy questions are resolved. The live RC1 preview is served from main.
+
+### Phase 2 P01 ordinary renewal
+
+- P01 is resolved by project-owner confirmation. Added the separate `ordinary_renewal` engine candidate and recorded distinct rule provenance for the lookback exemption and regulatory renewal window.
+- Confirmed ordinary Intermediate and Under-21 Full renewal bypass issuance lookbacks. Printed and effective expiration remain separate from the renewal deadline. Full graduation retains its own lookbacks. Known complete retests and an elapsed ordinary renewal deadline prevent ordinary renewal. Unresolved return and retest circumstances remain review states under P02 and P05.
+- Added 13 renewal regressions and extended browser parity coverage. The expected-result fixtures include early and late boundaries, Sunday and observed-holiday deadlines, separate Intermediate driving validity, full retest, invalidation, graduation and reapplication. The existing public synthetic and exact private reapplication checks remain in place.
+- All 96 automated tests passed in America/Chicago, UTC and America/Los_Angeles, and all seven exact local reapplication checks passed. The browser bundle and standalone HTML were regenerated.
+- Keep this engine-only candidate on the draft Phase 2 branch. P02–P08 remain open, and the live RC1 preview continues from main.

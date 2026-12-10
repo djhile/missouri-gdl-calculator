@@ -26,3 +26,9 @@ Begin implementation with characterization fixtures and normalized fact boundari
 `buildEligibility` exposes `applicantFacts` for valid inputs. Dates use local calendar semantics and are returned as ISO date strings. Selected credential facts distinguish printed expiration, effective expiration and reported validity. Prior credentials retain their own dates. Privilege facts distinguish a reported restriction, its projected end and a reported actual reinstatement. Permit completion, training answers and outstanding retest reports preserve explicit Yes and No and use null for unanswered evidence.
 
 The new engine-only inputs are `credentialValidity` (`valid`, `invalid`, or `unknown`), `actualReinstatementDate`, `permitCompletion`, and `outstandingRetest`. The RC1 questionnaire does not collect them. The existing calculation and its legacy `calculationFacts` still describe the RC1 projection. When transaction rules are introduced, they must evaluate documented applicability before allowing these facts to affect a licensing result.
+
+## P01 ordinary renewal checkpoint
+
+P01 is resolved by project-owner confirmation. `transactions.ordinaryRenewal` exposes a separate result for Intermediate and Full licenses. The standard renewal window starts 184 days before printed expiration and ends at the inclusive working-day-adjusted deadline. Confirmed ordinary renewal bypasses GDL issuance lookbacks, with privilege, document, and examination facts evaluated separately. The existing Full graduation projection is independent.
+
+Engine callers may supply `ordinaryRenewalConfirmed` (Yes or No) for the selected license. In the date window, a confirmed renewal path and explicit absence of a complete retest are required for an eligible result. P02 and P05 cases retain review states. The draft does not surface the candidate in the RC1 questionnaire or merge it into the legacy next-credential selector.

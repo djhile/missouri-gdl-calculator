@@ -101,7 +101,7 @@ function validateApplicantInput(input = {}) {
       !['valid', 'invalid', 'unknown'].includes(input.credentialValidity)) {
     add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, or unknown for document validity.');
   }
-  for (const field of ['permitCompletion', 'outstandingRetest']) {
+  for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (hasValue(input.actualReinstatementDate)) {

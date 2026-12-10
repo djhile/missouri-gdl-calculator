@@ -69,7 +69,8 @@ function buildApplicantFacts(input, effectiveExpiration) {
       printedExpirationDate: isoDate(input.credentialExpiry),
       effectiveExpirationDate: isoDate(effectiveExpiration),
       reportedValidity: ['valid', 'invalid'].includes(input.credentialValidity)
-        ? input.credentialValidity : 'unknown'
+        ? input.credentialValidity : 'unknown',
+      ordinaryRenewalConfirmed: yesNo(input.ordinaryRenewalConfirmed)
     },
     previousCredential: input.priorCredentialType ? {
       type: input.priorCredentialType,

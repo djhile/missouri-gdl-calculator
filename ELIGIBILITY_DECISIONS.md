@@ -11,11 +11,16 @@
 | Active suspension or revocation | Actual status and expected full-reinstatement date, plus revocation classification where applicable | No eligible-now result before actual reinstatement. Nonchemical revocation requires a full retest. Chemical refusal alone does not automatically imply a retest. | [§302.178(7)](https://revisor.mo.gov/main/OneSection.aspx?section=302.178), [DOR reinstatement requirements](https://dor.mo.gov/driver-license/revocation-reinstatement/reinstatement-requirements.html), owner confirmations. Reapplication and Phase 1 same-day fixtures. |
 | Credential history and record chronology | DOB, as-of, applicable issue, expiration and event dates | Credential issue cannot precede birth or the standard minimum issue age. A former driver license cannot be issued after the most recent Nondriver ID. A former permit may coexist with an ID. Reported events must be actual as of the calculation date. | [DOR GDL requirements](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html), [DOR general FAQ](https://dor.mo.gov/faq/driver-license/general.html). Phase 1 chronology fixtures. |
 
+## Resolved by project-owner confirmation
+
+**P01 — Ordinary renewal.** A confirmed ordinary Intermediate License renewal does not require the six-month traffic or twelve-month alcohol lookback. This also applies to expiration within the applicable 184-day renewal period, including its working-day extension. A confirmed ordinary Under-21 Full License renewal bypasses both twelve-month lookbacks if complete retesting or reapplication is unnecessary. These scope decisions come from the project owner. The early renewal window and examination deadline come from [12 CSR 10-24.190](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10). The five-business-day Intermediate driving-validity extension is separate under [§302.178(6)(2)](https://revisor.mo.gov/main/OneSection.aspx?section=302.178).
+
+The Phase 2 candidate requires confirmation specific to ordinary renewal and an explicit answer about outstanding complete retesting. A printed date alone cannot establish eligibility. An expired license inside the renewal window may be renewable. An invalidated credential, active loss, or uncertain return or reapplication transaction calls for review. Graduation is evaluated independently.
+
 ## Pending DOR review
 
 | Decision | Question to confirm |
 |---|---|
-| P01 | Which lookbacks apply to ordinary Intermediate or Full renewal, including within the renewal grace period? |
 | P02 | When does suspension or chemical revocation end in return of an existing credential? How does a Nondriver ID affect return versus new issuance? |
 | P03 | Which prerequisites apply to a previously licensed adult who seeks Intermediate and never completed the permit stage? |
 | P04 | Which holding days and training credit count for renewed, expired or interrupted permits? |
@@ -24,4 +29,4 @@
 | P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |
 | P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |
 
-See the [RC7.2 audit, section 3](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for renewal and return versus new issuance, former direct-adult Full License holders without a completed permit stage, interrupted or renewed permits, same-day early graduation, stage-specific alcohol records, and non-leap-year Feb 29 birthdays. The calculator also needs an explicit way to capture an outstanding retest or document invalidity after actual reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.
+See the [historical RC7.2 audit](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for the original questions. P02 and P05 still govern return versus reapplication and obligations after reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.
