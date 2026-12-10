@@ -11,7 +11,8 @@
  * remain distinct in rule-catalog.js.
  */
 const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
-const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields } = require('./input-validation');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields,
+  parseApplicantDate, parsePermitLossPeriods } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
 const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
@@ -94,22 +95,25 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
         const explanations = {
           missing_original: 'Confirm the original qualifying permit date and applicable permit evidence.',
           privilege_interruption: 'Confirm how the suspension or revocation affects incomplete holding credit.',
+          restoration_boundary: 'Qualifying days already earned carry forward. Confirm the first countable day after reinstatement or required permit reissuance for an earlier traditional date.',
           expiration_without_reissue: 'Confirm whether direct graduation is allowed when holding would finish after expiration and the permit has not been reissued.',
           document_status: 'Confirm the status of the previous permit and which holding credit can be used.'
         };
         add('INTERMEDIATE-TRADITIONAL-HISTORY', 'Earlier traditional Intermediate pathway', 'review',
           explanations[holding.reason] || 'Confirm applicable permit history with Missouri DOR to assess an earlier traditional date.',
-          { sourceRuleIds: ['GDL-PERMIT-HISTORY-CARRIES', 'GDL-P04-PERMIT-CONTINUITY'] });
+          { sourceRuleIds: ['GDL-PERMIT-HISTORY-CARRIES', 'GDL-P04-PERMIT-CONTINUITY', 'GDL-P04-PRIVILEGE-LOSS-CREDIT'] });
       }
       if (!raw.retestingRequired) add('INTERMEDIATE-ADULT-EXAMINATIONS', 'Applicable driver examinations and application', 'review',
         'Complete all applicable examinations and ordinary licensing requirements before issuance.', { sourceRuleIds: ['GDL-P03-ADULT-INTERMEDIATE'] });
-    } else if (!priorPermitCompleted && holding.original && holding.date) {
-      const due = holding.date;
+    } else if (!priorPermitCompleted && holding.original && holding.latestDate) {
+      const due = holding.latestDate;
       add('INTERMEDIATE-182-DAY-HOLD', '182-day permit holding period', applicableDateStatus(due),
-        holding.accepted ? 'Measured from the qualifying start date accepted by Missouri DOR.' : 'Measured from the original qualifying permit issue date.',
-        { actual: isoDate(holding.original), required: '182 days', unit: 'days', dueDate: due,
-          remaining: Math.max(0, calendarDaysBetween(asof, due)), isControlling: compareDate(evaluationDate, due) === 0,
-          sourceRuleIds: ['GDL-PERMIT-HOLD-182', 'GDL-P04-PERMIT-CONTINUITY'] });
+        !holding.date ? 'Holding credit is satisfied by the projected issuance date under either restoration or resumption boundary.'
+          : holding.accepted ? 'Measured from the qualifying start date accepted by Missouri DOR.' : 'Measured from the original qualifying permit issue date, excluding applicable privilege-loss days.',
+          { actual: isoDate(holding.original), required: '182 days', unit: 'days', dueDate: holding.date,
+            remaining: holding.date ? Math.max(0, calendarDaysBetween(asof, due)) : null,
+            isControlling: !!holding.date && compareDate(evaluationDate, due) === 0,
+          sourceRuleIds: ['GDL-PERMIT-HOLD-182', 'GDL-P04-PERMIT-CONTINUITY', 'GDL-P04-PRIVILEGE-LOSS-CREDIT'] });
     }
     if ((raw.intermediate.issuancePath === 'traditional' || raw.traditionalIntermediate) && !priorPermitCompleted) {
       const selected = raw.intermediate.issuancePath === 'traditional';
@@ -206,8 +210,14 @@ function buildEligibility(input = {}) {
   const pointsApply = input.trafficHistory === 'Yes';
   const priorPermitDate = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit'
     ? input.priorCredentialIssue : null;
+  const lossFields = ['permitActiveLossStart', 'permitActualLossStart', 'permitLossPeriods'];
+  const scopedLoss = input.permitCreditInterruption === 'Yes';
+  const lossInput = Object.fromEntries(lossFields.filter(field => scopedLoss && validation.applicableFields.includes(field)).map(field =>
+    [field, field === 'permitLossPeriods' ? parsePermitLossPeriods(input[field]) : parseApplicantDate(input[field])]));
   const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
-    permitEvidenceReview: validation.permitErrors.length > 0,
+    permitActiveLossStart: null, permitActualLossStart: null, permitLossPeriods: [], ...lossInput,
+    permitEvidenceReview: validation.permitErrors.some(error => !lossFields.includes(error.field)),
+    permitLossEvidenceReview: validation.permitErrors.some(error => lossFields.includes(error.field)),
     permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
   const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation, raw.permitHolding);

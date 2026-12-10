@@ -232,6 +232,20 @@ function requiresPermitProgress(input = {}) {
   return !dob || !!original && addDays(original, 182) < addYears(dob, 18);
 }
 
+function parsePermitLossPeriods(value) {
+  if (!hasValue(value) || (Array.isArray(value) && !value.length)) return [];
+  let rows = value;
+  if (typeof rows === 'string') {
+    try { rows = JSON.parse(rows); } catch { return null; }
+  }
+  if (!Array.isArray(rows)) return null;
+  return rows.map(row => ({
+    type: row?.type, startDate: dateOnly(row?.startDate), restorationDate: dateOnly(row?.restorationDate),
+    reissueRequired: row?.type === 'revocation' ? row.reissueRequired : 'No',
+    permitReissueDate: dateOnly(row?.permitReissueDate), suppliedReissueDate: hasValue(row?.permitReissueDate)
+  }));
+}
+
 function permitHistoryEvidence(input) {
   const fields = [], errors = [];
   if (!permitHistoryInquiry(input) || (!input.functionalIntake && !input.permitHistoryBasis)) return { fields, errors };
@@ -255,16 +269,42 @@ function permitHistoryEvidence(input) {
     }
   }
   const restoration = dateOnly(input.actualReinstatementDate);
-  if (original && (['suspended', 'revoked'].includes(input.status) || restoration && restoration > original) &&
+  const active = ['suspended', 'revoked'].includes(input.status);
+  const relevantRestoration = restoration && restoration > original;
+  if (original && (active || relevantRestoration || input.permitCreditInterruption === 'Yes') &&
       (!dob || addDays(original, 182) < addYears(dob, 18))) {
     fields.push('permitCreditInterruption');
     if (!['Yes', 'No', 'completed'].includes(input.permitCreditInterruption)) {
       add('permitCreditInterruption', 'required', 'Confirm whether a suspension or revocation interrupted the holding period before completion.');
     } else if (input.permitCreditInterruption !== 'Yes' &&
-        ((restoration && restoration > original && restoration < addDays(original, 182)) ||
+        ((relevantRestoration && restoration < addDays(original, 182)) ||
         (asof && addDays(original, 182) > asof && (input.permitCreditInterruption === 'completed' ||
-          ['suspended', 'revoked'].includes(input.status))))) {
+          active)))) {
       add('permitCreditInterruption', 'date_order', 'The reported holding dates and privilege interruption need confirmation from Missouri DOR.');
+    }
+    if (input.permitCreditInterruption === 'Yes') {
+      for (const [applies, field, end] of [[active, 'permitActiveLossStart', dateOnly(input.restoreDate)],
+        [relevantRestoration, 'permitActualLossStart', restoration]]) {
+        if (!applies) continue;
+        fields.push(field);
+        const start = dateOnly(input[field]);
+        if (!start || (dob && start < dob) || (asof && start > asof) || (end && start > end)) {
+          add(field, 'date_order', 'Enter the first day of this loss on or before reinstatement and the calculation date.');
+        }
+      }
+      fields.push('permitLossPeriods');
+      const periods = parsePermitLossPeriods(input.permitLossPeriods);
+      if (!periods || periods.some(period => !['suspension', 'revocation'].includes(period.type) ||
+          !period.startDate || !period.restorationDate || period.restorationDate < period.startDate ||
+          (dob && period.startDate < dob) || (asof && period.restorationDate > asof) ||
+          (period.reissueRequired && !YES_NO.has(period.reissueRequired)) ||
+          (period.suppliedReissueDate && (!period.permitReissueDate || period.type !== 'revocation' ||
+            period.reissueRequired !== 'Yes' || period.permitReissueDate < period.restorationDate ||
+            (asof && period.permitReissueDate > asof))))) {
+        add('permitLossPeriods', 'date_order', 'Check the type and dates for each additional loss. Use actual reinstatement dates and any verified new permit date.');
+      } else if (!active && !relevantRestoration && !periods.length) {
+        add('permitLossPeriods', 'required', 'Enter the prior loss periods that affected holding credit.');
+      }
     }
   }
   return { fields, errors };
@@ -506,4 +546,4 @@ function getApplicableFields(input = {}) {
   return [...fields];
 }
 
-module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly };
+module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, parsePermitLossPeriods, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly };

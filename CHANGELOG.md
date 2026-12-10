@@ -2,6 +2,7 @@
 
 ## Phase 2.5 continuation
 
+- Implemented P04-04 and P04-05. Preserve qualifying days earned before suspension or revocation, exclude overlapping days once, and keep material restoration or reissuance timing in review. Reuse the existing reinstatement dates in the shared permit-credit intake.
 - Implemented eight confirmed P04 decisions for holding credit across permit reissuance and expiration, lawfully completed training, DOR-accepted out-of-state credit and direct Intermediate graduation. Kept incomplete credit during privilege loss and direct graduation after completion within an expiration gap without reissuance in review.
 - Implemented owner-confirmed P03. Intermediate issuance at ages 18–20 bypasses mandatory permit issuance, the 182-day hold and both supervised-hour thresholds while preserving applicable record and independent licensing gates. Compared traditional eligibility, adult issuance and Full eligibility separately. Added exempt and optional pathway labels and expanded age, reapplication, and presentation regressions.
 - Refined which return, renewal and retest questions apply to each transaction date. Kept confirmed historical reinstatement separate from edits to current driving privilege.

@@ -120,27 +120,79 @@ function permitDocuments(input) {
   return { issue: null, expiry: null };
 }
 
-function permitHoldingEvidence(input, base, age15, stageCompleted) {
+// Sweep the union of excluded intervals. Resume is the first candidate
+// countable day in this calculation. An open interval can still leave
+// completion established before its start.
+function qualifyingHoldingDate(original, periods, resumeKey) {
+  let cursor = addDays(original, 1);
+  let remaining = 182;
+  for (const period of periods) {
+    const resume = period[resumeKey];
+    if (resume && resume <= cursor) continue;
+    if (period.startDate > cursor) {
+      const available = calendarDaysBetween(cursor, period.startDate);
+      if (available >= remaining) return addDays(cursor, remaining - 1);
+      remaining -= available;
+    }
+    if (!resume) return null;
+    cursor = resume;
+  }
+  return addDays(cursor, remaining - 1);
+}
+
+function permitLossBounds(input, revocation, original) {
+  const periods = [...(input.permitLossPeriods || [])];
+  const actual = input.actualReinstatementDate;
+  if (input.permitActualLossStart && actual > original) {
+    periods.push({ startDate: input.permitActualLossStart, restorationDate: actual,
+      reissueRequired: revocation.restored ? "Yes" : "No",
+      permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : null });
+  }
+  if (input.permitActiveLossStart && ["suspended", "revoked"].includes(input.status)) {
+    periods.push({ startDate: input.permitActiveLossStart, restorationDate: input.restoreDate,
+      reissueRequired: revocation.active ? "Yes" : input.status === "revoked" && !input.chemicalRefusal ? "" : "No" });
+  }
+  const intervals = periods.map(({ startDate, restorationDate, reissueRequired, permitReissueDate, type }) => ({
+    startDate,
+    earliestResume: restorationDate,
+    // These are bounds, not a choice of restoration or resumption rule.
+    latestResume: permitReissueDate ? addDays(permitReissueDate, 1)
+      : restorationDate && (reissueRequired === "No" || (!reissueRequired && type === "suspension")) ? addDays(restorationDate, 1) : null
+  })).sort((left, right) => left.startDate - right.startDate);
+  return {
+    earliestDate: qualifyingHoldingDate(original, intervals, "earliestResume"),
+    latestDate: qualifyingHoldingDate(original, intervals, "latestResume")
+  };
+}
+
+function permitHoldingEvidence(input, base, age15, stageCompleted, revocation) {
   const { issue, expiry } = permitDocuments(input);
   const basis = input.permitHistoryBasis;
   const accepted = basis === "accepted";
   const original = accepted || basis === "reissued" ? (Number.isFinite(+input.originalPermitIssue) ? input.originalPermitIssue : null)
     : basis === "first" || !input.functionalIntake ? issue : null;
   const hasHistory = !!issue || accepted;
-  const date = original ? addDays(original, 182) : hasHistory ? null : addDays(maxDate(base, age15), 182);
-  const expiryGap = !!(date && expiry && date > expiry);
+  const uninterrupted = original ? addDays(original, 182) : hasHistory ? null : addDays(maxDate(base, age15), 182);
   const knownLoss = ["suspended", "revoked"].includes(input.status) ||
     (input.actualReinstatementDate && (!original || input.actualReinstatementDate > original));
-  const lossUnresolved = input.permitCreditInterruption === "Yes" ||
-    (knownLoss && !["No", "completed"].includes(input.permitCreditInterruption));
+  const interrupted = input.permitCreditInterruption === "Yes";
+  const missingLoss = interrupted && (!original || input.permitLossEvidenceReview ||
+    (!["suspended", "revoked"].includes(input.status) && !input.permitActualLossStart && !input.permitLossPeriods?.length) ||
+    (["suspended", "revoked"].includes(input.status) && !input.permitActiveLossStart) ||
+    (input.actualReinstatementDate > original && !input.permitActualLossStart));
+  const lossUnresolved = missingLoss || (knownLoss && !["Yes", "No", "completed"].includes(input.permitCreditInterruption));
+  const { earliestDate, latestDate } = interrupted && !lossUnresolved && original
+    ? permitLossBounds(input, revocation, original) : { earliestDate: uninterrupted, latestDate: uninterrupted };
+  const exactDate = earliestDate && latestDate && +earliestDate === +latestDate ? earliestDate : null;
+  const expiryGap = !!(expiry && ((latestDate && latestDate > expiry) || (!latestDate && earliestDate && earliestDate > expiry)));
   const concurrentCreditUnconfirmed = input.credential === "Nondriver ID" && input.concurrentPermitValid !== "Yes" &&
-    original && date && input.credentialIssue >= original && input.credentialIssue < date && (!expiry || input.credentialIssue <= expiry);
+    original && earliestDate && input.credentialIssue >= original && input.credentialIssue < earliestDate && (!expiry || input.credentialIssue <= expiry);
   const invalidDocument = input.credential === "Instruction Permit" && input.credentialValidity === "invalid" || concurrentCreditUnconfirmed;
-  const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !date || expiryGap || lossUnresolved || invalidDocument);
-  return { original, issue, expiry, date, accepted, hasHistory, review,
-    reason: input.permitEvidenceReview || !date ? "missing_original" : lossUnresolved ? "privilege_interruption"
-      : expiryGap ? "expiration_without_reissue" : invalidDocument ? "document_status" : null,
-    completed: stageCompleted || (!review && !!original && date <= input.asof) };
+  const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !original || expiryGap || lossUnresolved || invalidDocument);
+  return { original, issue, expiry, date: exactDate, earliestDate, latestDate, accepted, hasHistory, review,
+    reason: input.permitEvidenceReview || !original ? "missing_original" : lossUnresolved ? "privilege_interruption"
+      : expiryGap ? "expiration_without_reissue" : invalidDocument ? "document_status" : interrupted && !exactDate ? "restoration_boundary" : null,
+    completed: stageCompleted || (!review && !!original && !!latestDate && latestDate <= input.asof) };
 }
 
 function buildRoadmap(input) {
@@ -227,8 +279,11 @@ function buildRoadmap(input) {
   const hoursKnownComplete = hours40 === "Yes" && night10 === "Yes";
   const intermediateRecordGate = maxDate(base, intTraffic, intAlcohol);
   const adultIntermediateGate = maxDate(age18, intermediateRecordGate);
-  const permitHolding = permitHoldingEvidence(input, base, age15, permitStageCompleted);
-  const traditionalGate = maxDate(age16, intermediateRecordGate, permitStageCompleted ? null : permitHolding.date);
+  const permitHolding = permitHoldingEvidence(input, base, age15, permitStageCompleted, revocation);
+  const traditionalFloor = maxDate(age16, intermediateRecordGate);
+  const traditionalGate = maxDate(traditionalFloor, permitStageCompleted ? null : permitHolding.earliestDate);
+  const boundaryControls = !permitStageCompleted && (!permitHolding.latestDate ||
+    permitHolding.latestDate > traditionalGate);
   // Training answers establish completion, not a date at which unfinished
   // training will be complete. Keep a possible earlier path separate from the
   // adult projection. Unconfirmed prior Full history still needs P04 review.
@@ -236,7 +291,7 @@ function buildRoadmap(input) {
   if (!noReinstatementDate && needsPermitEvidence && !permitStageCompleted && maxDate(age16, intermediateRecordGate) < age18) {
     traditionalIntermediate = { state: "review", date: null };
   } else if (!noReinstatementDate && traditionalGate < age18) {
-    traditionalIntermediate = permitHolding.review ? { state: "review", date: null }
+    traditionalIntermediate = permitHolding.review || boundaryControls ? { state: "review", date: null }
       : !permitStageCompleted && !hoursKnownComplete
       ? { state: "conditional", date: null } : { state: "supported", date: traditionalGate };
   }

@@ -126,27 +126,79 @@ function permitDocuments(input) {
   return { issue: null, expiry: null };
 }
 
-function permitHoldingEvidence(input, base, age15, stageCompleted) {
+// Sweep the union of excluded intervals. Resume is the first candidate
+// countable day in this calculation. An open interval can still leave
+// completion established before its start.
+function qualifyingHoldingDate(original, periods, resumeKey) {
+  let cursor = addDays(original, 1);
+  let remaining = 182;
+  for (const period of periods) {
+    const resume = period[resumeKey];
+    if (resume && resume <= cursor) continue;
+    if (period.startDate > cursor) {
+      const available = calendarDaysBetween(cursor, period.startDate);
+      if (available >= remaining) return addDays(cursor, remaining - 1);
+      remaining -= available;
+    }
+    if (!resume) return null;
+    cursor = resume;
+  }
+  return addDays(cursor, remaining - 1);
+}
+
+function permitLossBounds(input, revocation, original) {
+  const periods = [...(input.permitLossPeriods || [])];
+  const actual = input.actualReinstatementDate;
+  if (input.permitActualLossStart && actual > original) {
+    periods.push({ startDate: input.permitActualLossStart, restorationDate: actual,
+      reissueRequired: revocation.restored ? "Yes" : "No",
+      permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : null });
+  }
+  if (input.permitActiveLossStart && ["suspended", "revoked"].includes(input.status)) {
+    periods.push({ startDate: input.permitActiveLossStart, restorationDate: input.restoreDate,
+      reissueRequired: revocation.active ? "Yes" : input.status === "revoked" && !input.chemicalRefusal ? "" : "No" });
+  }
+  const intervals = periods.map(({ startDate, restorationDate, reissueRequired, permitReissueDate, type }) => ({
+    startDate,
+    earliestResume: restorationDate,
+    // These are bounds, not a choice of restoration or resumption rule.
+    latestResume: permitReissueDate ? addDays(permitReissueDate, 1)
+      : restorationDate && (reissueRequired === "No" || (!reissueRequired && type === "suspension")) ? addDays(restorationDate, 1) : null
+  })).sort((left, right) => left.startDate - right.startDate);
+  return {
+    earliestDate: qualifyingHoldingDate(original, intervals, "earliestResume"),
+    latestDate: qualifyingHoldingDate(original, intervals, "latestResume")
+  };
+}
+
+function permitHoldingEvidence(input, base, age15, stageCompleted, revocation) {
   const { issue, expiry } = permitDocuments(input);
   const basis = input.permitHistoryBasis;
   const accepted = basis === "accepted";
   const original = accepted || basis === "reissued" ? (Number.isFinite(+input.originalPermitIssue) ? input.originalPermitIssue : null)
     : basis === "first" || !input.functionalIntake ? issue : null;
   const hasHistory = !!issue || accepted;
-  const date = original ? addDays(original, 182) : hasHistory ? null : addDays(maxDate(base, age15), 182);
-  const expiryGap = !!(date && expiry && date > expiry);
+  const uninterrupted = original ? addDays(original, 182) : hasHistory ? null : addDays(maxDate(base, age15), 182);
   const knownLoss = ["suspended", "revoked"].includes(input.status) ||
     (input.actualReinstatementDate && (!original || input.actualReinstatementDate > original));
-  const lossUnresolved = input.permitCreditInterruption === "Yes" ||
-    (knownLoss && !["No", "completed"].includes(input.permitCreditInterruption));
+  const interrupted = input.permitCreditInterruption === "Yes";
+  const missingLoss = interrupted && (!original || input.permitLossEvidenceReview ||
+    (!["suspended", "revoked"].includes(input.status) && !input.permitActualLossStart && !input.permitLossPeriods?.length) ||
+    (["suspended", "revoked"].includes(input.status) && !input.permitActiveLossStart) ||
+    (input.actualReinstatementDate > original && !input.permitActualLossStart));
+  const lossUnresolved = missingLoss || (knownLoss && !["Yes", "No", "completed"].includes(input.permitCreditInterruption));
+  const { earliestDate, latestDate } = interrupted && !lossUnresolved && original
+    ? permitLossBounds(input, revocation, original) : { earliestDate: uninterrupted, latestDate: uninterrupted };
+  const exactDate = earliestDate && latestDate && +earliestDate === +latestDate ? earliestDate : null;
+  const expiryGap = !!(expiry && ((latestDate && latestDate > expiry) || (!latestDate && earliestDate && earliestDate > expiry)));
   const concurrentCreditUnconfirmed = input.credential === "Nondriver ID" && input.concurrentPermitValid !== "Yes" &&
-    original && date && input.credentialIssue >= original && input.credentialIssue < date && (!expiry || input.credentialIssue <= expiry);
+    original && earliestDate && input.credentialIssue >= original && input.credentialIssue < earliestDate && (!expiry || input.credentialIssue <= expiry);
   const invalidDocument = input.credential === "Instruction Permit" && input.credentialValidity === "invalid" || concurrentCreditUnconfirmed;
-  const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !date || expiryGap || lossUnresolved || invalidDocument);
-  return { original, issue, expiry, date, accepted, hasHistory, review,
-    reason: input.permitEvidenceReview || !date ? "missing_original" : lossUnresolved ? "privilege_interruption"
-      : expiryGap ? "expiration_without_reissue" : invalidDocument ? "document_status" : null,
-    completed: stageCompleted || (!review && !!original && date <= input.asof) };
+  const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !original || expiryGap || lossUnresolved || invalidDocument);
+  return { original, issue, expiry, date: exactDate, earliestDate, latestDate, accepted, hasHistory, review,
+    reason: input.permitEvidenceReview || !original ? "missing_original" : lossUnresolved ? "privilege_interruption"
+      : expiryGap ? "expiration_without_reissue" : invalidDocument ? "document_status" : interrupted && !exactDate ? "restoration_boundary" : null,
+    completed: stageCompleted || (!review && !!original && !!latestDate && latestDate <= input.asof) };
 }
 
 function buildRoadmap(input) {
@@ -233,8 +285,11 @@ function buildRoadmap(input) {
   const hoursKnownComplete = hours40 === "Yes" && night10 === "Yes";
   const intermediateRecordGate = maxDate(base, intTraffic, intAlcohol);
   const adultIntermediateGate = maxDate(age18, intermediateRecordGate);
-  const permitHolding = permitHoldingEvidence(input, base, age15, permitStageCompleted);
-  const traditionalGate = maxDate(age16, intermediateRecordGate, permitStageCompleted ? null : permitHolding.date);
+  const permitHolding = permitHoldingEvidence(input, base, age15, permitStageCompleted, revocation);
+  const traditionalFloor = maxDate(age16, intermediateRecordGate);
+  const traditionalGate = maxDate(traditionalFloor, permitStageCompleted ? null : permitHolding.earliestDate);
+  const boundaryControls = !permitStageCompleted && (!permitHolding.latestDate ||
+    permitHolding.latestDate > traditionalGate);
   // Training answers establish completion, not a date at which unfinished
   // training will be complete. Keep a possible earlier path separate from the
   // adult projection. Unconfirmed prior Full history still needs P04 review.
@@ -242,7 +297,7 @@ function buildRoadmap(input) {
   if (!noReinstatementDate && needsPermitEvidence && !permitStageCompleted && maxDate(age16, intermediateRecordGate) < age18) {
     traditionalIntermediate = { state: "review", date: null };
   } else if (!noReinstatementDate && traditionalGate < age18) {
-    traditionalIntermediate = permitHolding.review ? { state: "review", date: null }
+    traditionalIntermediate = permitHolding.review || boundaryControls ? { state: "review", date: null }
       : !permitStageCompleted && !hoursKnownComplete
       ? { state: "conditional", date: null } : { state: "supported", date: traditionalGate };
   }
@@ -648,6 +703,20 @@ function requiresPermitProgress(input = {}) {
   return !dob || !!original && addDays(original, 182) < addYears(dob, 18);
 }
 
+function parsePermitLossPeriods(value) {
+  if (!hasValue(value) || (Array.isArray(value) && !value.length)) return [];
+  let rows = value;
+  if (typeof rows === 'string') {
+    try { rows = JSON.parse(rows); } catch { return null; }
+  }
+  if (!Array.isArray(rows)) return null;
+  return rows.map(row => ({
+    type: row?.type, startDate: dateOnly(row?.startDate), restorationDate: dateOnly(row?.restorationDate),
+    reissueRequired: row?.type === 'revocation' ? row.reissueRequired : 'No',
+    permitReissueDate: dateOnly(row?.permitReissueDate), suppliedReissueDate: hasValue(row?.permitReissueDate)
+  }));
+}
+
 function permitHistoryEvidence(input) {
   const fields = [], errors = [];
   if (!permitHistoryInquiry(input) || (!input.functionalIntake && !input.permitHistoryBasis)) return { fields, errors };
@@ -671,16 +740,42 @@ function permitHistoryEvidence(input) {
     }
   }
   const restoration = dateOnly(input.actualReinstatementDate);
-  if (original && (['suspended', 'revoked'].includes(input.status) || restoration && restoration > original) &&
+  const active = ['suspended', 'revoked'].includes(input.status);
+  const relevantRestoration = restoration && restoration > original;
+  if (original && (active || relevantRestoration || input.permitCreditInterruption === 'Yes') &&
       (!dob || addDays(original, 182) < addYears(dob, 18))) {
     fields.push('permitCreditInterruption');
     if (!['Yes', 'No', 'completed'].includes(input.permitCreditInterruption)) {
       add('permitCreditInterruption', 'required', 'Confirm whether a suspension or revocation interrupted the holding period before completion.');
     } else if (input.permitCreditInterruption !== 'Yes' &&
-        ((restoration && restoration > original && restoration < addDays(original, 182)) ||
+        ((relevantRestoration && restoration < addDays(original, 182)) ||
         (asof && addDays(original, 182) > asof && (input.permitCreditInterruption === 'completed' ||
-          ['suspended', 'revoked'].includes(input.status))))) {
+          active)))) {
       add('permitCreditInterruption', 'date_order', 'The reported holding dates and privilege interruption need confirmation from Missouri DOR.');
+    }
+    if (input.permitCreditInterruption === 'Yes') {
+      for (const [applies, field, end] of [[active, 'permitActiveLossStart', dateOnly(input.restoreDate)],
+        [relevantRestoration, 'permitActualLossStart', restoration]]) {
+        if (!applies) continue;
+        fields.push(field);
+        const start = dateOnly(input[field]);
+        if (!start || (dob && start < dob) || (asof && start > asof) || (end && start > end)) {
+          add(field, 'date_order', 'Enter the first day of this loss on or before reinstatement and the calculation date.');
+        }
+      }
+      fields.push('permitLossPeriods');
+      const periods = parsePermitLossPeriods(input.permitLossPeriods);
+      if (!periods || periods.some(period => !['suspension', 'revocation'].includes(period.type) ||
+          !period.startDate || !period.restorationDate || period.restorationDate < period.startDate ||
+          (dob && period.startDate < dob) || (asof && period.restorationDate > asof) ||
+          (period.reissueRequired && !YES_NO.has(period.reissueRequired)) ||
+          (period.suppliedReissueDate && (!period.permitReissueDate || period.type !== 'revocation' ||
+            period.reissueRequired !== 'Yes' || period.permitReissueDate < period.restorationDate ||
+            (asof && period.permitReissueDate > asof))))) {
+        add('permitLossPeriods', 'date_order', 'Check the type and dates for each additional loss. Use actual reinstatement dates and any verified new permit date.');
+      } else if (!active && !relevantRestoration && !periods.length) {
+        add('permitLossPeriods', 'required', 'Enter the prior loss periods that affected holding credit.');
+      }
     }
   }
   return { fields, errors };
@@ -922,7 +1017,7 @@ function getApplicableFields(input = {}) {
   return [...fields];
 }
 
-module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly };
+module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, parsePermitLossPeriods, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly };
 
   };
   definitions['./applicant-facts'] = function (module, exports, require) {
@@ -1040,7 +1135,14 @@ function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
       printedExpirationDate: isoDate(holding.expiry),
       outOfStateCreditAccepted: holding.accepted ? true : null,
       holdingCompleted: holding.completed,
+      earliestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.earliestDate),
+      latestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.latestDate),
       interruptionReported: input.permitCreditInterruption || null,
+      activeLossStartDate: isoDate(input.permitActiveLossStart),
+      actualLossStartDate: isoDate(input.permitActualLossStart),
+      historicalLossPeriods: (input.permitLossPeriods || []).map(period => ({ type: period.type,
+        startDate: isoDate(period.startDate), restorationDate: isoDate(period.restorationDate),
+        permitReissueDate: isoDate(period.permitReissueDate), reissueRequired: yesNo(period.reissueRequired) })),
       reportedCompletion: yesNo(input.permitCompletion),
       supervisedHoursComplete: yesNo(input.hours40),
       nightHoursComplete: yesNo(input.night10)
@@ -1488,7 +1590,14 @@ const RULES = [
     ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
     effect: 'Renewal, duplicate and replacement issuance preserve original qualifying credit. Completed credit survives expiration. Expiration followed by reissuance retains original calendar counting. Use a qualifying out-of-state start accepted by Missouri DOR.',
     sourceIds: ['rsmo302130', 'rsmo302178', 'dorGdlDetails'],
-    note: 'P04-01, P04-02, P04-03 and P04-09. Incomplete credit affected by suspension or revocation, and completion during an expiration gap without reissuance, remain in review.'
+    note: 'P04-01, P04-02, P04-03 and P04-09. Direct graduation after completion during expiration without reissuance remains in review under P04-11.'
+  },
+  {
+    id: 'GDL-P04-PRIVILEGE-LOSS-CREDIT', stage: 'intermediate', title: 'Cumulative qualifying days after suspension or revocation',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Preserve qualifying days already earned. Exclude the union of applicable suspension and revocation days. Ordinary expiration adds no separate deduction on confirmed reissuance pathways.',
+    sourceIds: ['rsmo302178', 'dorReinstatement'],
+    note: 'P04-04 and P04-05. Restoration-day counting and resumption when required reissuance occurs later remain in review. Linked references provide public context.'
   },
   {
     id: 'GDL-P04-TRAINING-CARRYFORWARD', stage: 'intermediate', title: 'Qualifying supervised training carries forward',
@@ -1629,7 +1738,8 @@ module.exports = { RULE_CATALOG_VERSION, RULES_LAST_REVIEWED, SOURCES, RULES };
  * remain distinct in rule-catalog.js.
  */
 const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
-const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields } = require('./input-validation');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields,
+  parseApplicantDate, parsePermitLossPeriods } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
 const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
@@ -1712,22 +1822,25 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
         const explanations = {
           missing_original: 'Confirm the original qualifying permit date and applicable permit evidence.',
           privilege_interruption: 'Confirm how the suspension or revocation affects incomplete holding credit.',
+          restoration_boundary: 'Qualifying days already earned carry forward. Confirm the first countable day after reinstatement or required permit reissuance for an earlier traditional date.',
           expiration_without_reissue: 'Confirm whether direct graduation is allowed when holding would finish after expiration and the permit has not been reissued.',
           document_status: 'Confirm the status of the previous permit and which holding credit can be used.'
         };
         add('INTERMEDIATE-TRADITIONAL-HISTORY', 'Earlier traditional Intermediate pathway', 'review',
           explanations[holding.reason] || 'Confirm applicable permit history with Missouri DOR to assess an earlier traditional date.',
-          { sourceRuleIds: ['GDL-PERMIT-HISTORY-CARRIES', 'GDL-P04-PERMIT-CONTINUITY'] });
+          { sourceRuleIds: ['GDL-PERMIT-HISTORY-CARRIES', 'GDL-P04-PERMIT-CONTINUITY', 'GDL-P04-PRIVILEGE-LOSS-CREDIT'] });
       }
       if (!raw.retestingRequired) add('INTERMEDIATE-ADULT-EXAMINATIONS', 'Applicable driver examinations and application', 'review',
         'Complete all applicable examinations and ordinary licensing requirements before issuance.', { sourceRuleIds: ['GDL-P03-ADULT-INTERMEDIATE'] });
-    } else if (!priorPermitCompleted && holding.original && holding.date) {
-      const due = holding.date;
+    } else if (!priorPermitCompleted && holding.original && holding.latestDate) {
+      const due = holding.latestDate;
       add('INTERMEDIATE-182-DAY-HOLD', '182-day permit holding period', applicableDateStatus(due),
-        holding.accepted ? 'Measured from the qualifying start date accepted by Missouri DOR.' : 'Measured from the original qualifying permit issue date.',
-        { actual: isoDate(holding.original), required: '182 days', unit: 'days', dueDate: due,
-          remaining: Math.max(0, calendarDaysBetween(asof, due)), isControlling: compareDate(evaluationDate, due) === 0,
-          sourceRuleIds: ['GDL-PERMIT-HOLD-182', 'GDL-P04-PERMIT-CONTINUITY'] });
+        !holding.date ? 'Holding credit is satisfied by the projected issuance date under either restoration or resumption boundary.'
+          : holding.accepted ? 'Measured from the qualifying start date accepted by Missouri DOR.' : 'Measured from the original qualifying permit issue date, excluding applicable privilege-loss days.',
+          { actual: isoDate(holding.original), required: '182 days', unit: 'days', dueDate: holding.date,
+            remaining: holding.date ? Math.max(0, calendarDaysBetween(asof, due)) : null,
+            isControlling: !!holding.date && compareDate(evaluationDate, due) === 0,
+          sourceRuleIds: ['GDL-PERMIT-HOLD-182', 'GDL-P04-PERMIT-CONTINUITY', 'GDL-P04-PRIVILEGE-LOSS-CREDIT'] });
     }
     if ((raw.intermediate.issuancePath === 'traditional' || raw.traditionalIntermediate) && !priorPermitCompleted) {
       const selected = raw.intermediate.issuancePath === 'traditional';
@@ -1824,8 +1937,14 @@ function buildEligibility(input = {}) {
   const pointsApply = input.trafficHistory === 'Yes';
   const priorPermitDate = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit'
     ? input.priorCredentialIssue : null;
+  const lossFields = ['permitActiveLossStart', 'permitActualLossStart', 'permitLossPeriods'];
+  const scopedLoss = input.permitCreditInterruption === 'Yes';
+  const lossInput = Object.fromEntries(lossFields.filter(field => scopedLoss && validation.applicableFields.includes(field)).map(field =>
+    [field, field === 'permitLossPeriods' ? parsePermitLossPeriods(input[field]) : parseApplicantDate(input[field])]));
   const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
-    permitEvidenceReview: validation.permitErrors.length > 0,
+    permitActiveLossStart: null, permitActualLossStart: null, permitLossPeriods: [], ...lossInput,
+    permitEvidenceReview: validation.permitErrors.some(error => !lossFields.includes(error.field)),
+    permitLossEvidenceReview: validation.permitErrors.some(error => lossFields.includes(error.field)),
     permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
   const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation, raw.permitHolding);

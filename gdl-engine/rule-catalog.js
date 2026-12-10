@@ -78,7 +78,14 @@ const RULES = [
     ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
     effect: 'Renewal, duplicate and replacement issuance preserve original qualifying credit. Completed credit survives expiration. Expiration followed by reissuance retains original calendar counting. Use a qualifying out-of-state start accepted by Missouri DOR.',
     sourceIds: ['rsmo302130', 'rsmo302178', 'dorGdlDetails'],
-    note: 'P04-01, P04-02, P04-03 and P04-09. Incomplete credit affected by suspension or revocation, and completion during an expiration gap without reissuance, remain in review.'
+    note: 'P04-01, P04-02, P04-03 and P04-09. Direct graduation after completion during expiration without reissuance remains in review under P04-11.'
+  },
+  {
+    id: 'GDL-P04-PRIVILEGE-LOSS-CREDIT', stage: 'intermediate', title: 'Cumulative qualifying days after suspension or revocation',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Preserve qualifying days already earned. Exclude the union of applicable suspension and revocation days. Ordinary expiration adds no separate deduction on confirmed reissuance pathways.',
+    sourceIds: ['rsmo302178', 'dorReinstatement'],
+    note: 'P04-04 and P04-05. Restoration-day counting and resumption when required reissuance occurs later remain in review. Linked references provide public context.'
   },
   {
     id: 'GDL-P04-TRAINING-CARRYFORWARD', stage: 'intermediate', title: 'Qualifying supervised training carries forward',

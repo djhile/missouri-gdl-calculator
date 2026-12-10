@@ -132,3 +132,20 @@ test('P04 holding credit, examination timing and direct graduation match in sour
     assert.equal(JSON.stringify(bundled.applicantFacts.permitHistory), JSON.stringify(node.applicantFacts.permitHistory));
   }
 });
+
+test('P04 privilege-loss interval union and material restoration boundary match in source and bundle', () => {
+  const browser = loadBrowserEngine();
+  const input = { dob: '2009-03-01', asof: '2026-12-08', credential: 'Instruction Permit', activeLoss: 'No',
+    credentialIssue: '2026-06-01', credentialExpiry: '2027-06-01', permitHistoryBasis: 'first',
+    trafficHistory: 'No', alcoholHistory: 'No', hours40: 'Yes', night10: 'Yes', permitCreditInterruption: 'Yes',
+    permitLossPeriods: [{ type: 'suspension', startDate: '2026-08-31', restorationDate: '2026-09-15' },
+      { type: 'revocation', startDate: '2026-09-10', restorationDate: '2026-09-20', reissueRequired: 'No' }] };
+  for (const candidate of [input, { ...input, trafficHistory: 'Yes', trafficDate: '2026-07-02' }]) {
+    const node = buildEligibility(candidate);
+    const bundled = browser.buildEligibility(candidate);
+    assert.equal(node.applicantFacts.permitHistory.earliestPossibleHoldingCompletion, '2026-12-20');
+    assert.equal(JSON.stringify(bundled.applicantFacts.permitHistory), JSON.stringify(node.applicantFacts.permitHistory));
+    assert.equal(JSON.stringify(bundled.presentation), JSON.stringify(node.presentation));
+    assert.equal(JSON.stringify(bundled.validation), JSON.stringify(node.validation));
+  }
+});

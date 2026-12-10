@@ -29,7 +29,7 @@ with sync_playwright() as playwright:
         page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
 
     def start(dob='2007-01-15', events=False, loss=None, restore='2026-12-09',
-              chemical=False, actual=None, overlap=False, asof='2026-12-08'):
+              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-11'):
         page.locator('#resetBtn').click()
         fill('dob', dob)
         if not page.locator('#asof').is_visible():
@@ -41,7 +41,7 @@ with sync_playwright() as playwright:
                 reported = events and (events != 'traffic' or field == 'trafficHistory')
                 page.locator(f'[data-history="{field}"][data-value="{"Yes" if reported else "No"}"]').click()
             if events:
-                fill('traffic', '2026-09-11')
+                fill('traffic', traffic)
             if events and events != 'traffic':
                 fill('alcohol', '2026-09-21')
             next_step()
@@ -290,6 +290,39 @@ with sync_playwright() as playwright:
     expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional supervised practice')
     printed('Graduate to Intermediate License')
     printed('Permit renewal is optional')
+
+    start(dob='2009-03-01', events='traffic', traffic='2026-07-02', actual='suspension')
+
+    def enter_historical_permit_loss():
+        select('credentialValidity', 'valid')
+        select('outstandingRetest', 'No')
+        select('permitHistoryBasis', 'first')
+        select('permitCreditInterruption', 'Yes')
+        fill('permitActualLossStart', '2026-11-28')
+        editor = page.locator('#permitLossEditor')
+        editor.get_by_role('button', name='Add historical loss').click()
+        editor.get_by_label('Loss start date').fill('2026-08-31')
+        editor.get_by_label('Actual reinstatement date').fill('2026-09-15')
+        editor.get_by_role('button', name='Apply loss periods').click()
+
+    credential('Instruction Permit', '2026-06-01', '2027-06-01', details=enter_historical_permit_loss)
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('January 3, 2027')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('January 3, 2027')
+    expect(page.locator('#calendarEvents')).to_contain_text('Intermediate License')
+    printed('January 3, 2027')
+    page.locator('#applicantOverview > summary').click()
+    change_periods = page.locator('[data-overview-edit="permitLossPeriods"]')
+    change_periods.click()
+    editor = page.locator('.overview-item.is-editing')
+    editor.get_by_label('Loss start date').fill('2026-07-01')
+    editor.get_by_label('Loss start date').press('Escape')
+    expect(change_periods).to_be_focused()
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('January 3, 2027')
+    change_periods.click()
+    editor.get_by_label('Loss start date').fill('2026-07-01')
+    editor.get_by_role('button', name='Apply loss periods').click()
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 1, 2027')
+    printed('Confirm the first countable day')
 
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})

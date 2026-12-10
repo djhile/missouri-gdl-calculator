@@ -64,6 +64,13 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - All 184 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. The seven exact local reapplication checks passed. The continuation workflow checks the reproducible deployment artifact and Chromium flows.
 - Continue testing and reviewing P04-04, P04-05 and direct graduation without reissuance when day 182 falls during an expiration gap. Preserve P05-06, P06, P07 and P08 review. The authorized public checkpoint remains separate.
 
+### Phase 2.5 continuation — P04 cumulative holding after loss
+
+- Implemented P04-04 and P04-05. Calculate qualifying days from original issuance, exclude the union of documented loss intervals, and retain previously completed holding and training. Compare both restoration and resumption boundaries against independent issuance gates.
+- Added scoped validation and a shared historical loss editor using existing reinstatement dates. Keep the traditional pathway in review when evidence or an open boundary affects the date. Preserve P03 and independent reinstatement, examination and credential obligations.
+- All 192 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed. The continuation workflow checks build reproducibility and Chromium journeys.
+- Keep P04-11 and material restoration or resumption boundaries open alongside P05-06, P06, P07 and P08. Extend review-state coverage as these decisions are confirmed. The authorized public preview remains separate.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 
