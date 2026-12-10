@@ -11,15 +11,11 @@
  * remain distinct in rule-catalog.js.
  */
 const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
-const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, parseApplicantDate } = require('./input-validation');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
-function isoDate(value) {
-  if (!value) return null;
-  const d = value instanceof Date ? value : new Date(`${value}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
+const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
+
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
   if (originalState === 'current' || originalState === 'completed' || originalState === 'not-applicable') return originalState;
@@ -141,24 +137,7 @@ function blockedResult(validation) {
 }
 
 function buildEligibility(input = {}) {
-  input = {...input};
-  if(input.credential==='None'){input.credentialIssue=null;input.credentialExpiry=null;}
-  if(input.credential!=='Nondriver ID'||input.priorHeld!=='Yes'){input.priorCredentialType='';input.priorCredentialIssue=null;input.priorLicenseExpiry=null;}
-  if(input.status==='none')input.restoreDate=null;
-  if(input.status!=='revoked')input.chemicalRefusal='';
-  if(input.trafficHistory==='No')input.trafficDate=null;
-  if(input.alcoholHistory==='No')input.alcoholDate=null;
-  if(input.credential!=='Instruction Permit'&&input.priorCredentialType!=='Instruction Permit'){input.permitDate=null;input.hours40='';input.night10='';}
-  for(const key of ['dob','asof','credentialIssue','credentialExpiry','priorCredentialIssue','priorLicenseExpiry','restoreDate','trafficDate','alcoholDate','permitDate']){
-    if (input[key]) {
-      const date = parseApplicantDate(input[key]) || new Date(NaN);
-      date.setHours(0, 0, 0, 0);
-      input[key] = date;
-    }
-  }
-  // Ignore stale history for a person already age 21; an absent answer is
-  // not treated as No, but as inapplicable.
-  if(!requiresGDLHistory(input)){input.trafficHistory='';input.alcoholHistory='';input.trafficDate=null;input.alcoholDate=null;}
+  input = normalizeApplicantInput(input);
   const validation = validateApplicantInput(input);
   if (!validation.valid) return blockedResult(validation);
 
@@ -223,6 +202,7 @@ function buildEligibility(input = {}) {
     // can consume the exact same stage calculations while the structured results
     // are exposed alongside it.
     baseline: raw,
+    applicantFacts: buildApplicantFacts(calculationInput, raw.validThrough),
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

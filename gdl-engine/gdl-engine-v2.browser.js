@@ -396,6 +396,22 @@ function validateApplicantInput(input = {}) {
   if (dob && asof && dob > asof) add('dob', 'date_order', 'Date of birth cannot be after the calculation date.');
   if (asof && asof > dateOnly(new Date())) add('asof', 'future_calculation_date', 'The calculation date cannot be in the future.');
 
+  // Phase 2 evidence is optional while RC1 remains the active policy evaluator.
+  // Validate supplied evidence without treating an omitted answer as No.
+  if (input.credential !== 'None' && hasValue(input.credentialValidity) &&
+      !['valid', 'invalid', 'unknown'].includes(input.credentialValidity)) {
+    add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, or unknown for document validity.');
+  }
+  for (const field of ['permitCompletion', 'outstandingRetest']) {
+    if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
+  }
+  if (hasValue(input.actualReinstatementDate)) {
+    requireDate('actualReinstatementDate', 'Enter the date of actual reinstatement.');
+    const actual = dateOnly(input.actualReinstatementDate);
+    if (actual && dob && actual < dob) add('actualReinstatementDate', 'before_birth', 'Actual reinstatement cannot be before the applicant’s date of birth.');
+    if (actual && asof && actual > asof) add('actualReinstatementDate', 'future_reinstatement', 'Actual reinstatement cannot be after the calculation date.');
+  }
+
   function checkIssueAge(field, issue, type) {
     if (!dob || !issue) return;
     if (issue < dob) {
@@ -535,6 +551,106 @@ function getApplicableFields(input = {}) {
 }
 
 module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate };
+
+  };
+  definitions['./applicant-facts'] = function (module, exports, require) {
+const { parseApplicantDate, requiresGDLHistory } = require('./input-validation');
+
+const dateFields = [
+  'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
+  'priorLicenseExpiry', 'restoreDate', 'actualReinstatementDate', 'trafficDate',
+  'alcoholDate', 'permitDate'
+];
+
+function normalizeApplicantInput(answers) {
+  const input = { ...answers };
+  if (input.credential === 'None') {
+    input.credentialIssue = null;
+    input.credentialExpiry = null;
+    input.credentialValidity = '';
+  }
+  if (input.credential !== 'Nondriver ID' || input.priorHeld !== 'Yes') {
+    input.priorCredentialType = '';
+    input.priorCredentialIssue = null;
+    input.priorLicenseExpiry = null;
+  }
+  if (input.status === 'none') input.restoreDate = null;
+  if (input.status !== 'revoked') input.chemicalRefusal = '';
+  if (input.trafficHistory === 'No') input.trafficDate = null;
+  if (input.alcoholHistory === 'No') input.alcoholDate = null;
+  if (input.credential !== 'Instruction Permit' && input.priorCredentialType !== 'Instruction Permit') {
+    input.permitDate = null;
+    input.hours40 = '';
+    input.night10 = '';
+  }
+  for (const field of dateFields) {
+    if (!input[field]) continue;
+    // Preserve malformed values as invalid dates so validation can distinguish
+    // a bad answer from a missing one.
+    const date = parseApplicantDate(input[field]) || new Date(NaN);
+    date.setHours(0, 0, 0, 0);
+    input[field] = date;
+  }
+  if (!requiresGDLHistory(input)) {
+    input.trafficHistory = '';
+    input.alcoholHistory = '';
+    input.trafficDate = null;
+    input.alcoholDate = null;
+  }
+  return input;
+}
+
+function isoDate(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : parseApplicantDate(value);
+  if (!date || Number.isNaN(date.getTime())) return null;
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+const yesNo = answer => answer === 'Yes' ? true : answer === 'No' ? false : null;
+
+// Reported facts stay separate from the RC1 projection. An unexpired
+// document supplies timing evidence, while its actual validity is a separate
+// report. Likewise, a Full License alone supplies no permit completion fact.
+function buildApplicantFacts(input, effectiveExpiration) {
+  return {
+    birthDate: isoDate(input.dob),
+    asOfDate: isoDate(input.asof),
+    credential: input.credential === 'None' ? null : {
+      type: input.credential,
+      issueDate: isoDate(input.credentialIssue),
+      printedExpirationDate: isoDate(input.credentialExpiry),
+      effectiveExpirationDate: isoDate(effectiveExpiration),
+      reportedValidity: ['valid', 'invalid'].includes(input.credentialValidity)
+        ? input.credentialValidity : 'unknown'
+    },
+    previousCredential: input.priorCredentialType ? {
+      type: input.priorCredentialType,
+      issueDate: isoDate(input.priorCredentialIssue),
+      printedExpirationDate: isoDate(input.priorLicenseExpiry)
+    } : null,
+    privilege: {
+      status: input.status,
+      chemicalRefusal: yesNo(input.chemicalRefusal),
+      expectedReinstatementDate: isoDate(input.restoreDate),
+      actualReinstatementDate: isoDate(input.actualReinstatementDate)
+    },
+    permitHistory: {
+      reportedIssueDate: isoDate(input.permitDate),
+      reportedCompletion: yesNo(input.permitCompletion),
+      supervisedHoursComplete: yesNo(input.hours40),
+      nightHoursComplete: yesNo(input.night10)
+    },
+    examinations: {
+      reportedOutstandingRetest: yesNo(input.outstandingRetest)
+    }
+  };
+}
+
+module.exports = { normalizeApplicantInput, buildApplicantFacts, isoDate };
 
   };
   definitions['./rule-catalog'] = function (module, exports, require) {
@@ -726,15 +842,11 @@ module.exports = { RULE_CATALOG_VERSION, RULES_LAST_REVIEWED, SOURCES, RULES };
  * remain distinct in rule-catalog.js.
  */
 const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
-const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, parseApplicantDate } = require('./input-validation');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
-function isoDate(value) {
-  if (!value) return null;
-  const d = value instanceof Date ? value : new Date(`${value}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
+const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
+
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
   if (originalState === 'current' || originalState === 'completed' || originalState === 'not-applicable') return originalState;
@@ -856,24 +968,7 @@ function blockedResult(validation) {
 }
 
 function buildEligibility(input = {}) {
-  input = {...input};
-  if(input.credential==='None'){input.credentialIssue=null;input.credentialExpiry=null;}
-  if(input.credential!=='Nondriver ID'||input.priorHeld!=='Yes'){input.priorCredentialType='';input.priorCredentialIssue=null;input.priorLicenseExpiry=null;}
-  if(input.status==='none')input.restoreDate=null;
-  if(input.status!=='revoked')input.chemicalRefusal='';
-  if(input.trafficHistory==='No')input.trafficDate=null;
-  if(input.alcoholHistory==='No')input.alcoholDate=null;
-  if(input.credential!=='Instruction Permit'&&input.priorCredentialType!=='Instruction Permit'){input.permitDate=null;input.hours40='';input.night10='';}
-  for(const key of ['dob','asof','credentialIssue','credentialExpiry','priorCredentialIssue','priorLicenseExpiry','restoreDate','trafficDate','alcoholDate','permitDate']){
-    if (input[key]) {
-      const date = parseApplicantDate(input[key]) || new Date(NaN);
-      date.setHours(0, 0, 0, 0);
-      input[key] = date;
-    }
-  }
-  // Ignore stale history for a person already age 21; an absent answer is
-  // not treated as No, but as inapplicable.
-  if(!requiresGDLHistory(input)){input.trafficHistory='';input.alcoholHistory='';input.trafficDate=null;input.alcoholDate=null;}
+  input = normalizeApplicantInput(input);
   const validation = validateApplicantInput(input);
   if (!validation.valid) return blockedResult(validation);
 
@@ -938,6 +1033,7 @@ function buildEligibility(input = {}) {
     // can consume the exact same stage calculations while the structured results
     // are exposed alongside it.
     baseline: raw,
+    applicantFacts: buildApplicantFacts(calculationInput, raw.validThrough),
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,
     assumptions, notices,

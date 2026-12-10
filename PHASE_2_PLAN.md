@@ -20,3 +20,9 @@ Preserve the verified RC1 results while separating credential validity, driving 
 The [policy decision table](ELIGIBILITY_DECISIONS.md) is the source register for unresolved questions. Keep the current confirmed lookback next-day convention, age-21 exemption, direct adult route, nonchemical retest and established permit completion. Cover first issuance, graduation, expiration thresholds and confirmed reapplication with independent expected results before migrating logic. Add uncertainty fixtures for each unresolved branch, plus edit and reset tests for any new conditional facts. Compare source and bundle payloads and verify printed and visible results through the questionnaire and Overview.
 
 Begin implementation with characterization fixtures and normalized fact boundaries that do not decide renewal, return, or permit-credit policy. Review DOR responses before implementing those transaction rules.
+
+## Applicant facts checkpoint
+
+`buildEligibility` exposes `applicantFacts` for valid inputs. Dates use local calendar semantics and are returned as ISO date strings. Selected credential facts distinguish printed expiration, effective expiration and reported validity. Prior credentials retain their own dates. Privilege facts distinguish a reported restriction, its projected end and a reported actual reinstatement. Permit completion, training answers and outstanding retest reports preserve explicit Yes and No and use null for unanswered evidence.
+
+The new engine-only inputs are `credentialValidity` (`valid`, `invalid`, or `unknown`), `actualReinstatementDate`, `permitCompletion`, and `outstandingRetest`. The RC1 questionnaire does not collect them. The existing calculation and its legacy `calculationFacts` still describe the RC1 projection. When transaction rules are introduced, they must evaluate documented applicability before allowing these facts to affect a licensing result.

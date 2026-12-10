@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const { buildEligibility } = require('../gdl-engine-v2');
 
 const bundlePath = path.join(__dirname, '..', 'gdl-engine-v2.browser.js');
 const bundle = fs.readFileSync(bundlePath, 'utf8');
@@ -43,6 +44,18 @@ test('browser bundle blocks calculation when an applicable traffic date is missi
   assert.equal(result.canCalculate, false);
   assert.equal(result.permit.state, 'blocked');
   assert.ok(result.validation.errors.some(error => error.field === 'trafficDate'));
+});
+
+test('browser bundle exposes the same independent applicant facts as Node', () => {
+  const input = {
+    dob: '1998-01-10', asof: '2026-12-08', status: 'none',
+    credential: 'Full License', credentialIssue: '2024-01-10', credentialExpiry: '2030-01-10',
+    credentialValidity: 'invalid', actualReinstatementDate: '2026-12-01', outstandingRetest: 'Yes'
+  };
+  const browser = loadBrowserEngine().buildEligibility(input);
+  const node = buildEligibility(input);
+  assert.equal(browser.canCalculate, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(browser.applicantFacts)), node.applicantFacts);
 });
 
 test('live HTML renders structured checklists and does not add a separate points-confirmation field', () => {

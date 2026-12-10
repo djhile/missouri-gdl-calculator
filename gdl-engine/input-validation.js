@@ -95,6 +95,22 @@ function validateApplicantInput(input = {}) {
   if (dob && asof && dob > asof) add('dob', 'date_order', 'Date of birth cannot be after the calculation date.');
   if (asof && asof > dateOnly(new Date())) add('asof', 'future_calculation_date', 'The calculation date cannot be in the future.');
 
+  // Phase 2 evidence is optional while RC1 remains the active policy evaluator.
+  // Validate supplied evidence without treating an omitted answer as No.
+  if (input.credential !== 'None' && hasValue(input.credentialValidity) &&
+      !['valid', 'invalid', 'unknown'].includes(input.credentialValidity)) {
+    add('credentialValidity', 'invalid_choice', 'Enter valid, invalid, or unknown for document validity.');
+  }
+  for (const field of ['permitCompletion', 'outstandingRetest']) {
+    if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
+  }
+  if (hasValue(input.actualReinstatementDate)) {
+    requireDate('actualReinstatementDate', 'Enter the date of actual reinstatement.');
+    const actual = dateOnly(input.actualReinstatementDate);
+    if (actual && dob && actual < dob) add('actualReinstatementDate', 'before_birth', 'Actual reinstatement cannot be before the applicant’s date of birth.');
+    if (actual && asof && actual > asof) add('actualReinstatementDate', 'future_reinstatement', 'Actual reinstatement cannot be after the calculation date.');
+  }
+
   function checkIssueAge(field, issue, type) {
     if (!dob || !issue) return;
     if (issue < dob) {

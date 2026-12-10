@@ -50,3 +50,9 @@ Resume only when accuracy gates are satisfied. Accessibility, cross-browser and 
 - The Pages pull request added branch and pull request checks, the independently built `index.html`, a preview and privacy notice, and an HTTPS smoke test. The first CI attempt passed regression and build checks but failed to install browser dependencies on Ubuntu 26.04. The workflow now pins Ubuntu 24.04 for Playwright compatibility.
 - The browser command was aligned with the public fixture name. Browser waits use visible result state so the tests run under the same script-hash policy as the deployed app. Reapplication, questionnaire, Overview edits, timeline, calendar and print checks passed. The published page returned the RC1 title and privacy notice over HTTPS, and live Chromium checks passed at 390px and 1280px without application network requests. [Pages deployment run](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48427799950)
 - Phase 2 adds a transaction implementation plan, eight tracked policy questions and two characterization tests. The 79-test suite passed in America/Chicago, UTC and America/Los_Angeles. Renewal, return, permit credit and other unresolved policy remain open.
+
+### Phase 2 applicant facts
+
+- Added the normalization and facts module, extended input validation, and wired the additive structured result into the source and generated browser engine. Reported actual reinstatement, document validity, permit completion and retest obligations are independently represented. None of the new facts drive RC1 eligibility.
+- Added three evidence regressions and one source/bundle parity test. All 83 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed.
+- Continue transaction classification once the relevant policy questions are resolved. The live RC1 preview is served from main.
