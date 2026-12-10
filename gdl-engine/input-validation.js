@@ -88,6 +88,10 @@ function transactionQuestionFields(input) {
   if (revocation.restored && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
     fields.push('credentialIssuedAfterReinstatement');
   }
+  const birth = dateOnly(input.dob);
+  if (input.credential === 'None' && birth && actual && actual >= addYears(birth, 16) && actual < addYears(birth, 18)) {
+    fields.push('outOfStateFullConfirmed');
+  }
   return fields;
 }
 
@@ -355,7 +359,7 @@ function validateApplicantInput(input = {}) {
   }
   for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed',
     'nondriverIdDuringLoss', 'concurrentPermitValid', 'independentNonchemicalRevocation',
-    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired']) {
+    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired', 'outOfStateFullConfirmed']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (input.examinationOrders !== undefined && (!Array.isArray(input.examinationOrders) ||

@@ -396,11 +396,11 @@ function buildRoadmap(input) {
   } else if (credential === "Full License" && credentialCurrent) {
     full = stage("Full License", input.credentialIssue, "current", "This is the credential reported as most recently issued. Verify current validity and any record restrictions with DOR.");
   } else {
-    const fullRequirements = ["Meet all standard licensing, identity, vision and examination requirements.", "Any required reinstatement must be fully completed before issuance."];
+    const fullRequirements = ["Meet applicable identity, fee, vision, road-sign and examination requirements.", "Any required reinstatement must be fully completed before issuance."];
     let fullGate;
     if (ageAtBase < 18) {
       // Early graduation requires a valid Intermediate on the application day.
-      fullGate = intermediate.state === "current" && (!validThrough || full18Window <= validThrough)
+      fullGate = !input.transactionAwareEarlyGraduation && intermediate.state === "current" && (!validThrough || full18Window <= validThrough)
         ? maxDate(base, full18Window) : maxDate(base, age18);
     } else {
       fullGate = base;

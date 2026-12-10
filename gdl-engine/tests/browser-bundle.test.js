@@ -149,3 +149,20 @@ test('P04 privilege-loss interval union and material restoration boundary match 
     assert.equal(JSON.stringify(bundled.validation), JSON.stringify(node.validation));
   }
 });
+
+test('P06 same-day prerequisites and direct transfer agree in source and browser presentation', () => {
+  const base = { dob: '2009-01-07', asof: '2026-12-08', status: 'none',
+    trafficHistory: 'No', alcoholHistory: 'No' };
+  const browser = loadBrowserEngine();
+  for (const input of [
+    { ...base, credential: 'Instruction Permit', credentialIssue: '2026-06-09',
+      credentialExpiry: '2027-06-09', hours40: 'Yes', night10: 'Yes' },
+    { ...base, credential: 'None', outOfStateFullConfirmed: 'Yes' }
+  ]) {
+    const source = buildEligibility(input);
+    const bundle = browser.buildEligibility(input);
+    assert.equal(source.full.dateISO, '2026-12-08');
+    assert.equal(JSON.stringify(bundle.transactions.earlyGraduation), JSON.stringify(source.transactions.earlyGraduation));
+    assert.equal(JSON.stringify(bundle.presentation), JSON.stringify(source.presentation));
+  }
+});

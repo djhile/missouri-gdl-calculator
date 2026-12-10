@@ -24,6 +24,8 @@ Use a feature branch and open a pull request. Check the regression suite, bundle
 
 ## Code map
 
+- P06 supports early Full graduation from a valid or ordinarily renewable Intermediate and confirmed same-day issuance, reapplication and return sequences. P06 keeps the adjusted-deadline exception in review. [Decision register](ELIGIBILITY_DECISIONS.md#p06-resolved-within-the-confirmed-scope) · [Independent regression fixtures](gdl-engine/tests/p06-early-graduation.test.js)
+
 - The Phase 2.5 continuation branch applies all ten original P04 decisions. Holding credit is cumulative and overlapping suspension and revocation days count once as excluded days. Review stays open for material restoration or resumption timing and direct graduation when holding completes during expiration without reissuance. [Decision register](ELIGIBILITY_DECISIONS.md) · [P04 regressions](gdl-engine/tests/p04-privilege-loss.test.js)
 - The Phase 2.5 continuation branch implements owner-confirmed P03. Intermediate issuance at ages 18–20 does not require prior permit issuance, the 182-day hold, or the 40/10-hour training thresholds. The engine compares prospective issuance pathways using each candidate date and retains applicable record, examination and reinstatement gates. See the [decision register](ELIGIBILITY_DECISIONS.md) and [question applicability matrix](QUESTION_APPLICABILITY.md).
 - [Phase 2.5 question applicability](QUESTION_APPLICABILITY.md) and [integration plan](PHASE_2_PLAN.md) describe the functional integration in the draft branch. The live development preview continues to serve main.

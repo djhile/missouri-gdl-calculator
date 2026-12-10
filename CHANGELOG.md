@@ -1,5 +1,9 @@
 # Changelog
 
+## RC1 Phase 2 development preview
+
+- Implemented the confirmed P06 early Full graduation paths, an explicit ordered prerequisite sequence, and review at the unresolved adjusted-deadline boundary. Kept independent renewal, disposition, and age-based options available.
+
 ## Phase 2.5 continuation
 
 - Implemented P04-04 and P04-05. Preserve qualifying days earned before suspension or revocation, exclude overlapping days once, and keep material restoration or reissuance timing in review. Reuse the existing reinstatement dates in the shared permit-credit intake.

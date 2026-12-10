@@ -20,6 +20,7 @@ const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 const { evaluateCredentialReturn } = require('./credential-return');
 const { deriveApplicantStatus } = require('./applicant-status');
 const { evaluateExaminations, evaluateIndependentOrders } = require('./examination-results');
+const { evaluateEarlyGraduation } = require('./early-graduation');
 const { buildPresentation } = require('./eligibility-presentation');
 
 function statusForDate(date, asof, originalState) {
@@ -144,7 +145,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
   if (stage === 'Full License') {
     const age18=addYears(input.dob,18);
     const window = addDays(age18, -30);
-    const ageGate = raw.intermediate.state === 'current' && stageDate < age18 && stageDate >= window
+    const ageGate = raw.full.graduation && stageDate < age18 && stageDate >= window
       ? window : age18;
     const at18=compareDate(stageDate||base,ageGate)>=0;
     add('FULL-MINIMUM-AGE','Minimum age 18 / adult pathway',at18?'met':'pending',at18?'The applicable age or eligible graduation window is satisfied at the projected date.':'The applicant must reach the applicable age or graduation window before issuance.',{actual:isoDate(stageDate||base),required:isoDate(ageGate),dueDate:ageGate,isControlling:compareDate(stageDate || base, ageGate)===0,sourceRuleIds:['GDL-FULL-18-WINDOW','GDL-AGE18-INTERMEDIATE-EXEMPTION']});
@@ -215,6 +216,7 @@ function buildEligibility(input = {}) {
   const lossInput = Object.fromEntries(lossFields.filter(field => scopedLoss && validation.applicableFields.includes(field)).map(field =>
     [field, field === 'permitLossPeriods' ? parsePermitLossPeriods(input[field]) : parseApplicantDate(input[field])]));
   const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
+    transactionAwareEarlyGraduation: true,
     permitActiveLossStart: null, permitActualLossStart: null, permitLossPeriods: [], ...lossInput,
     permitEvidenceReview: validation.permitErrors.some(error => !lossFields.includes(error.field)),
     permitLossEvidenceReview: validation.permitErrors.some(error => lossFields.includes(error.field)),
@@ -231,6 +233,19 @@ function buildEligibility(input = {}) {
     transactions.ordinaryRenewal = { ...transactions.ordinaryRenewal, state: 'review', dateISO: null,
       reason: 'credential_evidence_required' };
   }
+  const graduation = evaluateEarlyGraduation(input, raw, applicantFacts, transactions);
+  transactions.earlyGraduation = graduation;
+  if (graduation?.dateISO) {
+    const examStep = graduation.sequence.find(step => step.id === 'complete_examinations');
+    if (examStep) {
+      const prerequisiteExams = evaluateExaminations(applicantFacts, {
+        baselineName: 'Intermediate License', dateISO: examStep.dateISO, state: 'conditional'
+      }, true);
+      if (prerequisiteExams.state === 'results_valid') examStep.status = 'met';
+    }
+    Object.assign(raw.full, { date: parseApplicantDate(graduation.dateISO), state: graduation.state,
+      reason: graduation.reason, graduation });
+  }
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
 
   const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
@@ -239,10 +254,21 @@ function buildEligibility(input = {}) {
     const requirements = stage.needsConfirmation
       ? [requirement('CONFIRM-CONTROLLING-FACTS', 'Confirm required information', 'review', stage.reason)]
       : buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
+    if (stage.graduation) {
+      for (const step of stage.graduation.sequence) requirements.push(requirement(
+        'P06-' + step.id, step.title, step.status, 'Follow the listed licensing steps in order.',
+        { dueDate: parseApplicantDate(step.dateISO), sourceRuleIds: stage.graduation.sourceRuleIds }
+      ));
+    } else if (name === 'Full License' && graduation?.state === 'review') {
+      requirements.push(requirement('P06-REVIEW', 'Confirm early Full License graduation', 'review',
+        graduation.reason, { sourceRuleIds: graduation.sourceRuleIds }));
+    }
     const examAssessment = evaluateExaminations(applicantFacts, {
       baselineName: name, dateISO: isoDate(stage.date), state: stage.state
-    }, raw.retestingRequired || stage.expirationRetest || stage.directPermitGraduation);
-    if (examAssessment) examAssessment.mandatoryRetest = Boolean(raw.retestingRequired || stage.expirationRetest);
+    }, raw.retestingRequired || stage.expirationRetest || stage.directPermitGraduation ||
+      stage.graduation?.prerequisite === 'expiration_reapplication');
+    if (examAssessment) examAssessment.mandatoryRetest = Boolean(raw.retestingRequired || stage.expirationRetest ||
+      stage.graduation?.prerequisite === 'expiration_reapplication');
     if (examAssessment) requirements.push(requirement(
       'EXAM-RESULTS-AT-ISSUANCE', 'Examination results on the issuance date',
       examAssessment.state === 'results_valid' ? 'met' : 'review',
@@ -266,6 +292,8 @@ function buildEligibility(input = {}) {
       state: statusForDate(stage.date, asof, stage.directPermitGraduation && stage.state === 'eligible' &&
         examAssessment?.state !== 'results_valid' ? 'conditional' : stage.state),
       issuancePath: stage.issuancePath,
+      graduation: stage.graduation,
+      sequence: stage.graduation?.sequence,
       directPermitGraduation: stage.directPermitGraduation && !!stage.date,
       optional: stage.optional,
       examAssessment,
@@ -291,7 +319,9 @@ function buildEligibility(input = {}) {
   } : null;
   transactions.independentExaminationReview = evaluateIndependentOrders(applicantFacts);
   const applicantStatus = deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
-  const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
+  const presentation = buildPresentation(stages, transactions, applicantFacts, applicantStatus);
+  const next = graduation?.dateISO ? presentation.next
+    : raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
   if (raw.projectedRestore) assumptions.push('The projected dates require DOR to confirm actual full reinstatement.');
@@ -317,7 +347,7 @@ function buildEligibility(input = {}) {
     baseline: raw,
     applicantFacts,
     transactions,
-    presentation: buildPresentation([permit, intermediate, full], transactions, applicantFacts, applicantStatus),
+    presentation,
     applicantStatus,
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,

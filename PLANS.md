@@ -71,6 +71,14 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - All 192 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed. The continuation workflow checks build reproducibility and Chromium journeys.
 - Keep P04-11 and material restoration or resumption boundaries open alongside P05-06, P06, P07 and P08. Extend review-state coverage as these decisions are confirmed. The authorized public preview remains separate.
 
+### Phase 2 continuation — early Full graduation and authorized preview publication
+
+- Start from verified continuation checkpoint `c00c3ba` and preserve public checkpoint `36b7d7a` at `rc1-preview-before-p06`.
+- P06 adds a separate Full graduation candidate with an ordered Intermediate issuance or return prerequisite when applicable. Keep the 30-day age window, 184 literal-day graduation gate, adjusted renewal deadline and five-business-day driving-validity extension separate. The point-lookback fixture now projects December 2 rather than the January 1 birthday because the confirmed P06 sequence applies after its prior traditional Intermediate date.
+- Run the three-zone regression, private checks, generated audit, reproducible build and Chromium checks. Verify HTTPS against the exact tested build and exercise the integrated P06 sequences against the live endpoint before continuing work on a separate branch.
+- All 205 automated regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. Branch CI verifies the reproducible artifact and the expanded Chromium journeys.
+- Preserve P04-11, the P04 restoration and resumption boundaries, P05-06, the P06 adjusted-deadline boundary, P07 and P08. Production acceptance and the major visual redesign remain separate.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

@@ -51,6 +51,23 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 
 **P05-06 scope confirmed by the project owner.** Independent DOR examination orders are in scope. Track each reported order's reason, transaction, credential, applicable components, and result evidence separately from credential validity and mandatory reapplication. Sections [302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) and [302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291) provide statutory context. They do not establish a blanket GDL reset in the calculator. Detailed transaction-specific treatment remains in review.
 
+## P06 resolved within the confirmed scope
+
+| Decision | Policy applied |
+|---|---|
+| P06-01 | A valid Intermediate License has no minimum holding time before Full graduation. |
+| P06-02 | First Intermediate issuance may precede Full graduation on the same day in the early window. |
+| P06-03 | First-time Missouri applicants need actual Intermediate issuance before early graduation. The published DOR exception for qualifying out-of-state Full License transfers remains available. |
+| P06-04 | An issued valid temporary Intermediate qualifies. An exam result or receipt does not establish issuance. |
+| P06-05 | The early age window is independent of the ordinary 184-day early renewal window. |
+| P06-06 | Direct graduation is available with an ordinarily renewable Intermediate expired for 184 literal days or less, subject to privilege, record and independent licensing and examination requirements. The expired document confers no driving validity. |
+| P06-07 | Moot for the confirmed direct-graduation case. A separate renewal is unnecessary in that case. |
+| P06-08 | Effective validity includes the statutory five-business-day extension when applicable. |
+| P06-09 | Actual reinstatement, confirmed Intermediate return, then Full graduation may occur on one day. Full issuance lookbacks remain separate. |
+| P06-10 | Mandatory revocation or expiration reapplication can lead to a new valid Intermediate and then Full graduation on the same day. Applicable examinations and relief of loss remain prerequisites. |
+
+Nine operational decisions are project-owner confirmations. The early window includes the date 30 calendar days before age 18 and ends the day before the birthday. The following public sources provide statutory and administrative context. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [DOR GDL FAQs](https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html) · [DOR temporary credential guidance](https://dor.mo.gov/faq/driver-license/new-look.html) · [12 CSR 10-24.190](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10)
+
 ## Pending DOR review
 
 | Decision | Question to confirm |
@@ -58,7 +75,7 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 | P04-11 | Can a minor graduate directly if day 182 occurs during expiration and the permit has not been reissued? |
 | P04 restoration and resumption | Does reinstatement day count, and when does credit resume if a required new permit is issued later? Hold the traditional date only when the open boundary could change it. |
 | P05-06 | Transaction-specific treatment of independent orders, including when an order affects renewal, credential return, or new issuance. Evaluate only confirmed outcomes and retain review for the order's affected transaction. |
-| P06 | May an applicant receive or renew Intermediate and graduate to Full on the same day in the early window? |
+| P06 adjusted-deadline boundary | Does direct graduation with an expired Intermediate extend beyond 184 literal calendar days when the adjusted working-day renewal deadline remains open? Preserve the separately supported age-18 path. |
 | P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |
 | P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |
 

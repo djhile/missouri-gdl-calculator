@@ -23,7 +23,8 @@ test('point-assessed traffic conviction applies the six-month and twelve-month l
   assert.equal(result.canCalculate, true);
   assert.equal(result.calculationFacts.trafficPointLookbackApplied, true);
   assert.equal(result.intermediate.date.toISOString().slice(0,10), '2027-03-12');
-  assert.equal(result.full.date.toISOString().slice(0,10), '2028-01-01'); // age-18 threshold is later
+  assert.equal(result.full.dateISO, '2027-12-02'); // Jan 1 minus 30 days, after the traffic anniversary.
+  assert.equal(result.full.graduation.prerequisite, 'intermediate_issuance');
 });
 
 test('point-assessed traffic conviction requires a date but no separate point confirmation', () => {

@@ -71,12 +71,13 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
     if (stage.state !== 'current' && stage.state !== 'blocked' && !transactions.reapplication &&
         related.some(candidate => candidate.state === 'review' &&
           (candidate.type === 'credential_return' || expired))) return reviewMilestone(stage);
-    const issuanceLabel = stage.directPermitGraduation ? 'Graduate to' : transactions.reapplication ? 'Reapply for'
+    const issuanceLabel = stage.directPermitGraduation || stage.graduation ? 'Graduate to' : transactions.reapplication ? 'Reapply for'
       : stage.baselineName === 'Full License' && holdsIntermediate ? 'Graduate to'
         : 'Apply for';
     return {
       ...stage,
-      actionLabel: stage.directPermitGraduation ? 'Direct Intermediate graduation'
+      actionLabel: stage.graduation ? stage.graduation.prerequisite ? 'Early graduation after Intermediate' : 'Early Full License graduation'
+        : stage.directPermitGraduation ? 'Direct Intermediate graduation'
         : stage.optional && actionable.has(stage.state) ? 'Optional supervised practice'
         : stage.state === 'current' ? 'Currently valid'
         : stage.state === 'completed' ? 'Previously completed'
@@ -88,8 +89,12 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
   });
   const [permit, intermediate, full] = milestones;
   const earliestFull = full.dateISO && actionable.has(full.state) ? full : null;
+  if (full.graduation?.path === 'renewable_expired_intermediate' && intermediate.transactionType === 'ordinary_renewal') {
+    intermediate.optional = true;
+    intermediate.actionLabel = 'Optional Intermediate renewal';
+  }
   if (actionable.has(intermediate.state) && intermediate.transactionType === undefined) {
-    intermediate.optional = Boolean(earliestFull && intermediate.dateISO >= earliestFull.dateISO);
+    intermediate.optional = Boolean(earliestFull && !full.graduation?.prerequisite && intermediate.dateISO >= earliestFull.dateISO);
     if (intermediate.optional) {
       intermediate.actionLabel = 'Optional Intermediate pathway';
       intermediate.reason += ' The Full License path is available by this date without first obtaining Intermediate.';

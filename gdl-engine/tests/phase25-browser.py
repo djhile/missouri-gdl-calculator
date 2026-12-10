@@ -6,6 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 HTML = ROOT / os.environ.get(
     'GDL_TEST_HTML', 'Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html')
+URL = os.environ.get('GDL_TEST_URL')
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
@@ -13,8 +14,13 @@ with sync_playwright() as playwright:
                             reduced_motion='reduce')
     page.set_default_timeout(5000)
     errors = []
+    requests = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.set_content(HTML.read_text(encoding='utf-8'), wait_until='domcontentloaded')
+    page.on('request', lambda request: requests.append(request.url))
+    if URL:
+        page.goto(URL, wait_until='domcontentloaded')
+    else:
+        page.set_content(HTML.read_text(encoding='utf-8'), wait_until='domcontentloaded')
 
     def select(field, value):
         page.locator('#' + field).select_option(value)
@@ -326,6 +332,24 @@ with sync_playwright() as playwright:
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 1, 2027')
     printed('Confirm the first countable day')
 
+    start(dob='2009-01-07')
+    credential('Instruction Permit', '2026-06-09', '2027-06-09', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    next_action('Apply for Intermediate License')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('Early graduation after Intermediate')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Obtain an issued valid Intermediate License')
+    expect(page.locator('#calendarEvents')).to_contain_text('Step 2 · Obtain an issued valid Intermediate License')
+    expect(page.locator('#calendarEvents')).to_contain_text('Step 3 · Graduate to Full License')
+    printed('Obtain an issued valid Intermediate License')
+
+    start(dob='2009-01-07')
+    credential('Intermediate License', '2025-11-01', '2026-06-07', details=lambda: (
+        select('outstandingRetest', 'No'), select('ordinaryRenewalConfirmed', 'Yes')))
+    next_action('Graduate to Full License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Optional Intermediate renewal')
+    expect(page.locator('#overviewChips')).to_contain_text('Expired')
+    printed('Separate renewal is unnecessary')
+
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})
         toggle = page.locator('#themeToggle')
@@ -344,5 +368,12 @@ with sync_playwright() as playwright:
     assert page.evaluate('window.__gdlStructuredResult') is None
 
     assert not errors, errors
+    assert requests == ([URL] if URL else []), requests
+    if URL:
+        policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute('content')
+        assert "connect-src 'none'" in policy and "form-action 'none'" in policy
+        assert len(policy.split("'sha256-")) == 3
+        assert page.evaluate('Object.keys(localStorage).every(key => key === "gdl-theme")')
+        assert page.evaluate('sessionStorage.length') == 0
     print('PASS: Phase 2.5 visible renewal, return, reapplication, status and responsive journeys.')
     browser.close()
