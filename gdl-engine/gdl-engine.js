@@ -199,8 +199,11 @@ function buildRoadmap(input) {
     : addDays(priorPermitDate || maxDate(base, age15), 182);
   const traditionalGate = maxDate(age16, intermediateRecordGate, permitHoldingGate);
   const priorPermitExpiry = credential === "Instruction Permit" ? credentialExpiry : priorLicenseExpiry;
+  const permitInterrupted = lossActive || (revocation.restored && !validNewPermit) ||
+    (credential === "Instruction Permit" && input.credentialValidity === "invalid") ||
+    (credential === "Nondriver ID" && input.concurrentPermitValid === "No");
   const permitContinuityUnconfirmed = !permitStageCompleted && priorPermitDate &&
-    priorPermitExpiry && priorPermitExpiry < traditionalGate;
+    (permitInterrupted || (priorPermitExpiry && priorPermitExpiry < traditionalGate));
   // Training answers establish completion, not a date at which unfinished
   // training will be complete. Keep a possible earlier path separate from the
   // adult projection. Unconfirmed prior Full history still needs P04 review.

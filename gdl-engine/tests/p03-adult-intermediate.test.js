@@ -118,11 +118,14 @@ test('P03 preserves supported traditional issuance and separates a conditional t
 });
 
 test('P04 permit continuity review holds the traditional date while the P03 date remains available', () => {
-  const result = calculate({ ...permit, credentialIssue: '2026-06-01', credentialExpiry: '2026-11-01',
-    dob: '2009-02-01', hours40: 'Yes', night10: 'Yes' });
-  assert.equal(result.intermediate.dateISO, '2027-02-01');
-  assert.equal(result.baseline.traditionalIntermediate.state, 'review');
-  assert.ok(result.intermediate.requirements.some(item => item.id === 'INTERMEDIATE-TRADITIONAL-HISTORY' && item.status === 'review'));
+  const minor = { ...permit, credentialIssue: '2026-06-01', dob: '2009-02-01', hours40: 'Yes', night10: 'Yes' };
+  for (const evidence of [{ credentialExpiry: '2026-11-01' },
+    { activeLoss: 'Yes', lossStatus: 'suspended', restoreDate: '2027-01-05' }]) {
+    const result = calculate({ ...minor, ...evidence });
+    assert.equal(result.intermediate.dateISO, '2027-02-01');
+    assert.equal(result.baseline.traditionalIntermediate.state, 'review');
+    assert.ok(result.intermediate.requirements.some(item => item.id === 'INTERMEDIATE-TRADITIONAL-HISTORY' && item.status === 'review'));
+  }
 });
 
 test('P03 shared validation recalculates applicable training evidence when the calculation date or DOB changes', () => {
