@@ -240,6 +240,9 @@ with sync_playwright() as playwright:
     expect(page.locator("#intermediateMilestoneCard")).to_contain_text("August 31, 2026")
 
     page.get_by_role("switch", name="Dark Mode").press("Space")
+    notice = page.locator(".development-preview-notice")
+    notice_color = notice.evaluate("(banner) => getComputedStyle(banner).color")
+    assert notice.locator("a").evaluate("(link) => getComputedStyle(link).color") == notice_color
     page.evaluate("window.scrollTo(0, 0)")
     capture(page, "phase3a-dark-appearance")
     page.get_by_role("switch", name="Dark Mode").press("Space")
