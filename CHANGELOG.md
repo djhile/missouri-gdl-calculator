@@ -1,5 +1,14 @@
 # Changelog
 
+## RC1 Phase 3A functional design preview
+
+- Added an owner-facing catalog of 22 selectable synthetic scenarios with normalized evidence, expected results and authoritative outcomes.
+- Made historical permit interruption entry discoverable without a current loss. Added a holding-credit summary, preserved official resources in Focus Mode and verified complex reports on Letter and A4.
+
+- Added Modern Missouri styling, a compact desktop wizard and summary, grouped Applicant Overview, semantic milestone states and an expandable calendar.
+- Added multiple independent examination orders, DOR acceptance dates by component, and structured alcohol actions to the visible intake.
+- Kept partial Overview changes separate from committed eligibility, with full restoration on cancellation. Expanded the printable evidence and added a synthetic browser acceptance utility.
+
 ## RC1 Phase 2.5 final policy reconciliation
 
 - Require qualifying permit reissuance when day 182 falls during ordinary expiration. Resume interrupted credit on actual restoration day for an existing permit or the day after mandatory new issuance.

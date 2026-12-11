@@ -23,6 +23,11 @@ with sync_playwright() as playwright:
     else:
         page.set_content(HTML.read_text(encoding='utf-8'), wait_until='domcontentloaded')
 
+    def open_overview():
+        overview = page.locator('#applicantOverview')
+        if overview.get_attribute('open') is None:
+            overview.locator('summary').first.click()
+
     def select(field, value):
         page.locator('#' + field).select_option(value)
 
@@ -105,6 +110,9 @@ with sync_playwright() as playwright:
     def printed(label):
         assert label in page.evaluate('buildPrintRecap().textContent')
 
+    expect(page.locator('#optionalCalendar')).not_to_have_attribute('open', '')
+    page.locator('#optionalCalendar > summary').click()
+
     start()
     credential('None')
     valid_status('Eligible')
@@ -114,7 +122,7 @@ with sync_playwright() as playwright:
     credential('Intermediate License', details=lambda: (select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
     valid_status('Valid')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Currently valid')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     page.get_by_role('button', name='Edit Credential expiration date', exact=True).click()
     page.locator('.overview-item.is-editing input').press('Escape')
     expect(page.get_by_role('button', name='Edit Credential expiration date', exact=True)).to_be_focused()
@@ -142,13 +150,14 @@ with sync_playwright() as playwright:
         credential('Intermediate License', details=lambda: (
             select('credentialValidity', 'withheld'), select('outstandingRetest', 'No')))
         next_action('Recover Intermediate License')
+        expect(page.locator('#summaryFacts')).to_contain_text('Confirm actual full reinstatement')
         expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Conditional return')
         printed('Confirm actual full reinstatement')
 
     start(events=True, loss='suspended')
     credential('Intermediate License', details=lambda: (
         select('credentialValidity', 'withheld'), select('outstandingRetest', 'No')))
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     expect(page.locator('[data-overview-edit="ordinaryRenewalConfirmed"]')).to_have_count(0)
     page.locator('[data-overview-edit="restoreDate"]').click()
     page.locator('.overview-item.is-editing input').fill('2027-02-02')
@@ -163,7 +172,7 @@ with sync_playwright() as playwright:
 
     start(actual='nonchemical_revocation')
     credential('Intermediate License')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     page.locator('[data-overview-edit="activeLossAnswer"]').click()
     page.locator('.overview-item.is-editing select').select_option('Yes')
     expect(page.locator('.overview-item.is-editing select')).to_have_attribute('aria-label', 'Driving privilege')
@@ -212,7 +221,7 @@ with sync_playwright() as playwright:
         expect(page.locator('#overviewChips')).to_contain_text(
             'Credential issuance required' if completed_exams else 'Retesting required')
         if completed_exams:
-            page.locator('#applicantOverview > summary').click()
+            open_overview()
             page.locator('[data-overview-edit="writtenExamRetestOn"]').click()
             page.locator('.overview-item.is-editing input').fill('2026-12-09')
             expect(page.locator('#overviewChips')).to_contain_text('Retesting required')
@@ -241,7 +250,7 @@ with sync_playwright() as playwright:
         select('priorCredentialType', 'Full License')
         fill('priorCredentialIssue', '2025-07-11')
         fill('priorLicenseExpiry', '2027-06-23')
-        expect(page.locator('#permitCompletion')).to_be_hidden()
+        expect(page.locator('#permitCompletion')).to_be_visible()
 
     start(dob='2006-06-23', events='traffic')
     credential('Nondriver ID', '2026-07-17', '2029-07-17', details=confirmed_prior_full)
@@ -270,7 +279,7 @@ with sync_playwright() as playwright:
     start(dob='2008-12-08', asof='2026-12-07')
     credential('Instruction Permit', '2026-06-01', '2027-06-01', details=lambda: (
         select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
     page.locator('[data-overview-edit="asof"]').click()
     page.locator('.overview-item.is-editing input').fill('2026-12-08')
@@ -280,17 +289,16 @@ with sync_playwright() as playwright:
     # Changing the calculation date advances to the first record answer that
     # needs reconfirmation. Close that editor before editing the date again.
     page.locator('.overview-item.is-editing select').press('Escape')
-    page.locator('[data-overview-edit="asof"]').click()
-    page.locator('.overview-item.is-editing input').fill('2026-12-07')
+    assert page.locator('#asof').input_value() == '2026-12-07'
     expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
-    assert page.locator('#hours40').input_value() == ''
+    assert page.locator('#hours40').input_value() == 'Yes'
 
     start(dob='2009-03-01')
     credential('Instruction Permit', '2026-10-01', '2027-10-01', details=lambda: (
         select('credentialValidity', 'valid'), select('outstandingRetest', 'No'),
         select('permitHistoryBasis', 'reissued'), fill('originalPermitIssue', '2026-06-09')))
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     page.locator('[data-overview-edit="originalPermitIssue"]').click()
     page.locator('.overview-item.is-editing input').fill('2026-06-10')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 9, 2026')
@@ -328,7 +336,7 @@ with sync_playwright() as playwright:
     expect(page.locator('#eligibilityTimeline')).to_contain_text('January 3, 2027')
     expect(page.locator('#calendarEvents')).to_contain_text('Intermediate License')
     printed('January 3, 2027')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     change_periods = page.locator('[data-overview-edit="permitLossPeriods"]')
     change_periods.click()
     editor = page.locator('.overview-item.is-editing')
@@ -368,7 +376,7 @@ with sync_playwright() as playwright:
     expect(page.locator('#eligibilityTimeline')).to_contain_text('August 16, 2027')
     expect(page.locator('#calendarEvents')).to_contain_text('Full License')
     printed('August 16, 2027')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     edit_alcohol = page.locator('[data-overview-edit="alcohol"]')
     edit_alcohol.click()
     page.locator('.overview-item.is-editing input').press('Escape')
@@ -390,7 +398,7 @@ with sync_playwright() as playwright:
     credential('None')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Additional information required')
     expect(page.locator('#fullMilestoneCard')).to_contain_text('September 14, 2027')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     page.locator('[data-overview-edit="nonalcoholicTrafficDate"]').click()
     page.locator('.overview-item.is-editing input').fill('2026-06-01')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
@@ -400,20 +408,25 @@ with sync_playwright() as playwright:
         select('credentialValidity', 'valid')
         select('outstandingRetest', 'No')
         page.locator('#independentExamEvidence > summary').click()
-        select('examOrderScope', 'existing_credential')
-        select('examOrderDisposition', 'pending')
-        select('examOrderVision', 'Yes')
-        fill('examOrderDeadline', '2026-12-07')
+        editor = page.locator('#examinationOrdersEditor')
+        editor.get_by_role('button', name='Add examination order').click()
+        editor.get_by_label('Order transaction', exact=True).select_option('existing_credential')
+        editor.get_by_label('Credential named in order').select_option('Intermediate License')
+        editor.get_by_label('Did DOR expressly confirm this transaction?').select_option('Yes')
+        editor.get_by_label('Order disposition').select_option('pending')
+        editor.get_by_label('Vision test', exact=True).check()
+        editor.get_by_label('Order deadline').fill('2026-12-07')
+        editor.get_by_role('button', name='Apply examination orders').click()
 
     start()
     credential('Intermediate License', details=pending_existing_order)
     valid_status('Valid')
     expect(page.locator('#dashboardExplanation')).to_contain_text('Independent DOR examination order outstanding')
     printed('Confirm the current disposition with Missouri DOR')
-    page.locator('#applicantOverview > summary').click()
-    edit_order = page.locator('[data-overview-edit="examOrderDisposition"]')
+    open_overview()
+    edit_order = page.locator('[data-overview-edit="examinationOrders"]')
     edit_order.click()
-    page.locator('.overview-item.is-editing select').press('Escape')
+    page.locator('.overview-item.is-editing select').first.press('Escape')
     expect(edit_order).to_be_focused()
     valid_status('Valid')
 
@@ -443,18 +456,20 @@ with sync_playwright() as playwright:
     credential('Instruction Permit', '2029-03-01', '2030-05-21', details=lambda: (
         select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
     expect(page.locator('#overviewChips')).to_contain_text('Age17 years')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
     page.locator('[data-overview-edit="dob"]').click()
     page.locator('.overview-item.is-editing input').fill('2012-02-28')
-    expect(page.locator('#overviewChips')).to_contain_text('Age18 years')
+    expect(page.locator('#overviewChips')).to_contain_text('Age17 years')
     expect(page.locator('[data-overview-edit="hours40"]')).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
 
     start(dob='2008-02-29', asof='2029-02-28', events='alcohol', alcohol='2028-11-02')
     credential('None')
     expect(page.locator('#overviewChips')).to_contain_text('Age20 years')
     expect(page.locator('#fullMilestoneCard')).to_contain_text('March 1, 2029')
-    page.locator('#applicantOverview > summary').click()
+    open_overview()
     expect(page.locator('[data-overview-edit="alcoholHistory"]')).to_be_visible()
     page.locator('[data-overview-edit="asof"]').click()
     page.locator('.overview-item.is-editing input').fill('2029-03-01')

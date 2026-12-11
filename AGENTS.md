@@ -40,6 +40,10 @@ Develop the full, independent Missouri GDL Calculator with accuracy first. The R
 - Verify the questionnaire and Overview with visible browser controls, including successful and review states. Keep Phase 3 visual redesign and production release gated separately.
 - The owner authorized publication of the reviewed Phase 2.5 checkpoint through the existing Pages workflow on December 10, 2026. The preview must identify itself in Focus Mode and print. Continue subsequent development on a separate branch and keep the rollback reference `rc1-preview-before-phase25`.
 
+## Phase 3A development boundary
+
+The owner approved D01–D10 for the functional design preview on `phase-3-design`. Preserve the Phase 2.5 engine at `rc1-phase2-5-final` and use the checked-in synthetic utilities for owner testing. Keep application data local and keep browser captures out of Git and Actions artifacts. Publication, production release and detailed component refinement require separate authorization. [Phase 3A implementation and acceptance guide](PHASE_3A_FUNCTIONAL_PREVIEW.md)
+
 ## Confirmed Phase 2 policies
 
 - Apply all five P08 owner confirmations. For a February 29 birth, use February 29 in leap years and March 1 otherwise for licensing age and the 30-day early graduation window. Preserve the actual DOB and independent examination, lookback, holding and expiration arithmetic.
