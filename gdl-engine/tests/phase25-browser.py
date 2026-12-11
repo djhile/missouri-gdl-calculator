@@ -150,6 +150,7 @@ with sync_playwright() as playwright:
         credential('Intermediate License', details=lambda: (
             select('credentialValidity', 'withheld'), select('outstandingRetest', 'No')))
         next_action('Recover Intermediate License')
+        expect(page.locator('#summaryFacts')).to_contain_text('Confirm actual full reinstatement')
         expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Conditional return')
         printed('Confirm actual full reinstatement')
 
