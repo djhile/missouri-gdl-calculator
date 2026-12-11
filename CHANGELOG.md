@@ -1,5 +1,9 @@
 # Changelog
 
+## RC1 Phase 2.5 P08 continuation
+
+- Resolved P08. Use February 29 in leap years and March 1 in non-leap years for licensing age. Align displayed age, credential chronology, eligibility thresholds, questionnaire applicability and early graduation. Preserve ordinary date arithmetic and reported expiry.
+
 ## RC1 Phase 2.5 P07 continuation
 
 - Implemented ten confirmed P07 decisions for applicable record events and controlling dates. Withhold unsupported issuance dates while preserving independent permit, renewal, return and age-21 outcomes. Added optional Intermediate classification evidence and updated the shared record guidance.

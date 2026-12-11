@@ -24,6 +24,8 @@ Use a feature branch and open a pull request. Check the regression suite, bundle
 
 ## Code map
 
+- P08 applies the owner-confirmed February 29 and March 1 licensing anniversary convention to age thresholds, exemptions and early Full graduation. [Decision register](ELIGIBILITY_DECISIONS.md#p08-resolved-by-project-owner-confirmation) · [Birthday regression fixtures](gdl-engine/tests/p08-licensing-birthday.test.js)
+
 - P07 uses established administrative effective dates, conviction dates and DOR-confirmed controlling dates. It preserves independent eligibility while material record questions remain in review. [Decision register](ELIGIBILITY_DECISIONS.md#p07-substantially-resolved-by-project-owner-confirmation) · [P07 regression fixtures](gdl-engine/tests/p07-record-lookbacks.test.js)
 
 - P06 supports early Full graduation from a valid or ordinarily renewable Intermediate and confirmed same-day issuance, reapplication and return sequences. P06 keeps the adjusted-deadline exception in review. [Decision register](ELIGIBILITY_DECISIONS.md#p06-resolved-within-the-confirmed-scope) · [Independent regression fixtures](gdl-engine/tests/p06-early-graduation.test.js)

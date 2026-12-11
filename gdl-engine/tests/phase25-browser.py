@@ -1,4 +1,5 @@
 """Synthetic Phase 2.5 journeys using questionnaire controls and displayed results."""
+from datetime import datetime, timezone
 from pathlib import Path
 import os
 from playwright.sync_api import expect, sync_playwright
@@ -390,6 +391,43 @@ with sync_playwright() as playwright:
     page.locator('.overview-item.is-editing input').fill('2026-06-01')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
     expect(page.locator('#fullMilestoneCard')).to_contain_text('September 12, 2027')
+
+    page.clock.set_fixed_time(datetime(2030, 12, 10, 18, tzinfo=timezone.utc))
+    start(dob='2012-02-29', asof='2030-01-29')
+    credential('Intermediate License', '2028-02-29', '2030-05-21', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    expect(page.locator('#overviewChips')).to_contain_text('Age17 years')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('January 30, 2030')
+    expect(page.locator('#eligibilityTimeline time[datetime="2030-01-30"]').first).to_be_visible()
+    expect(page.locator('#calendarGrid button[data-date="2030-01-30"]')).to_be_visible()
+    page.get_by_role('switch', name='Focus Mode').check()
+    expect(page.locator('#fullMilestoneCard')).to_be_visible()
+    printed('January 30, 2030')
+    printed('February 29, 2012')
+    page.get_by_role('switch', name='Focus Mode').uncheck()
+
+    start(dob='2012-02-29', asof='2030-02-28')
+    credential('Instruction Permit', '2029-03-01', '2030-05-21', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    expect(page.locator('#overviewChips')).to_contain_text('Age17 years')
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
+    page.locator('[data-overview-edit="dob"]').click()
+    page.locator('.overview-item.is-editing input').fill('2012-02-28')
+    expect(page.locator('#overviewChips')).to_contain_text('Age18 years')
+    expect(page.locator('[data-overview-edit="hours40"]')).to_have_count(0)
+
+    start(dob='2008-02-29', asof='2029-02-28', events='alcohol', alcohol='2028-11-02')
+    credential('None')
+    expect(page.locator('#overviewChips')).to_contain_text('Age20 years')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('March 1, 2029')
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="alcoholHistory"]')).to_be_visible()
+    page.locator('[data-overview-edit="asof"]').click()
+    page.locator('.overview-item.is-editing input').fill('2029-03-01')
+    expect(page.locator('#overviewChips')).to_contain_text('Age21 years')
+    expect(page.locator('[data-overview-edit="alcoholHistory"]')).to_have_count(0)
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('March 1, 2029')
 
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})

@@ -87,6 +87,13 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - All 217 regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. The continuation workflow verifies reproducibility, record edits, cancellation and shared presentation in Chromium.
 - Follow-up omitted GDL record questions once verified Full credential or renewal evidence, or projected reinstatement at age 21 or later, supports an independent transaction. All 218 regressions passed in the three zones and all seven private checks passed.
 
+### Phase 2.5 continuation — P08 licensing anniversary
+
+- Started from verified continuation head `3c5b793` on `phase-2-5-p07-continuation`, draft PR #5. Implemented the five owner-confirmed P08 decisions in one licensing anniversary helper shared by roadmap calculation, age display, questionnaire, validation and early graduation. The separate exam year and calendar-month functions retain their established behavior.
+- Added independently dated February 29, March 1, age-15, age-16, age-18, age-21 and century cases, along with P06 sequencing and shared browser boundary checks. Expanded the scenario audit with additional leap-birth dates.
+- All 228 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. Continuation CI checks the reproducible build, shared birthday displays and cross-view edits in Chromium.
+- Preserve P04-11, P04 restoration/resumption, P05-06, the adjusted P06 deadline, P07-04, P07-07 and P07-13. The authorized public preview remains the P06 merge.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

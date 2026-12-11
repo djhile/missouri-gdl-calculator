@@ -6,7 +6,9 @@ The owner authorized functional integration in the existing RC1 interface while 
 
 The engine publishes one presentation for the cards, requirements, next action, timeline, calendar and print. It overlays confirmed return or renewal, preserves the separate Full path, and withholds conflicting legacy dates for an unresolved same-credential transaction. A currently held credential retains its own date when a separate renewal window opens.
 
-Open policies remain P04-11, P04 restoration and resumption, P05-06, the P06 adjusted renewal deadline, P07-04, P07-07, P07-13 and P08. Preserve transaction-specific review and independently supported results.
+Open policies remain P04-11, P04 restoration and resumption, P05-06, the P06 adjusted renewal deadline, P07-04, P07-07 and P07-13. Preserve transaction-specific review and independently supported results.
+
+P08 is resolved. The licensing engine and questionnaire use February 29 in leap years and March 1 in other years for February 29 births. The shared anniversary controls displayed age, applicability, credential chronology and prospective stages. It also anchors the 30-day early graduation window. [Decision register](ELIGIBILITY_DECISIONS.md#p08-resolved-by-project-owner-confirmation)
 
 P07 is substantially resolved with ten original owner confirmations. Use a definitive controlling date for each applicable lookback. A confirmed historical boundary can establish that uncertainty is immaterial to a later independent licensing gate. Keep the age-21 route separate. [Decision register](ELIGIBILITY_DECISIONS.md#p07-substantially-resolved-by-project-owner-confirmation)
 

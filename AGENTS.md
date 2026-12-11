@@ -42,6 +42,8 @@ Develop the full, independent Missouri GDL Calculator with accuracy first. The R
 
 ## Confirmed Phase 2 policies
 
+- Apply all five P08 owner confirmations. For a February 29 birth, use February 29 in leap years and March 1 otherwise for licensing age and the 30-day early graduation window. Preserve the actual DOB and independent examination, lookback, holding and expiration arithmetic.
+
 - Apply the ten confirmed P07 decisions using established controlling dates. Keep alcohol, overall traffic, separately established nonalcoholic traffic and reinstatement independent. Preserve review for P07-04, P07-07 and P07-13 where they materially affect a result.
 
 - Apply the nine confirmed P06 decisions and record P06-07 as moot for directly graduating with a recently expired Intermediate. Preserve actual issuance and required same-day order, separate driving validity from graduation, and retain review beyond 184 literal days within an adjusted renewal window.

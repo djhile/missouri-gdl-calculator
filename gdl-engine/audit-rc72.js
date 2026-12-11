@@ -1,7 +1,7 @@
 /* RC7.2 read-only audit. Run with TZ=America/Chicago node audit-rc72.js. */
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm'), crypto=require('node:crypto');
 const {buildEligibility}=require('./gdl-engine-v2');
-const {addYears,addDays,ageAt,lookbackEligibilityDate}=require('./gdl-engine');
+const {licensingAnniversary,addDays,ageAt,lookbackEligibilityDate}=require('./gdl-engine');
 const bundle=fs.readFileSync(path.join(__dirname,'gdl-engine-v2.browser.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'..','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html'),'utf8');
 const ctx={window:{},Date,Set,Map,Object,Array,String,Number,Boolean,Math};vm.runInNewContext(bundle,ctx);
@@ -34,7 +34,7 @@ probe('P14','First-time applicant shortly before age 18',{...base,dob:'2009-01-0
 probe('P15','First-time applicant age 20, both lookbacks clear before projected 182-day permit gate',{...base,dob:'2006-06-21',trafficHistory:'Yes',trafficDate:'2026-01-01'},'Intermediate should be identified as unnecessary if direct Full License becomes eligible first',r=>r.intermediate.state==='not-applicable'||r.intermediate.dateISO<=r.full.dateISO,'path-design');
 probe('P16','Near age 18 with permit and completed hours, eligible for Intermediate now',{...permit,dob:'2009-01-01'},'Potential early graduation conditional on actual Intermediate issuance before age-18 date; assess if this should be offered',r=>r.full.dateISO==='2026-12-08','policy-review');
 probe('P17','Prior Intermediate expired; applicant in 30-day window',{...base,dob:'2009-01-01',credential:'Intermediate License',credentialIssue:'2025-01-01',credentialExpiry:'2026-12-01'},'Do not treat historical Intermediate as currently valid for early graduation; show required renewal/reissuance condition',r=>r.full.dateISO==='2027-01-01'||r.full.state==='conditional','defect',r=>({reason:r.full.reason}));
-probe('P18','Leap birthday age-21 threshold',{...base,dob:'2004-02-29',asof:'2025-02-28'},'AgeAtBase and exemption date must agree, whichever leap birthday policy DOR confirms',r=>(r.baseline.ageAtBase>=21)===(r.full.name==='Full License (21+)'),'defect');
+probe('P18','Leap birthday age-21 threshold',{...base,dob:'2004-02-29',asof:'2025-02-28',alcoholHistory:'Yes',alcoholDate:'2024-11-02'},'Reported age 20 on February 28; independent age-21 issuance on March 1',r=>r.baseline.ageAtBase===20&&r.full.dateISO==='2025-03-01'&&r.full.name==='Full License (21+)','regression');
 probe('P19','Reported active status after completed nonchemical reinstatement; old unexpired Full License remains most recent',full,'Input model must distinguish still-valid license from old invalid document awaiting mandatory retest',r=>r.full.state!=='current','missing-fact');
 probe('P20','Suspended same-day reinstatement, still suspended',{...full,status:'suspended',restoreDate:'2026-12-08',trafficHistory:'No'},'Projection is conditional on actual reinstatement, not unqualified eligible',r=>r.next?.state!=='eligible');
 probe('P21','Previously issued direct adult Full License may never have held permit',{...reapplication,priorCredentialIssue:'2025-07-10'},'Require evidence of completed permit stage rather than infer it from any Full License when retesting',r=>r.intermediate.requirements.find(q=>q.id==='INTERMEDIATE-PRIOR-PERMIT')?.status!=='met','missing-fact');
@@ -52,12 +52,12 @@ probe('P30','Valid current permit alongside later-issued Nondriver ID',{...permi
 const matrix={tested:0,valid:0,invalid:0,throws:0,parityMismatches:0,presentationParityMismatches:0,issueBeforeBase:0,futureIntermediateAfterFull:0,currentWithControllingLookback:0,examples:{}};
 const sample=(key,input,r)=>{if(!matrix.examples[key])matrix.examples[key]={input,result:summary(r)}};
 const asof='2026-12-08';
-for(const dob of ['2012-01-01','2011-12-08','2010-12-08','2009-01-01','2008-12-08','2007-06-14','2006-06-21','2005-12-09','2005-12-08','2004-06-14']){
+for(const dob of ['2012-01-01','2012-02-29','2011-12-08','2010-12-08','2009-01-01','2008-12-08','2008-02-29','2007-06-14','2006-06-21','2005-12-09','2005-12-08','2004-06-14','2004-02-29']){
  const age=ageAt(date(dob),date(asof));
  const hist=[{credential:'None'},{credential:'Nondriver ID',credentialIssue:'2026-12-01',credentialExpiry:'2029-12-01',priorHeld:'No'}];
  for(const [type,min] of [['Instruction Permit',15],['Intermediate License',16],['Full License',18]]){
   if(age<min)continue;
-  const issue=iso(addYears(date(dob),min));
+  const issue=iso(licensingAnniversary(date(dob),min));
   for(const expiry of ['2027-12-08','2026-10-08','2026-06-06']){
    if(expiry<issue)continue;
    hist.push({credential:type,credentialIssue:issue,credentialExpiry:expiry});

@@ -35,10 +35,27 @@ function maxDate(...dates) {
   const validDates = dates.filter(Boolean);
   return validDates.length ? new Date(Math.max(...validDates.map(date => date.getTime()))) : null;
 }
+function licensingAnniversary(dob, age) {
+  const year = dob.getFullYear() + age;
+  const month = dob.getMonth();
+  const day = dob.getDate();
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const anniversary = new Date(dob);
+  // P08 governs licensing birthdays only. Pass an explicit valid date so
+  // native overflow and the exam-validity year helper cannot decide this rule.
+  if (month === 1 && day === 29 && !leapYear) anniversary.setFullYear(year, 2, 1);
+  else anniversary.setFullYear(year, month, day);
+  anniversary.setHours(0, 0, 0, 0);
+  return anniversary;
+}
+
+function earlyGraduationWindowOpens(dob) {
+  return addDays(licensingAnniversary(dob, 18), -30);
+}
+
 function ageAt(dob, date) {
-  let age = date.getFullYear() - dob.getFullYear();
-  if (date.getMonth() < dob.getMonth() || (date.getMonth() === dob.getMonth() && date.getDate() < dob.getDate())) age--;
-  return age;
+  const age = date.getFullYear() - dob.getFullYear();
+  return date < licensingAnniversary(dob, age) ? age - 1 : age;
 }
 
 // Compare calendar dates without counting local hours across DST transitions.
@@ -216,8 +233,9 @@ function buildRoadmap(input) {
     (!(Object.hasOwn(input, "activeLoss") || input.actualReinstatementDate) ||
       (input.credentialValidity === "valid" && (permitUnaffected || input.outstandingRetest === "No")));
   const ageAtBase = ageAt(dob, base);
-  const age15 = addYears(dob, 15), age16 = addYears(dob, 16), age18 = addYears(dob, 18), age21 = addYears(dob, 21);
-  const full18Window = addDays(age18, -30);
+  const age15 = licensingAnniversary(dob, 15), age16 = licensingAnniversary(dob, 16);
+  const age18 = licensingAnniversary(dob, 18), age21 = licensingAnniversary(dob, 21);
+  const full18Window = earlyGraduationWindowOpens(dob);
   const intermediateTraffic = Object.hasOwn(input, "intermediateTrafficDate") ? input.intermediateTrafficDate : trafficDate;
   const intTraffic = intermediateTraffic ? lookbackEligibilityDate(intermediateTraffic, 6) : null;
   const intAlcohol = alcoholDate ? lookbackEligibilityDate(alcoholDate, 12) : null;
@@ -460,4 +478,6 @@ function buildRoadmap(input) {
     fullTraffic, fullAlcohol, directAdultPath, nonChemicalRevocation, chemicalRevocation, expiredBeyond184, nondriverLicenseReapplication, validThrough, permitStageCompleted, permitHolding, traditionalIntermediate, revocation};
 }
 
-module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, addYears, maxDate, ageAt, calendarDaysBetween, retestDeadline, effectiveCredentialExpiry, revocationIssuance, permitDocuments };
+module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, addYears, maxDate,
+  licensingAnniversary, earlyGraduationWindowOpens, ageAt, calendarDaysBetween, retestDeadline,
+  effectiveCredentialExpiry, revocationIssuance, permitDocuments };

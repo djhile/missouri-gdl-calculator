@@ -8,7 +8,8 @@
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
+const { addDays, licensingAnniversary, earlyGraduationWindowOpens, effectiveCredentialExpiry,
+  lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
 const { evaluateRecordEvidence } = require('./record-evidence');
 
 const CREDENTIALS = new Set([
@@ -68,11 +69,11 @@ function transactionQuestionFields(input) {
   const examEvidenceApplies = revocation.outstanding.length || expiryRetest ||
     voluntaryIdReapplication || (input.outstandingRetest === 'Yes' && !hasIndependentExamOrder(input));
   if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
-      evaluationDate < addYears(dateOnly(input.dob), 18) &&
+      evaluationDate < licensingAnniversary(dateOnly(input.dob), 18) &&
       (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
   const permitExpiry = dateOnly(permitDocuments(input).expiry);
   const dob = dateOnly(input.dob);
-  if (examEvidenceApplies || (dob && permitExpiry && permitExpiry < addYears(dob, 18) && permitHistoryInquiry(input))) {
+  if (examEvidenceApplies || (dob && permitExpiry && permitExpiry < licensingAnniversary(dob, 18) && permitHistoryInquiry(input))) {
     fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
     if (dateOnly(input.writtenExamCompletedDate)) fields.push('writtenExamRetestOn');
     if (dateOnly(input.skillsExamCompletedDate)) fields.push('skillsExamRetestOn');
@@ -90,7 +91,7 @@ function transactionQuestionFields(input) {
     fields.push('credentialIssuedAfterReinstatement');
   }
   const birth = dateOnly(input.dob);
-  if (input.credential === 'None' && birth && actual && actual >= addYears(birth, 16) && actual < addYears(birth, 18)) {
+  if (input.credential === 'None' && birth && actual && actual >= licensingAnniversary(birth, 16) && actual < licensingAnniversary(birth, 18)) {
     fields.push('outOfStateFullConfirmed');
   }
   return fields;
@@ -207,7 +208,7 @@ function credentialEvidence(input) {
 function requiresGDLHistory(input = {}) {
   const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
   if (!dob || !asof) return true;
-  const age21 = addYears(dob, 21);
+  const age21 = licensingAnniversary(dob, 21);
   if (asof >= age21) return false;
   const status = privilegeStatus(input);
   const expected = dateOnly(input.restoreDate);
@@ -230,7 +231,7 @@ function permitHistoryInquiry(input) {
   if (!dob || !asof) return true;
   const status = privilegeStatus(input);
   const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
-  const adult = addYears(dob, 18);
+  const adult = licensingAnniversary(dob, 18);
   if (asof >= adult || base >= adult || input.permitCompletion === 'Yes') return false;
   const { intermediateTraffic: traffic, alcohol } = evaluateRecordEvidence(input, dateOnly);
   return !(traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
@@ -247,7 +248,7 @@ function requiresPermitProgress(input = {}) {
   const dob = dateOnly(input.dob);
   const original = basis === 'training_only' ? dateOnly(input.asof)
     : dateOnly(['accepted', 'reissued'].includes(basis) ? input.originalPermitIssue : issue);
-  return !dob || !!original && addDays(original, 182) < addYears(dob, 18);
+  return !dob || !!original && addDays(original, 182) < licensingAnniversary(dob, 18);
 }
 
 function parsePermitLossPeriods(value) {
@@ -282,7 +283,7 @@ function permitHistoryEvidence(input) {
     original = dateOnly(input.originalPermitIssue);
     const latest = dateOnly(issue) || asof;
     if (!original) add('originalPermitIssue', 'required', 'Enter the original qualifying issue date. For out-of-state credit, enter only the start date accepted by Missouri DOR.');
-    else if ((dob && original < (basis === 'accepted' ? dob : addYears(dob, 15))) || (latest && original > latest)) {
+    else if ((dob && original < (basis === 'accepted' ? dob : licensingAnniversary(dob, 15))) || (latest && original > latest)) {
       add('originalPermitIssue', 'date_order', 'The qualifying date must be consistent with the applicant’s age and on or before the latest permit issue or calculation date. Verify it with Missouri DOR.');
     }
   }
@@ -290,7 +291,7 @@ function permitHistoryEvidence(input) {
   const active = ['suspended', 'revoked'].includes(input.status);
   const relevantRestoration = restoration && restoration > original;
   if (original && (active || relevantRestoration || input.permitCreditInterruption === 'Yes') &&
-      (!dob || addDays(original, 182) < addYears(dob, 18))) {
+      (!dob || addDays(original, 182) < licensingAnniversary(dob, 18))) {
     fields.push('permitCreditInterruption');
     if (!['Yes', 'No', 'completed'].includes(input.permitCreditInterruption)) {
       add('permitCreditInterruption', 'required', 'Confirm whether a suspension or revocation interrupted the holding period before completion.');
@@ -428,10 +429,9 @@ function validateApplicantInput(input = {}) {
     }
     const minimumAge = { 'Instruction Permit': 15, 'Intermediate License': 16, 'Full License': 18 }[type];
     if (!minimumAge) return;
-    const birthday = addYears(dob, minimumAge);
     // This lower bound permits the documented early graduation window.
     // The printed issue date alone cannot establish how the holder qualified.
-    const earliest = type === 'Full License' ? addDays(birthday, -30) : birthday;
+    const earliest = type === 'Full License' ? earlyGraduationWindowOpens(dob) : licensingAnniversary(dob, minimumAge);
     if (issue < earliest) add(field, 'before_minimum_age', 'The issue date is earlier than the standard Missouri eligibility window for this credential. Verify the record with DOR if an exception applies.');
   }
 

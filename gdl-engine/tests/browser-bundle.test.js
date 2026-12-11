@@ -185,3 +185,18 @@ test('P07 confirmed and unresolved record evidence match in source and browser',
     assert.equal(JSON.stringify(bundled.validation.recordErrors), JSON.stringify(node.validation.recordErrors));
   }
 });
+
+test('P08 source and bundle agree across the February 28 and March 1 licensing age boundary', () => {
+  const input = { dob: '2008-02-29', credential: 'Instruction Permit', credentialIssue: '2025-04-01',
+    credentialExpiry: '2026-07-01', status: 'none', hours40: 'Yes', night10: 'Yes',
+    trafficHistory: 'No', alcoholHistory: 'No' };
+  const browser = loadBrowserEngine();
+  assert.equal(browser.parseApplicantDate('2026-02-29'), null);
+  for (const [asof, age] of [['2026-02-28', 17], ['2026-03-01', 18]]) {
+    const source = buildEligibility({ ...input, asof });
+    const bundled = browser.buildEligibility({ ...input, asof });
+    assert.equal(bundled.calculationFacts.ageAtCalculationBase, age);
+    assert.equal(JSON.stringify(bundled.validation), JSON.stringify(source.validation));
+    assert.equal(JSON.stringify(bundled.presentation), JSON.stringify(source.presentation));
+  }
+});

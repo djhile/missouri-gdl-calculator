@@ -85,6 +85,18 @@ Nine operational decisions are project-owner confirmations. The early window inc
 
 These operational decisions come from the project owner. Clearance is the day after the full calendar-month anniversary. Official references provide statutory and administrative context. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [§302.525](https://revisor.mo.gov/main/OneSection.aspx?section=302.525) · [§302.505](https://revisor.mo.gov/main/OneSection.aspx?section=302.505) · [§302.574](https://revisor.mo.gov/main/OneSection.aspx?section=302.574) · [§302.302](https://revisor.mo.gov/main/OneSection.aspx?section=302.302) · [DOR alcohol enforcement guidance](https://dor.mo.gov/driver-license/revocation-reinstatement/dwi.html)
 
+## P08 resolved by project-owner confirmation
+
+| Decision | Licensing anniversary for February 29 births |
+|---|---|
+| P08-01 | Minimum permit age follows the 15th licensing anniversary. A February 29, 2012 birth reaches age 15 on March 1, 2027. |
+| P08-02 | The 18th anniversary controls adult licensing and permit-stage exemptions. For that birth date, age 18 begins March 1, 2030. |
+| P08-03 | The early Full graduation window begins 30 calendar days before the confirmed 18th anniversary and ends the day before it. In the example it runs January 30 through February 28, 2030. |
+| P08-04 | The age-21 exemption starts on the 21st licensing anniversary. A February 29, 2008 birth reaches it on March 1, 2029. Independent licensing requirements still apply. |
+| P08-05 | Use February 29 in leap years and March 1 otherwise. Keep the recorded date of birth and ordinary birthday calculations. |
+
+The March 1 convention is the project owner's operational confirmation. Reported expiration, exam anniversary arithmetic, holding, extensions, deadlines and calendar-month lookbacks remain governed by their own rules. [§302.130](https://revisor.mo.gov/main/OneSection.aspx?section=302.130) · [§302.171](https://revisor.mo.gov/main/OneSection.aspx?section=302.171) · [§302.177](https://revisor.mo.gov/main/OneSection.aspx?section=302.177) · [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178)
+
 ## Pending DOR review
 
 | Decision | Question to confirm |
@@ -96,6 +108,5 @@ These operational decisions come from the project owner. Clearance is the day af
 | P07-04 | Which date controls when one incident produces qualifying administrative and criminal actions? Accept a DOR-confirmed controlling date. |
 | P07-07 | How should an unresolved alcohol-related versus nonalcoholic classification affect the Intermediate traffic gate? Preserve separately established nonalcoholic dates and established Full results. |
 | P07-13 | Which date controls a qualifying action with restricted privilege when an ordinary suspension never takes effect? Accept a DOR-confirmed controlling date. |
-| P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |
 
 See the [historical RC7.2 audit](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for the original questions. P05 still governs unresolved document and examination obligations after actual reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.

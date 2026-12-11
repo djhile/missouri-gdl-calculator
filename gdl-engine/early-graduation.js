@@ -1,4 +1,4 @@
-const { addDays, addYears, maxDate, retestDeadline } = require('./gdl-engine');
+const { addDays, licensingAnniversary, earlyGraduationWindowOpens, maxDate, retestDeadline } = require('./gdl-engine');
 const { isoDate, examinationOrderAffects } = require('./applicant-facts');
 const { parseApplicantDate } = require('./input-validation');
 
@@ -8,8 +8,8 @@ const actionable = new Set(['eligible', 'future', 'conditional']);
 // Evaluate the dependency before selecting a Full milestone. Eligibility to
 // obtain an Intermediate never establishes that a valid license was issued.
 function evaluateEarlyGraduation(input, raw, facts, transactions) {
-  const eighteenth = addYears(input.dob, 18);
-  const floor = maxDate(raw.base, addDays(eighteenth, -30), raw.fullTraffic, raw.fullAlcohol);
+  const eighteenth = licensingAnniversary(input.dob, 18);
+  const floor = maxDate(raw.base, earlyGraduationWindowOpens(input.dob), raw.fullTraffic, raw.fullAlcohol);
   if (floor >= eighteenth || !actionable.has(raw.full.state)) return null;
   const { credential, privilege, examinations } = facts;
   const license = credential?.type === 'Nondriver ID' ? facts.previousCredential : credential;
