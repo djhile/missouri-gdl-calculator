@@ -32,6 +32,7 @@ jobs:
           for zone in America/Chicago UTC America/Los_Angeles; do
             TZ="$zone" npm test || exit 1
           done
+          TZ=America/Chicago node gdl-engine/tests/phase3a-scenarios.cjs --all
       - name: Build and verify reproducibility
         id: build
         run: |

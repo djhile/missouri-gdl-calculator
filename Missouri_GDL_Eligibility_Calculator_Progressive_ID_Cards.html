@@ -147,7 +147,7 @@ footer:not(.site-footer){max-width:980px;margin:0 auto;color:#7a828d}.site-foote
 .question-nav{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}.question-nav .back{min-width:76px}.question-nav #questionSkip{min-width:0;flex:1;background:#eef3f5;color:#34505d;box-shadow:none;padding:11px 9px;font-size:.82rem}.question-nav #questionNext{min-width:0;flex:1}
 #printRecap{display:none}
 @media print{
-  @page{size:letter portrait;margin:10mm}
+  @page{margin:10mm}
   body{background:#fff!important;color:#111!important;font:10pt/1.35 Arial,sans-serif}
   body>*{display:none!important}
   #printRecap{display:block!important;position:static!important;width:100%!important;color:#111!important}
@@ -213,7 +213,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
 .lite-switch-track span{display:block;width:19px;height:19px;background:#fff;border-radius:50%;box-shadow:0 1px 4px #0002;transition:transform .18s ease}
 .lite-switch input:checked+.lite-switch-track{background:#167a98}.lite-switch input:checked+.lite-switch-track span{transform:translateX(18px)}
 .lite-switch input:focus-visible+.lite-switch-track{outline:3px solid rgba(31,139,170,.35);outline-offset:3px}
-body.lite-mode .hero,body.lite-mode .feature-strip,body.lite-mode .resource-section,body.lite-mode #how-it-works{display:none!important}
+body.lite-mode .hero,body.lite-mode .feature-strip,body.lite-mode #how-it-works{display:none!important}
 body.lite-mode .wrap{padding-top:12px}
 body.lite-mode .page-intro{margin-top:12px}
 body.lite-mode #sources{margin-top:20px}
@@ -406,7 +406,7 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
 }
 @media print {
   #printRecap .print-evidence { break-inside: auto; }
-  #printRecap .print-evidence li { margin-bottom: 1mm; overflow-wrap: anywhere; }
+  #printRecap .print-evidence li { margin-bottom: 1mm; overflow-wrap: anywhere; break-inside: avoid; }
 }
 </style>
 </head>
@@ -450,7 +450,7 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
 <!-- Live dashboard uses engine output only for personalized dates. No eligibility rules live here. -->
 <section class="eligibility-dashboard" id="eligibilityDashboard" aria-labelledby="dashboardHeading">
   <div class="dashboard-heading"><div><h2 id="dashboardHeading">Live eligibility summary</h2><p id="dashboardHint">Complete applicable questions to unlock personalized dates.</p></div><span id="dashboardState" class="dashboard-state">Awaiting answers</span></div>
-  <div class="dashboard-metrics" aria-live="polite"><div class="dash-metric"><span>Next licensing action</span><strong id="dashCredential">—</strong></div><div class="dash-metric"><span>Projected eligibility</span><strong id="dashDate">—</strong></div></div>
+  <div class="dashboard-metrics" aria-live="polite"><div class="dash-metric"><span>Licensing transaction</span><strong id="dashCredential">—</strong></div><div class="dash-metric"><span>Projected eligibility</span><strong id="dashDate">—</strong></div></div>
   <dl class="summary-facts" id="summaryFacts" aria-live="polite"></dl>
   <p id="dashboardError" class="calculation-error" role="alert" hidden></p>
   <p id="dashboardExplanation" class="dashboard-explanation" hidden></p>
@@ -1124,6 +1124,12 @@ function applicantEvidenceFields(input) {
     if (!input.examinationOrders?.length && input.outstandingRetest !== "Yes") fields.push("independentExaminationOrder");
   }
   if (fields.includes("alcoholDate")) fields.push("alcoholEvents");
+  // A past interruption can matter even when no loss is active and no
+  // restoration has been reported on the privilege screen.
+  if (fields.includes("permitHistoryBasis") && !fields.includes("permitCreditInterruption") &&
+      engine.getApplicableFields({ ...input, permitCreditInterruption: "Yes" }).includes("permitCreditInterruption")) {
+    fields.push("permitCreditInterruption");
+  }
   if (input.credential === "Full License" || input.priorCredentialType === "Full License") fields.push("permitCompletion");
   return fields;
 }
@@ -1989,6 +1995,7 @@ function buildPrintRecap(){
   const result=calculated?.canCalculate ? {...calculated,...calculated.presentation} : calculated;
   add(recap,'h1','Missouri GDL Eligibility Summary · RC1 Development Preview');
   add(recap,'div','Development preview · Phase 3A • Testing only; not a production release • Generated '+fmt(today())+' • Not an official DOR determination','print-meta');
+  if (result?.provenance?.ruleCatalogVersion) add(recap,"p","Rule catalog " + result.provenance.ruleCatalogVersion,"print-small");
   add(recap,'h2','Applicant information');const grid=add(recap,'div','','print-details');
   const rows=[['Date of birth','dob'],['Calculation date','asof'],['Driving privilege','privilegeStatus'],['Most recent credential','credential']];
   if(gdlHistoryRequired())rows.push(['Point-assessed traffic conviction (12 months)','trafficHistory'],['Alcohol-related contact (12 months)','alcoholHistory']);
@@ -2082,6 +2089,7 @@ function buildPrintRecap(){
     if(result.full.requirements.some(r=>r.id==='FULL-AGE21-EXEMPT'))add(recap,'p','At age 21 all GDL requirements, including both lookbacks, cease. Independent licensing and reinstatement requirements remain.','print-small');
   }
   add(recap,'div','Informational only. DOR records, legal requirements, testing and documentation control. Contact DOR to confirm your record and event classifications. Official sources: dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html • revisor.mo.gov (§§302.130, 302.177, 302.178) • dor.mo.gov/driver-license/revocation-reinstatement/reinstatement-requirements.html','print-note');
+  add(recap,"p","Printed and saved reports may contain personal information. Store or share them accordingly.","print-small");
   return recap;
 }
 function printOnePageRecap(){buildPrintRecap();window.print();}
@@ -2101,11 +2109,25 @@ function renderEligibilityDashboard(result){
   const summary = $("summaryFacts");
   summary.replaceChildren();
   if (result) {
-    const controlling = next?.requirements.find(req => req.isControlling || req.status === "pending" || req.status === "review");
+    const controlling = next?.requirements.find(req => req.isControlling) ||
+      next?.requirements.find(req => req.status === "pending" || req.status === "review");
+    const prerequisite = next?.sequence?.find(step => step.status === "pending" && step.id !== "graduate_full") ||
+      next?.requirements.find(req => req.status === "pending" &&
+        ["TRANSACTION-REINSTATEMENT", "DRIVING-PRIVILEGE-REINSTATEMENT"].includes(req.id)) ||
+      (next?.examAssessment?.state === "outstanding"
+        ? next.requirements.find(req => req.id === "REQUIRED-EXAMINATIONS") : null);
+    const holding = result.applicantFacts.permitHistory;
+    const holdingDate = holding.latestPossibleHoldingCompletion;
     const facts = [
       ["Current applicant status", result.applicantStatus.primary],
       ["Next available credential", next?.baselineName || next?.name],
       ["Earliest Full License", result.earliestFull?.date ? fmt(result.earliestFull.date) : null],
+      ["Next recommended action", prerequisite?.title || next?.nextLabel],
+      ["Qualifying permit holding", holding.originalQualifyingIssueDate
+        ? holding.holdingCompleted ? "Completed"
+          : holdingDate ? "Holding-credit date " + fmt(D(holdingDate)) + " · completion pending"
+            : "Needs confirmation"
+        : null],
       ["Primary requirement", controlling?.title]
     ];
     for (const [label, value] of facts) {

@@ -4,6 +4,8 @@
 
 The owner authorized a Modern Missouri functional preview on `phase-3-design` from `rc1-phase2-5-final`. The work covers the mobile-first questionnaire and live summary, atomic Applicant Overview, optional calendar, semantic milestone cards, printing and structured complex intake. Keep the verified Phase 2.5 deployment separate while the owner tests the functional design. [Phase 3A implementation and input traceability](PHASE_3A_FUNCTIONAL_PREVIEW.md)
 
+The acceptance follow-up adds 22 selectable synthetic scenarios, historical interruption discovery without an active loss, a holding-credit summary and expanded browser evidence. The engine hashes match the protected checkpoint. Review the draft preview locally before authorizing any detailed component refinement or publication.
+
 ## Final Phase 2.5 policy reconciliation
 
 The owner resolved all ten remaining decisions on permit continuity, independent orders, the adjusted early graduation deadline and record lookbacks. See the [decision register](ELIGIBILITY_DECISIONS.md#final-phase-2-decisions) and [accuracy audit and fixture matrix](PHASE_2_ACCURACY_REPORT.md).

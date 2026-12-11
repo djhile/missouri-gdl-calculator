@@ -1,6 +1,8 @@
 # Missouri GDL Calculator RC1
 
-Independent Missouri GDL eligibility calculator. Release Candidate 1 continues development from the audited Full RC7.2 baseline. Production release and major visual changes remain on hold. See the [milestone log](PLANS.md) and [eligibility decision table](ELIGIBILITY_DECISIONS.md).
+Independent Missouri GDL eligibility calculator. Release Candidate 1 continues development from the audited Full RC7.2 baseline. Production release remains on hold. See the [milestone log](PLANS.md) and [eligibility decision table](ELIGIBILITY_DECISIONS.md).
+
+For Phase 3A owner review on `phase-3-design`, open the standalone HTML file locally and use the [functional preview and synthetic scenario guide](PHASE_3A_FUNCTIONAL_PREVIEW.md). The public RC1 preview serves the protected Phase 2.5 checkpoint. Phase 2.5 owner acceptance remains pending.
 
 ## Development preview
 
