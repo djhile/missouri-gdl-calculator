@@ -4,7 +4,7 @@
 
 The [final decision register](ELIGIBILITY_DECISIONS.md#final-phase-2-decisions) records the ten closing owner confirmations. The [rule catalog](gdl-engine/rule-catalog.js) labels statutes, regulations, published DOR guidance and owner confirmations separately. Missouri law distinguishes nonalcoholic traffic for Intermediate from all applicable point-assessed traffic for Full. Published DOR guidance describes the 182-day permit period and the day-after-issuance start. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [DOR graduated driver license guidance](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html)
 
-The [final independent regression fixtures](gdl-engine/tests/final-phase2-policy.test.js) cover eleven labeled scenarios and 23 evaluated variants, including overlapping losses, reversed event order, evidence removal and the day after the renewal deadline. Fixtures compute expected dates from the stated calendar boundaries and check actual transaction, status or prerequisite as applicable. Legacy assertions remain in the suite. Assertions that encoded an open question now verify the confirmed outcome. The generated audit exercises combined inputs and compares the source and browser implementations. That check measures consistency and does not establish legal accuracy.
+The [final independent regression fixtures](gdl-engine/tests/final-phase2-policy.test.js) cover eleven labeled scenarios and 25 evaluated variants, including overlapping losses, reversed event order, evidence removal and the day after the renewal deadline. Fixtures compute expected dates from the stated calendar boundaries and check actual transaction, status or prerequisite as applicable. Legacy assertions remain in the suite. Assertions that encoded an open question now verify the confirmed outcome. The generated audit exercises combined inputs and compares the source and browser implementations. That check measures consistency and does not establish legal accuracy.
 
 ## Policy-to-regression traceability
 
@@ -39,7 +39,7 @@ The [final independent regression fixtures](gdl-engine/tests/final-phase2-policy
 
 ## Verification
 
-- 239 automated regressions passed in each of America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed. The public fixture set uses synthetic dates.
+- 240 automated regressions passed in each of America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed. The public fixture set uses synthetic dates.
 - The 44,400-scenario matrix produced zero source/browser calculation or presentation mismatches, exceptions, dates before the transaction base, or controlling issuance lookbacks on current credentials.
 - The embedded browser source matched the generated bundle. The standalone HTML and browser bundle reproduced byte for byte. The draft branch CI runs full deployment build reproducibility and Chromium acceptance against the generated artifact.
 - The public HTTPS preview returned the existing P06 build marker and matching SHA-256 `da8c0eda028a2acc54087fbbc9c460067305853b5fbf6bd2dcd80452b9b90b5a`.

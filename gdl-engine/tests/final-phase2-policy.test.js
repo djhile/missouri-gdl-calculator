@@ -92,6 +92,18 @@ test('Final F: pending order preserves established validity; actual withdrawal t
   assert.equal(withdrawn.applicantStatus.credentialStatus, 'invalidated');
 });
 
+test('Final F intake: normalize visible order evidence before evaluating renewal and validity', t => {
+  const input = { ...license, functionalIntake: true, restrictedPrivilegeCurrent: 'No',
+    examOrderScope: 'ordinary_renewal', examOrderDisposition: 'pending', examOrderSkills: 'Yes' };
+  const pending = calculate(t, input);
+  assert.equal(pending.transactions.ordinaryRenewal.reason, 'independent_examinations_outstanding');
+  assert.equal(pending.applicantStatus.primary, 'Valid');
+  const accepted = buildEligibility({ ...baseline, ...input,
+    examOrderDisposition: 'accepted', examOrderAcceptedDate: '2026-12-10' });
+  assert.equal(accepted.transactions.ordinaryRenewal.dateISO, '2026-12-10');
+  assert.equal(accepted.transactions.ordinaryRenewal.independentExaminationsAcceptedOn, '2026-12-10');
+});
+
 test('Final G: adjusted Monday deadline supports direct graduation and leaves driving validity expired', t => {
   const evidence = { ...license, dob: '2009-02-10', credentialExpiry: '2026-07-10',
     ordinaryRenewalConfirmed: 'Yes' };

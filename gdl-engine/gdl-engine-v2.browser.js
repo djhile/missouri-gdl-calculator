@@ -1226,7 +1226,7 @@ const dateFields = [
 
 function normalizeApplicantInput(answers) {
   const input = applyLossEvidence(answers);
-  input.hasIndependentExamOrder = hasIndependentExamOrder(answers);
+  input.hasIndependentExamOrder = hasIndependentExamOrder(input);
   input.hasSeparateReapplicationRetest = hasSeparateReapplicationRetest(input);
   input.higherCredentialOrderOnly = higherCredentialOrderOnly(answers);
   if (input.credential === 'None') {
