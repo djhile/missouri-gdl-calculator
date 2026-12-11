@@ -35,14 +35,24 @@ The [final independent regression fixtures](gdl-engine/tests/final-phase2-policy
 - A forecast for reissuance or reinstatement is a planning date. Update the underlying facts when the event occurs. Same-day permit reissue and Intermediate processing still require license-office confirmation where it would control early Full graduation.
 - The visible order editor records one order for the reported credential and the date DOR accepted its final component. Structured input can represent multiple simultaneous orders and distinct dates per component. A favorable renewal or return requires both transaction-specific evidence and the ordinary independent qualifications.
 - A missing controlling classification or order disposition leaves the affected result in review. The scope of a particular DOR order remains applicant-specific.
-- The RC1 interface remains the Phase 2.5 design. The published checkpoint is P06 at `e3027c47a9ad9de6a4e5cea4c7c9ceb9ef32e521`. For any separately authorized publication, anchor a new `rc1-preview-before-final-phase2` rollback reference at that SHA without moving earlier tags. Roll back with a revert commit and verify the resulting Pages payload over HTTPS.
+- The RC1 interface remains the Phase 2.5 design. The previous P06 checkpoint is anchored by `rc1-preview-before-final-phase2` at `e3027c47a9ad9de6a4e5cea4c7c9ceb9ef32e521`. Roll back by reverting the published change, rebuilding through the same workflow, and verifying the resulting Pages payload over HTTPS.
 
 ## Verification
 
 - 240 automated regressions passed in each of America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed. The public fixture set uses synthetic dates.
 - The 44,400-scenario matrix produced zero source/browser calculation or presentation mismatches, exceptions, dates before the transaction base, or controlling issuance lookbacks on current credentials.
 - The embedded browser source matched the generated bundle. The standalone HTML and browser bundle reproduced byte for byte. The draft branch CI runs full deployment build reproducibility and Chromium acceptance against the generated artifact.
-- The public HTTPS preview returned the existing P06 build marker and matching SHA-256 `da8c0eda028a2acc54087fbbc9c460067305853b5fbf6bd2dcd80452b9b90b5a`.
+- Before publication, the public HTTPS preview returned the P06 build marker and matching SHA-256 `da8c0eda028a2acc54087fbbc9c460067305853b5fbf6bd2dcd80452b9b90b5a`.
+
+## Final publication verification
+
+The owner authorized publishing source `3646c9e96626ea4e5b632021d724337706e0fd2e` from PR #5. Main and Pages serve merge `4121766f4e44f264f5e20a36e193b4908623ab97`, with an identical source tree. Main CI passed all 240 tests per time zone, reproducibility, artifact upload, deployment, and the live hash and Chromium checks. [Main Pages workflow](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48713822679)
+
+The canonical HTTPS endpoint responded with HTTP 200. Both the response and an independent reconstruction of the deployment artifact matched SHA-256 `1a2c3765b55f013448afb0385512957a40aa05d00a991f4d8347f5a9be6e004a`. The embedded engine matched the reviewed browser bundle. Another 148 synthetic policy regressions passed against the engine extracted from the verified response.
+
+The live suite passed desktop and mobile, light and dark themes, questionnaire and Overview edits, keyboard cancellation, milestones, calendar, timeline, Focus Mode, the Development Preview notice and print/PDF. It verified the two script hashes and the CSP restrictions on connections and forms. Browser journeys made no application network requests beyond the initial HTTPS navigation, and retained only the theme preference in local storage. [Post-deployment verification](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48713822679/job/149743872030)
+
+The baseline tag `rc1-phase2-5-final` and the branch `phase-3-design` both start at the verified deployed commit. Owner acceptance remains open. [Owner acceptance checklist](OWNER_ACCEPTANCE_PHASE_2_5.md)
 
 The historical RC7.2 probe set still reports 11 flags. Its original lead-up inputs and expectations serve as historical characterization:
 

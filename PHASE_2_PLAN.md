@@ -1,5 +1,7 @@
 # Phase 2 transaction-aware eligibility
 
+The final RC1 Phase 2.5 development preview is published and technically verified. Owner acceptance is tracked in issue #2. The `phase-3-design` branch starts at the verified deployment baseline. Major design work and production release require separate authorization. [Publication verification](PHASE_2_ACCURACY_REPORT.md#final-publication-verification) · [Owner acceptance checklist](OWNER_ACCEPTANCE_PHASE_2_5.md)
+
 ## Phase 2.5 functional integration
 
 The owner authorized functional integration in the existing RC1 interface while the Phase 3 visual redesign remains on hold. The [question applicability matrix](QUESTION_APPLICABILITY.md) records which facts are derived, requested, or sent for DOR confirmation. Current loss now starts with Yes/No and exposes its follow-ups inline. Reported historical reinstatement is independent of current loss.

@@ -1,5 +1,11 @@
 # Changelog
 
+## RC1 Phase 2.5 final development preview
+
+- Published authorized PR #5 from `3646c9e96626ea4e5b632021d724337706e0fd2e`. The resulting merge `4121766f4e44f264f5e20a36e193b4908623ab97` has the same source tree.
+- Verified the reproducible artifact and live Chromium checks. The HTTPS payload returned 200 and matched SHA-256 `1a2c3765b55f013448afb0385512957a40aa05d00a991f4d8347f5a9be6e004a`. [Pages workflow](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48713822679)
+- Anchored the previous P06 preview under `rc1-preview-before-final-phase2` and the published preview under `rc1-phase2-5-final`. Created `phase-3-design` at the published commit. Owner acceptance, Phase 3 design authorization and production readiness remain separate.
+
 ## RC1 Phase 2.5 final policy reconciliation
 
 - Require qualifying permit reissuance when day 182 falls during ordinary expiration. Resume interrupted credit on actual restoration day for an existing permit or the day after mandatory new issuance.
