@@ -6,7 +6,13 @@ The owner authorized functional integration in the existing RC1 interface while 
 
 The engine publishes one presentation for the cards, requirements, next action, timeline, calendar and print. It overlays confirmed return or renewal, preserves the separate Full path, and withholds conflicting legacy dates for an unresolved same-credential transaction. A currently held credential retains its own date when a separate renewal window opens.
 
-Open policies remain P03, P04, P05-06 detailed transaction rules, P06, P07 and P08. Collect confirmed evidence and preserve review states for the unresolved paths. This functionality stays on the draft branch.
+Open policies remain P04-11, P04 restoration and resumption boundaries, P05-06, the P06 adjusted renewal deadline, P07 and P08. Preserve transaction-specific review and independently supported results.
+
+P06 is resolved within nine confirmed decisions, with one original question moot. Early Full graduation is a separate candidate. A required same-day Intermediate issuance or return remains a prerequisite even when projected dates tie. Compare the projection against independent age-18 and age-21 paths and preserve review for the adjusted renewal deadline. [Decision register](ELIGIBILITY_DECISIONS.md#p06-resolved-within-the-confirmed-scope)
+
+P03 is resolved by project-owner confirmation. Compare the traditional under-18 Intermediate route against a separate adult candidate from the 18th birthday. The adult candidate retains record gates and independent licensing obligations. Confirm P04 continuity where it can improve a traditional date. Verify the age boundary and optional pathways through the questionnaire, Overview, calendar, timeline and print. See the [decision register](ELIGIBILITY_DECISIONS.md) and [regression fixtures](gdl-engine/tests/p03-adult-intermediate.test.js).
+
+P04 is substantially resolved. The project owner confirmed all ten original decisions. Preserve qualifying days already earned and exclude the union of suspension and revocation intervals. Ordinary expiration adds no extra exclusion on confirmed reissuance pathways. Review restoration or resumption only when it changes the traditional result. Direct graduation after completion during expiration without reissuance remains in review. [P04 decision register](ELIGIBILITY_DECISIONS.md#p04-substantially-resolved-by-project-owner-confirmation) · [Privilege-loss fixtures](gdl-engine/tests/p04-privilege-loss.test.js)
 
 [Phase 2 tracker](https://github.com/djhile/missouri-gdl-calculator/issues/2)
 

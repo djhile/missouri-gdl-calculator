@@ -105,3 +105,64 @@ test('browser and Node share scoped credential validation and independent order 
   assert.equal(browser.full.dateISO, null);
   assert.equal(browser.applicantStatus.primary, 'Not determined');
 });
+
+test('P03 prospective ages, exemptions and recommendation match in source and bundle', () => {
+  const input = { dob: '2009-04-01', asof: '2026-12-08', credential: 'None', activeLoss: 'No',
+    trafficHistory: 'Yes', trafficDate: '2026-09-04', alcoholHistory: 'No' };
+  const node = buildEligibility(input);
+  const browser = loadBrowserEngine().buildEligibility(input);
+  assert.equal(node.intermediate.dateISO, '2027-04-01');
+  assert.equal(node.full.dateISO, '2027-09-05');
+  assert.equal(JSON.stringify(browser.presentation), JSON.stringify(node.presentation));
+  assert.equal(JSON.stringify(browser.validation), JSON.stringify(node.validation));
+});
+
+test('P04 holding credit, examination timing and direct graduation match in source and bundle', () => {
+  const browser = loadBrowserEngine();
+  const input = { dob: '2009-03-01', asof: '2026-12-08', credential: 'Instruction Permit', activeLoss: 'No',
+    credentialIssue: '2026-06-01', credentialExpiry: '2026-12-01', permitHistoryBasis: 'first',
+    functionalIntake: true, trafficHistory: 'No', alcoholHistory: 'No', hours40: 'Yes', night10: 'Yes' };
+  const confirmed = buildEligibility(input);
+  assert.equal(confirmed.presentation.next.nextLabel, 'Graduate to Intermediate License');
+  for (const candidate of [input, { ...input, permitHistoryBasis: 'reissued' }]) {
+    const node = buildEligibility(candidate);
+    const bundled = browser.buildEligibility(candidate);
+    assert.equal(JSON.stringify(bundled.presentation), JSON.stringify(node.presentation));
+    assert.equal(JSON.stringify(bundled.validation), JSON.stringify(node.validation));
+    assert.equal(JSON.stringify(bundled.applicantFacts.permitHistory), JSON.stringify(node.applicantFacts.permitHistory));
+  }
+});
+
+test('P04 privilege-loss interval union and material restoration boundary match in source and bundle', () => {
+  const browser = loadBrowserEngine();
+  const input = { dob: '2009-03-01', asof: '2026-12-08', credential: 'Instruction Permit', activeLoss: 'No',
+    credentialIssue: '2026-06-01', credentialExpiry: '2027-06-01', permitHistoryBasis: 'first',
+    trafficHistory: 'No', alcoholHistory: 'No', hours40: 'Yes', night10: 'Yes', permitCreditInterruption: 'Yes',
+    permitLossPeriods: [{ type: 'suspension', startDate: '2026-08-31', restorationDate: '2026-09-15' },
+      { type: 'revocation', startDate: '2026-09-10', restorationDate: '2026-09-20', reissueRequired: 'No' }] };
+  for (const candidate of [input, { ...input, trafficHistory: 'Yes', trafficDate: '2026-07-02' }]) {
+    const node = buildEligibility(candidate);
+    const bundled = browser.buildEligibility(candidate);
+    assert.equal(node.applicantFacts.permitHistory.earliestPossibleHoldingCompletion, '2026-12-20');
+    assert.equal(JSON.stringify(bundled.applicantFacts.permitHistory), JSON.stringify(node.applicantFacts.permitHistory));
+    assert.equal(JSON.stringify(bundled.presentation), JSON.stringify(node.presentation));
+    assert.equal(JSON.stringify(bundled.validation), JSON.stringify(node.validation));
+  }
+});
+
+test('P06 same-day prerequisites and direct transfer agree in source and browser presentation', () => {
+  const base = { dob: '2009-01-07', asof: '2026-12-08', status: 'none',
+    trafficHistory: 'No', alcoholHistory: 'No' };
+  const browser = loadBrowserEngine();
+  for (const input of [
+    { ...base, credential: 'Instruction Permit', credentialIssue: '2026-06-09',
+      credentialExpiry: '2027-06-09', hours40: 'Yes', night10: 'Yes' },
+    { ...base, credential: 'None', outOfStateFullConfirmed: 'Yes' }
+  ]) {
+    const source = buildEligibility(input);
+    const bundle = browser.buildEligibility(input);
+    assert.equal(source.full.dateISO, '2026-12-08');
+    assert.equal(JSON.stringify(bundle.transactions.earlyGraduation), JSON.stringify(source.transactions.earlyGraduation));
+    assert.equal(JSON.stringify(bundle.presentation), JSON.stringify(source.presentation));
+  }
+});

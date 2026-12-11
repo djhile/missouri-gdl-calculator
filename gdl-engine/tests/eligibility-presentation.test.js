@@ -15,6 +15,8 @@ test('ordinary renewal is the next action while Full graduation keeps its lookba
   const { next, intermediate, earliestFull } = result.presentation;
   assert.equal(next.nextLabel, 'Renew Intermediate License');
   assert.equal(intermediate.dateISO, '2026-12-08');
+  assert.equal(intermediate.controllingDate.getTime(), intermediate.date.getTime());
+  assert.equal(intermediate.examAssessment, null);
   assert.equal(intermediate.requirements[0].status, 'not_applicable');
   assert.equal(earliestFull.dateISO, '2027-09-12');
   assert.equal(earliestFull.requirements.some(item => item.id === 'FULL-TRAFFIC-LOOKBACK'), true);
@@ -41,7 +43,28 @@ test('an unresolved return does not reuse a contradictory legacy issuance milest
   assert.equal(result.transactions.credentialReturn.state, 'review');
   assert.equal(result.presentation.intermediate.state, 'blocked');
   assert.equal(result.presentation.intermediate.dateISO, null);
+  assert.equal(result.presentation.intermediate.controllingDate, null);
   assert.equal(result.presentation.earliestFull.dateISO, '2027-09-12');
+});
+
+test('an expired Intermediate renewal does not label a separate adult Full application as graduation', () => {
+  const { presentation } = buildEligibility(base);
+  assert.equal(presentation.earliestFull.nextLabel, 'Apply for Full License (Under 21)');
+});
+
+test('a currently valid Full license renewal is a separate action with no new Full eligibility date', () => {
+  const { presentation } = buildEligibility({ ...base, credential: 'Full License',
+    credentialIssue: '2025-02-01', credentialExpiry: '2027-01-15', credentialValidity: 'valid' });
+  assert.equal(presentation.full.state, 'current');
+  assert.equal(presentation.next.nextLabel, 'Renew Full License');
+  assert.equal(presentation.earliestFull, null);
+});
+
+test('a future renewal action explains that its window has yet to open', () => {
+  const { presentation } = buildEligibility({ ...base, credential: 'Full License',
+    credentialIssue: '2025-02-01', credentialExpiry: '2027-09-01', credentialValidity: 'valid' });
+  assert.equal(presentation.next.actionLabel, 'Renewal window opens');
+  assert.match(presentation.next.reason, /^When the renewal window opens/);
 });
 
 test('a held valid credential and its renewal action retain distinct dates', () => {

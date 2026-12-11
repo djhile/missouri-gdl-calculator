@@ -6,6 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 HTML = ROOT / os.environ.get(
     'GDL_TEST_HTML', 'Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html')
+URL = os.environ.get('GDL_TEST_URL')
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
@@ -13,8 +14,13 @@ with sync_playwright() as playwright:
                             reduced_motion='reduce')
     page.set_default_timeout(5000)
     errors = []
+    requests = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.set_content(HTML.read_text(encoding='utf-8'), wait_until='domcontentloaded')
+    page.on('request', lambda request: requests.append(request.url))
+    if URL:
+        page.goto(URL, wait_until='domcontentloaded')
+    else:
+        page.set_content(HTML.read_text(encoding='utf-8'), wait_until='domcontentloaded')
 
     def select(field, value):
         page.locator('#' + field).select_option(value)
@@ -29,19 +35,19 @@ with sync_playwright() as playwright:
         page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
 
     def start(dob='2007-01-15', events=False, loss=None, restore='2026-12-09',
-              chemical=False, actual=None, overlap=False):
+              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-11'):
         page.locator('#resetBtn').click()
         fill('dob', dob)
         if not page.locator('#asof').is_visible():
             page.locator('.advanced-date summary').click()
-        fill('asof', '2026-12-08')
+        fill('asof', asof)
         next_step()
         if page.locator('[data-step="record"]').is_visible():
             for field in ('trafficHistory', 'alcoholHistory'):
                 reported = events and (events != 'traffic' or field == 'trafficHistory')
                 page.locator(f'[data-history="{field}"][data-value="{"Yes" if reported else "No"}"]').click()
             if events:
-                fill('traffic', '2026-09-11')
+                fill('traffic', traffic)
             if events and events != 'traffic':
                 fill('alcohol', '2026-09-21')
             next_step()
@@ -74,6 +80,8 @@ with sync_playwright() as playwright:
         fill('credentialExpiry', expires)
         if details:
             details()
+        if page.locator('#permitHistoryBasis').is_visible() and not page.locator('#permitHistoryBasis').input_value():
+            select('permitHistoryBasis', 'first')
         next_step()
         if page.locator('[data-step="permit"]').is_visible():
             for name in ('hours40', 'night10'):
@@ -101,7 +109,8 @@ with sync_playwright() as playwright:
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Currently valid')
     page.locator('#applicantOverview > summary').click()
     page.get_by_role('button', name='Edit Credential expiration date', exact=True).click()
-    page.get_by_role('button', name='Cancel editing and restore previous value', exact=True).click()
+    page.locator('.overview-item.is-editing input').press('Escape')
+    expect(page.get_by_role('button', name='Edit Credential expiration date', exact=True)).to_be_focused()
     assert page.locator('#credentialExpiry').input_value() == '2027-01-15'
     assert page.locator('#credentialValidity').input_value() == 'valid'
     valid_status('Valid')
@@ -125,6 +134,37 @@ with sync_playwright() as playwright:
         next_action('Recover Intermediate License')
         expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Conditional return')
         printed('Confirm actual full reinstatement')
+
+    start(events=True, loss='suspended')
+    credential('Intermediate License', details=lambda: (
+        select('credentialValidity', 'withheld'), select('outstandingRetest', 'No')))
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="ordinaryRenewalConfirmed"]')).to_have_count(0)
+    page.locator('[data-overview-edit="restoreDate"]').click()
+    page.locator('.overview-item.is-editing input').fill('2027-02-02')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Additional information required')
+    expect(page.locator('[data-overview-edit="credentialValidity"]')).to_have_count(0)
+    page.locator('[data-overview-edit="ordinaryRenewalConfirmed"]').click()
+    page.locator('.overview-item.is-editing select').select_option('Yes')
+    next_action('Renew Intermediate License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('February 2, 2027')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Conditional renewal')
+    printed('February 2, 2027')
+
+    start(actual='nonchemical_revocation')
+    credential('Intermediate License')
+    page.locator('#applicantOverview > summary').click()
+    page.locator('[data-overview-edit="activeLossAnswer"]').click()
+    page.locator('.overview-item.is-editing select').select_option('Yes')
+    expect(page.locator('.overview-item.is-editing select')).to_have_attribute('aria-label', 'Driving privilege')
+    page.locator('.overview-item.is-editing select').select_option('suspended')
+    page.locator('.overview-item.is-editing input').fill('2026-12-09')
+    valid_status('Suspended')
+    page.locator('[data-overview-edit="activeLossAnswer"]').click()
+    page.locator('.overview-item.is-editing select').select_option('No')
+    expect(page.locator('#overviewChips')).to_contain_text('Invalidated')
+    assert page.locator('#actualReinstatementDate').input_value() == '2026-12-01'
+    assert page.locator('#restoreDate').input_value() == ''
 
     start(events=True, loss='revoked', chemical=True)
     credential('Intermediate License', expires='2026-10-08', details=lambda: (
@@ -161,6 +201,14 @@ with sync_playwright() as playwright:
         expect(page.locator('#overviewChips')).to_contain_text('Invalidated')
         expect(page.locator('#overviewChips')).to_contain_text(
             'Credential issuance required' if completed_exams else 'Retesting required')
+        if completed_exams:
+            page.locator('#applicantOverview > summary').click()
+            page.locator('[data-overview-edit="writtenExamRetestOn"]').click()
+            page.locator('.overview-item.is-editing input').fill('2026-12-09')
+            expect(page.locator('#overviewChips')).to_contain_text('Retesting required')
+            assert page.locator('#writtenExamCompletedDate').input_value() == '2026-12-02'
+            assert page.locator('#skillsExamCompletedDate').input_value() == '2026-12-03'
+            assert page.locator('#writtenExamRetestOn').input_value() == '2026-12-09'
 
     start(actual='nonchemical_revocation')
     credential('Instruction Permit', '2026-12-04', '2027-12-04',
@@ -183,12 +231,124 @@ with sync_playwright() as playwright:
         select('priorCredentialType', 'Full License')
         fill('priorCredentialIssue', '2025-07-10')
         fill('priorLicenseExpiry', '2027-06-21')
-        select('permitCompletion', 'Yes')
+        expect(page.locator('#permitCompletion')).to_be_hidden()
 
     start(dob='2006-06-21', events='traffic')
     credential('Nondriver ID', '2026-07-15', '2029-07-15', details=confirmed_prior_full)
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
     expect(page.locator('#fullMilestoneCard')).to_contain_text('June 21, 2027')
+
+    start(dob='2008-02-01', events='traffic')
+    credential('None')
+    next_action('Apply for Intermediate License')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional supervised practice')
+    intermediate_row = page.locator('#eligibilityTimeline .stage-event').filter(
+        has=page.get_by_role('button', name='Intermediate License — view requirements', exact=True))
+    expect(intermediate_row.locator('time')).to_have_attribute('datetime', '2027-03-12')
+    expect(page.locator('#calendarEvents')).to_contain_text('Intermediate License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
+    intermediate_row.get_by_role('button').click()
+    expect(page.get_by_text('Exempt — Age 18+', exact=True).first).to_be_visible()
+    printed('March 12, 2027')
+    printed('Optional supervised practice')
+
+    start(dob='2008-02-01', events=True)
+    credential('None')
+    next_action('Apply for Full License')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional Intermediate pathway')
+
+    start(dob='2008-12-08', asof='2026-12-07')
+    credential('Instruction Permit', '2026-06-01', '2027-06-01', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
+    page.locator('[data-overview-edit="asof"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-12-08')
+    expect(page.locator('[data-overview-edit="hours40"]')).to_have_count(0)
+    assert page.locator('#hours40').input_value() == ''
+    assert page.locator('#asof').input_value() == '2026-12-08'
+    # Changing the calculation date advances to the first record answer that
+    # needs reconfirmation. Close that editor before editing the date again.
+    page.locator('.overview-item.is-editing select').press('Escape')
+    page.locator('[data-overview-edit="asof"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-12-07')
+    expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
+    assert page.locator('#hours40').input_value() == ''
+
+    start(dob='2009-03-01')
+    credential('Instruction Permit', '2026-10-01', '2027-10-01', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No'),
+        select('permitHistoryBasis', 'reissued'), fill('originalPermitIssue', '2026-06-09')))
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
+    page.locator('#applicantOverview > summary').click()
+    page.locator('[data-overview-edit="originalPermitIssue"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-06-10')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 9, 2026')
+    assert page.locator('#originalPermitIssue').input_value() == '2026-06-10'
+    assert page.locator('#credentialIssue').input_value() == '2026-10-01'
+
+    start(dob='2009-03-01')
+    credential('Instruction Permit', '2026-06-01', '2026-12-01')
+    next_action('Graduate to Intermediate License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Direct Intermediate graduation')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Direct Intermediate graduation')
+    expect(page.locator('#calendarEvents')).to_contain_text('Direct Intermediate graduation')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional supervised practice')
+    printed('Graduate to Intermediate License')
+    printed('Permit renewal is optional')
+
+    start(dob='2009-03-01', events='traffic', traffic='2026-07-02', actual='suspension')
+
+    def enter_historical_permit_loss():
+        select('credentialValidity', 'valid')
+        select('outstandingRetest', 'No')
+        select('permitHistoryBasis', 'first')
+        select('permitCreditInterruption', 'Yes')
+        fill('permitActualLossStart', '2026-11-28')
+        editor = page.locator('#permitLossEditor')
+        editor.get_by_role('button', name='Add historical loss').click()
+        editor.get_by_label('Loss start date').fill('2026-08-31')
+        editor.get_by_label('Actual reinstatement date').fill('2026-09-15')
+        next_step()
+        expect(page.locator('#questionError')).to_contain_text('Apply or cancel your historical loss edits')
+        editor.get_by_role('button', name='Apply loss periods').click()
+
+    credential('Instruction Permit', '2026-06-01', '2027-06-01', details=enter_historical_permit_loss)
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('January 3, 2027')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('January 3, 2027')
+    expect(page.locator('#calendarEvents')).to_contain_text('Intermediate License')
+    printed('January 3, 2027')
+    page.locator('#applicantOverview > summary').click()
+    change_periods = page.locator('[data-overview-edit="permitLossPeriods"]')
+    change_periods.click()
+    editor = page.locator('.overview-item.is-editing')
+    editor.get_by_label('Loss start date').fill('2026-07-01')
+    editor.get_by_label('Loss start date').press('Escape')
+    expect(change_periods).to_be_focused()
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('January 3, 2027')
+    change_periods.click()
+    editor.get_by_label('Loss start date').fill('2026-07-01')
+    editor.get_by_role('button', name='Apply loss periods').click()
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 1, 2027')
+    printed('Confirm the first countable day')
+
+    start(dob='2009-01-07')
+    credential('Instruction Permit', '2026-06-09', '2027-06-09', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    next_action('Apply for Intermediate License')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('Early graduation after Intermediate')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('Obtain an issued valid Intermediate License')
+    expect(page.locator('#calendarEvents')).to_contain_text('Step 2 · Obtain an issued valid Intermediate License')
+    expect(page.locator('#calendarEvents')).to_contain_text('Step 3 · Graduate to Full License')
+    printed('Obtain an issued valid Intermediate License')
+
+    start(dob='2009-01-07')
+    credential('Intermediate License', '2025-11-01', '2026-06-07', details=lambda: (
+        select('outstandingRetest', 'No'), select('ordinaryRenewalConfirmed', 'Yes')))
+    next_action('Graduate to Full License')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Optional Intermediate renewal')
+    expect(page.locator('#overviewChips')).to_contain_text('Expired')
+    printed('Separate renewal is unnecessary')
 
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})
@@ -208,5 +368,12 @@ with sync_playwright() as playwright:
     assert page.evaluate('window.__gdlStructuredResult') is None
 
     assert not errors, errors
+    assert requests == ([URL] if URL else []), requests
+    if URL:
+        policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute('content')
+        assert "connect-src 'none'" in policy and "form-action 'none'" in policy
+        assert len(policy.split("'sha256-")) == 3
+        assert page.evaluate('Object.keys(localStorage).every(key => key === "gdl-theme")')
+        assert page.evaluate('sessionStorage.length') == 0
     print('PASS: Phase 2.5 visible renewal, return, reapplication, status and responsive journeys.')
     browser.close()

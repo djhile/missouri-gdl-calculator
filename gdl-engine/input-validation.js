@@ -8,7 +8,7 @@
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline } = require('./gdl-engine');
+const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -25,39 +25,72 @@ function transactionQuestionFields(input) {
   const status = privilegeStatus(input);
   const resting = status === 'none';
   const activeChemical = status === 'revoked' && input.chemicalRefusal === 'Yes';
+  const historicalChemical = input.restorationReported === 'Yes' && input.reinstatementFrom === 'chemical_refusal';
   const couldReturn = status === 'suspended' || activeChemical ||
     (input.restorationReported === 'Yes' && ['suspension', 'chemical_refusal'].includes(input.reinstatementFrom));
   const hasId = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes';
   const type = hasId ? input.priorCredentialType : input.credential;
   const license = ['Intermediate License', 'Full License'].includes(type);
-  if (resting) fields.push('restorationReported');
+  const issue = dateOnly(input.credentialIssue);
+  const restored = input.restorationReported === 'Yes' ? dateOnly(input.actualReinstatementDate) : null;
+  const actual = dateOnly(input.asof);
+  const evaluationDate = resting ? actual : dateOnly(input.restoreDate);
+  const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
+  const deadline = expiry && retestDeadline(expiry);
+  const revocationInput = { ...input, status, credentialIssue: issue,
+    actualReinstatementDate: restored,
+    independentNonchemicalRevocation: activeChemical || historicalChemical ? input.independentNonchemicalRevocation : ''
+  };
+  const revocation = revocationIssuance(revocationInput, status === 'revoked' || status === 'suspended');
+  const affectedByRevocation = revocation.outstanding.includes(type);
+  const expiryRetest = Boolean(PRIOR_CREDENTIALS.has(type) && evaluationDate && deadline && evaluationDate > deadline);
+  const voluntaryIdReapplication = hasId && license && (!couldReturn || input.nondriverIdDuringLoss === 'No');
+  if (resting || input.restorationReported === 'Yes') fields.push('restorationReported');
   if (input.restorationReported === 'Yes') fields.push('actualReinstatementDate', 'reinstatementFrom');
-  if (activeChemical || (input.restorationReported === 'Yes' && input.reinstatementFrom === 'chemical_refusal')) {
+  if (activeChemical || historicalChemical) {
     fields.push('independentNonchemicalRevocation');
   }
   if (hasId && type === 'Instruction Permit' && resting) fields.push('concurrentPermitValid');
   if (hasId && license && couldReturn) fields.push('nondriverIdDuringLoss');
-  if (license && (resting || couldReturn) && (!hasId || (couldReturn && input.nondriverIdDuringLoss === 'Yes'))) {
+  if (license && (resting || couldReturn) && !affectedByRevocation && !expiryRetest &&
+      (!hasId || (couldReturn && input.nondriverIdDuringLoss === 'Yes'))) {
     fields.push('outstandingRetest');
-    if (couldReturn) fields.push('credentialValidity');
-    const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
-    const asof = dateOnly(input.restoreDate) || dateOnly(input.asof);
-    if (expiry && asof && asof >= addDays(expiry, -184) && asof <= retestDeadline(expiry) &&
+    if (couldReturn && expiry && evaluationDate && evaluationDate <= effectiveCredentialExpiry(type, expiry)) {
+      fields.push('credentialValidity');
+    }
+    const renewingAfterReturn = couldReturn && expiry && evaluationDate &&
+      evaluationDate > effectiveCredentialExpiry(type, expiry);
+    if (expiry && evaluationDate && (resting && !couldReturn || renewingAfterReturn) &&
+        evaluationDate >= addDays(expiry, -184) && evaluationDate <= deadline &&
         input.outstandingRetest !== 'Yes' && input.reapplicationRequired !== 'Yes') fields.push('ordinaryRenewalConfirmed');
   }
+  const examEvidenceApplies = revocation.outstanding.length || expiryRetest ||
+    voluntaryIdReapplication || (input.outstandingRetest === 'Yes' && !hasIndependentExamOrder(input));
+  if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
+      evaluationDate < addYears(dateOnly(input.dob), 18) &&
+      (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
+  const permitExpiry = dateOnly(permitDocuments(input).expiry);
   const dob = dateOnly(input.dob);
-  const asof = dateOnly(input.asof);
-  const needsReapply = input.outstandingRetest === 'Yes' || input.reapplicationRequired === 'Yes' ||
-    (status === 'revoked' && input.chemicalRefusal === 'No') || input.independentNonchemicalRevocation === 'Yes' ||
-    (input.restorationReported === 'Yes' && input.reinstatementFrom === 'nonchemical_revocation') ||
-    (hasId && license && input.nondriverIdDuringLoss === 'No');
-  if (type === 'Full License' && dob && asof && requiresGDLHistory(input) &&
-      (needsReapply || (hasId && !couldReturn))) fields.push('permitCompletion');
-  if (needsReapply) fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
-  const issue = dateOnly(input.credentialIssue);
-  const restored = dateOnly(input.actualReinstatementDate);
-  if (needsReapply && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
+  if (examEvidenceApplies || (dob && permitExpiry && permitExpiry < addYears(dob, 18) && permitHistoryInquiry(input))) {
+    fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+    if (dateOnly(input.writtenExamCompletedDate)) fields.push('writtenExamRetestOn');
+    if (dateOnly(input.skillsExamCompletedDate)) fields.push('skillsExamRetestOn');
+    if (dateOnly(input.writtenExamCompletedDate) || dateOnly(input.skillsExamCompletedDate)) {
+      fields.push('intendedCredential');
+      if (PRIOR_CREDENTIALS.has(input.intendedCredential)) fields.push('intendedIssuanceDate');
+    }
+  }
+  if (revocation.restored && resting && (revocation.outstanding.length ||
+      (input.reapplicationSatisfied === 'Yes' &&
+        revocationIssuance({ ...revocationInput, reapplicationSatisfied: '' }, false).outstanding.length))) {
+    fields.push('reapplicationSatisfied');
+  }
+  if (revocation.restored && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
     fields.push('credentialIssuedAfterReinstatement');
+  }
+  const birth = dateOnly(input.dob);
+  if (input.credential === 'None' && birth && actual && actual >= addYears(birth, 16) && actual < addYears(birth, 18)) {
+    fields.push('outOfStateFullConfirmed');
   }
   return fields;
 }
@@ -78,6 +111,21 @@ function privilegeStatus(input) {
   if (input.activeLoss === 'No') return 'none';
   if (input.activeLoss === 'Yes') return input.lossStatus;
   return '';
+}
+
+function applyLossEvidence(answers) {
+  const input = { ...answers, status: privilegeStatus(answers) };
+  if (!input.functionalIntake) return input;
+  if (input.restorationReported !== 'Yes') {
+    input.actualReinstatementDate = null;
+    input.reinstatementFrom = '';
+    input.credentialIssuedAfterReinstatement = '';
+  }
+  if (!(input.status === 'revoked' && input.chemicalRefusal === 'Yes') &&
+      input.reinstatementFrom !== 'chemical_refusal') {
+    input.independentNonchemicalRevocation = '';
+  }
+  return input;
 }
 
 function hasValue(value) {
@@ -160,31 +208,115 @@ function requiresGDLHistory(input = {}) {
   return !dob || !asof || asof < addYears(dob,21);
 }
 
-// Permit progress is required only when a permit holder may need the
-// Intermediate pathway. A clear adult Full License pathway bypasses it.
-function requiresPermitProgress(input = {}) {
-  const permitHistory = input.credential === 'Instruction Permit' ||
-    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit');
-  if (!permitHistory) return false;
+function permitHistoryInquiry(input) {
+  if (!['Instruction Permit', 'None', 'Nondriver ID'].includes(input.credential) ||
+      (input.credential === 'Nondriver ID' && ['Intermediate License', 'Full License'].includes(input.priorCredentialType))) return false;
   const dob=dateOnly(input.dob), asof=dateOnly(input.asof);
   if (!dob || !asof) return true;
   const status = privilegeStatus(input);
   const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
-  if (!base) return true;
-  if (base>=addYears(dob,21)) return false;
-  if (base<addYears(dob,18)) return true;
-  for (const [answer,event] of [['trafficHistory','trafficDate'],['alcoholHistory','alcoholDate']]) {
-    if (input[answer]==='No') continue;
-    if (input[answer]!=='Yes') return true;
-    const date=dateOnly(input[event]);
-    if (!date || lookbackEligibilityDate(date,12)>base) return true;
+  const adult = addYears(dob, 18);
+  if (asof >= adult || base >= adult || input.permitCompletion === 'Yes') return false;
+  const traffic = input.trafficHistory === 'Yes' && dateOnly(input.trafficDate);
+  const alcohol = input.alcoholHistory === 'Yes' && dateOnly(input.alcoholDate);
+  return !(traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
+    alcohol && lookbackEligibilityDate(alcohol, 12) >= adult);
+}
+
+// The latest printed issue date may be a renewal or duplicate. Only the
+// original qualifying date can establish that training could improve the path.
+function requiresPermitProgress(input = {}) {
+  if (!permitHistoryInquiry(input)) return false;
+  const { issue } = permitDocuments(input);
+  const basis = input.permitHistoryBasis;
+  if ((!issue && !['accepted', 'training_only'].includes(basis)) || (input.functionalIntake && !basis)) return false;
+  const dob = dateOnly(input.dob);
+  const original = basis === 'training_only' ? dateOnly(input.asof)
+    : dateOnly(['accepted', 'reissued'].includes(basis) ? input.originalPermitIssue : issue);
+  return !dob || !!original && addDays(original, 182) < addYears(dob, 18);
+}
+
+function parsePermitLossPeriods(value) {
+  if (!hasValue(value) || (Array.isArray(value) && !value.length)) return [];
+  let rows = value;
+  if (typeof rows === 'string') {
+    try { rows = JSON.parse(rows); } catch { return null; }
   }
-  return false;
+  if (!Array.isArray(rows)) return null;
+  return rows.map(row => ({
+    type: row?.type, startDate: dateOnly(row?.startDate), restorationDate: dateOnly(row?.restorationDate),
+    reissueRequired: row?.type === 'revocation' ? row.reissueRequired : 'No',
+    permitReissueDate: dateOnly(row?.permitReissueDate), suppliedReissueDate: hasValue(row?.permitReissueDate)
+  }));
+}
+
+function permitHistoryEvidence(input) {
+  const fields = [], errors = [];
+  if (!permitHistoryInquiry(input) || (!input.functionalIntake && !input.permitHistoryBasis)) return { fields, errors };
+  const { issue } = permitDocuments(input);
+  const basis = input.permitHistoryBasis;
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  const add = (field, code, message) => errors.push({ field, code, message });
+  fields.push('permitHistoryBasis');
+  const choices = issue ? ['first', 'reissued', 'accepted'] : ['none', 'training_only', 'accepted'];
+  if (!choices.includes(basis) && (issue || basis)) {
+    add('permitHistoryBasis', 'required', 'Confirm which permit issue date establishes holding credit with Missouri DOR.');
+  }
+  let original = basis === 'first' ? dateOnly(issue) : null;
+  if (['reissued', 'accepted'].includes(basis)) {
+    fields.push('originalPermitIssue');
+    original = dateOnly(input.originalPermitIssue);
+    const latest = dateOnly(issue) || asof;
+    if (!original) add('originalPermitIssue', 'required', 'Enter the original qualifying issue date. For out-of-state credit, enter only the start date accepted by Missouri DOR.');
+    else if ((dob && original < (basis === 'accepted' ? dob : addYears(dob, 15))) || (latest && original > latest)) {
+      add('originalPermitIssue', 'date_order', 'The qualifying date must be consistent with the applicant’s age and on or before the latest permit issue or calculation date. Verify it with Missouri DOR.');
+    }
+  }
+  const restoration = dateOnly(input.actualReinstatementDate);
+  const active = ['suspended', 'revoked'].includes(input.status);
+  const relevantRestoration = restoration && restoration > original;
+  if (original && (active || relevantRestoration || input.permitCreditInterruption === 'Yes') &&
+      (!dob || addDays(original, 182) < addYears(dob, 18))) {
+    fields.push('permitCreditInterruption');
+    if (!['Yes', 'No', 'completed'].includes(input.permitCreditInterruption)) {
+      add('permitCreditInterruption', 'required', 'Confirm whether a suspension or revocation interrupted the holding period before completion.');
+    } else if (input.permitCreditInterruption !== 'Yes' &&
+        ((relevantRestoration && restoration < addDays(original, 182)) ||
+        (asof && addDays(original, 182) > asof && (input.permitCreditInterruption === 'completed' ||
+          active)))) {
+      add('permitCreditInterruption', 'date_order', 'The reported holding dates and privilege interruption need confirmation from Missouri DOR.');
+    }
+    if (input.permitCreditInterruption === 'Yes') {
+      for (const [applies, field, end] of [[active, 'permitActiveLossStart', dateOnly(input.restoreDate)],
+        [relevantRestoration, 'permitActualLossStart', restoration]]) {
+        if (!applies) continue;
+        fields.push(field);
+        const start = dateOnly(input[field]);
+        if (!start || (dob && start < dob) || (asof && start > asof) || (end && start > end)) {
+          add(field, 'date_order', 'Enter the first day of this loss on or before reinstatement and the calculation date.');
+        }
+      }
+      fields.push('permitLossPeriods');
+      const periods = parsePermitLossPeriods(input.permitLossPeriods);
+      if (!periods || periods.some(period => !['suspension', 'revocation'].includes(period.type) ||
+          !period.startDate || !period.restorationDate || period.restorationDate < period.startDate ||
+          (dob && period.startDate < dob) || (asof && period.restorationDate > asof) ||
+          (period.reissueRequired && !YES_NO.has(period.reissueRequired)) ||
+          (period.suppliedReissueDate && (!period.permitReissueDate || period.type !== 'revocation' ||
+            period.reissueRequired !== 'Yes' || period.permitReissueDate < period.restorationDate ||
+            (asof && period.permitReissueDate > asof))))) {
+        add('permitLossPeriods', 'date_order', 'Check the type and dates for each additional loss. Use actual reinstatement dates and any verified new permit date.');
+      } else if (!active && !relevantRestoration && !periods.length) {
+        add('permitLossPeriods', 'required', 'Enter the prior loss periods that affected holding credit.');
+      }
+    }
+  }
+  return { fields, errors };
 }
 
 function validateApplicantInput(input = {}) {
   const suppliedPrivilegeQuestion = Object.hasOwn(input, 'activeLoss');
-  input = { ...input, status: privilegeStatus(input) };
+  input = applyLossEvidence(input);
   const errors = [];
   const add = (field, code, message) => errors.push({ field, code, message });
   const requireValue = (field, message) => {
@@ -227,7 +359,7 @@ function validateApplicantInput(input = {}) {
   }
   for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed',
     'nondriverIdDuringLoss', 'concurrentPermitValid', 'independentNonchemicalRevocation',
-    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired']) {
+    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired', 'outOfStateFullConfirmed']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (input.examinationOrders !== undefined && (!Array.isArray(input.examinationOrders) ||
@@ -330,7 +462,7 @@ function validateApplicantInput(input = {}) {
     requireDate('restoreDate', 'Enter the expected full-reinstatement date to calculate eligibility after a suspension or revocation.');
     const restore = dateOnly(input.restoreDate);
     if (restore && asof && restore < asof) {
-      add('restoreDate', 'past_reinstatement_date', 'The reinstatement date is before the calculation date. If reinstatement has already occurred, change the privilege status to Eligible / Active.');
+      add('restoreDate', 'past_reinstatement_date', 'The expected date is before the calculation date. If DOR already reinstated you, report no current loss and enter the actual reinstatement.');
     }
   }
 
@@ -378,17 +510,19 @@ function validateApplicantInput(input = {}) {
   return {
     valid: errors.length === 0,
     errors,
+    permitErrors: permitHistoryEvidence(input).errors,
     controllingErrors: credentialEvidence(input).errors,
     applicableFields: getApplicableFields(input)
   };
 }
 
 function getApplicableFields(input = {}) {
-  input = { ...input, status: privilegeStatus(input) };
+  input = applyLossEvidence(input);
   const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
   for (const field of transactionQuestionFields(input)) fields.add(field);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
   for (const field of credentialEvidence(input).fields) fields.add(field);
+  for (const field of permitHistoryEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
   if (input.credential && input.credential !== 'None') {
     fields.add('credentialIssue');
@@ -416,4 +550,4 @@ function getApplicableFields(input = {}) {
   return [...fields];
 }
 
-module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, privilegeStatus, hasIndependentExamOrder, higherCredentialOrderOnly };
+module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, parsePermitLossPeriods, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly };

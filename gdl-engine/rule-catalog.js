@@ -15,13 +15,16 @@ const SOURCES = {
   rsmo302177: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.177',
   dorReinstatement: 'https://dor.mo.gov/driver-license/revocation-reinstatement/reinstatement-requirements.html',
   rsmo302130: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.130',
+  rsmo302171: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.171',
   dorGdlDetails: 'https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html',
   dorGdlFaq: 'https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html',
+  dorTemporaryLicense: 'https://dor.mo.gov/faq/driver-license/new-look.html',
   dorDriverGuide: 'https://dor.mo.gov/forms/Driver%20Guide.pdf',
   csrChapter1024: 'https://s1.sos.mo.gov/CMSImages/AdRules/csr/current/12csr/12c10-24.pdf'
 };
 
 const RULES = [
+  {id:'GDL-P06-EARLY-GRADUATION',stage:'full_under_21',title:'Early Full License graduation and required transaction sequence',ruleType:'project_owner_confirmation',status:'project_owner_confirmed',effect:'During the 30 calendar days before age 18, an issued valid Intermediate, including a temporary license, can support graduation without a holding minimum. Confirmed issuance and return may precede graduation on the same day. An ordinarily renewable Intermediate expired at most 184 literal days can support direct graduation.',sourceIds:['rsmo302178','dorGdlFaq','dorTemporaryLicense'],note:'P06-01 through P06-10. P06-07 is moot in the confirmed direct-graduation case. Direct graduation after 184 literal days during an adjusted renewal window remains in review.'},
   {id:'GDL-INTERMEDIATE-VALIDITY-EXTENSION',stage:'intermediate',title:'Intermediate weekend or holiday expiration',ruleType:'statute',status:'documented',effect:'When printed expiration falls on a weekend or legal holiday, validity extends through the fifth following business day.',sourceIds:['rsmo302178','rsmo9010']},
   {id:'GDL-PERMIT-TESTING',stage:'permit',title:'Permit examination and application',ruleType:'published_dor_guidance',status:'documented',effect:'Confirm required vision, road-sign and written tests and application requirements.',sourceIds:['dorGdlDetails','rsmo302130']},
   {id:'GDL-FULL-AGE21-EXCEPTION',stage:'full',title:'Six-year license traffic restriction exception',ruleType:'statute',status:'documented',effect:'The traffic restriction exception requires otherwise qualifying for a six-year license and full driving privileges.',sourceIds:['rsmo302177','rsmo302178']},
@@ -64,6 +67,39 @@ const RULES = [
     effect: 'DOR has confirmed to the project owner that an otherwise eligible 18–20-year-old may be issued an Intermediate License, including an applicant who did not previously hold one, subject to the applicable timing and other requirements.',
     sourceIds: ['rsmo302178'],
     note: 'Not the literal age range in §302.178(1). Preserve as a separately labeled administrative interpretation.'
+  },
+  {
+    id: 'GDL-P03-ADULT-INTERMEDIATE', stage: 'intermediate', title: 'Permit-stage exemptions for Intermediate issuance at ages 18–20',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'First-time and reapplying applicants ages 18–20 at issuance need no prior permit issuance, 182-day holding period, or 40/10 supervised driving hours. Issuance lookbacks and independent examination, reinstatement and licensing requirements still apply.',
+    sourceIds: ['rsmo302130', 'rsmo302171', 'rsmo302177', 'rsmo302178', 'dorGdlDetails'],
+    note: 'Operational interpretation confirmed by the project owner. Linked public sources provide context.'
+  },
+  {
+    id: 'GDL-P04-PERMIT-CONTINUITY', stage: 'intermediate', title: 'Original permit issue and preserved holding credit',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Renewal, duplicate and replacement issuance preserve original qualifying credit. Completed credit survives expiration. Expiration followed by reissuance retains original calendar counting. Use a qualifying out-of-state start accepted by Missouri DOR.',
+    sourceIds: ['rsmo302130', 'rsmo302178', 'dorGdlDetails'],
+    note: 'P04-01, P04-02, P04-03 and P04-09. Direct graduation after completion during expiration without reissuance remains in review under P04-11.'
+  },
+  {
+    id: 'GDL-P04-PRIVILEGE-LOSS-CREDIT', stage: 'intermediate', title: 'Cumulative qualifying days after suspension or revocation',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Preserve qualifying days already earned. Exclude the union of applicable suspension and revocation days. Ordinary expiration adds no separate deduction on confirmed reissuance pathways.',
+    sourceIds: ['rsmo302178', 'dorReinstatement'],
+    note: 'P04-04 and P04-05. Restoration-day counting and resumption when required reissuance occurs later remain in review. Linked references provide public context.'
+  },
+  {
+    id: 'GDL-P04-TRAINING-CARRYFORWARD', stage: 'intermediate', title: 'Qualifying supervised training carries forward',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Lawful, certifiable training carries forward across renewal, expiration, loss and reissuance. Include accepted out-of-state hours. Nighttime hours count within the 40 total; evaluate the two thresholds separately.',
+    sourceIds: ['rsmo302178', 'dorGdlDetails'], note: 'P04-06 and P04-10.'
+  },
+  {
+    id: 'GDL-P04-DIRECT-INTERMEDIATE', stage: 'intermediate', title: 'Direct Intermediate graduation with an expired permit',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'With established holding and training credit, proceed directly after applicable examinations, including mandatory retesting after the adjusted 184-day deadline. Permit expiry does not establish driving authority.',
+    sourceIds: ['rsmo302178', 'csrChapter1024'], note: 'P04-07 and P04-08. Public sources provide context.'
   },
   {
     id: 'GDL-INTERMEDIATE-TRAINING-40-10', stage: 'intermediate', title: 'Supervised driving hours',

@@ -115,9 +115,95 @@ function revocationIssuance(input, lossActive) {
   };
 }
 
+function permitDocuments(input) {
+  if (input.credential === "Instruction Permit") {
+    return { issue: input.credentialIssue || input.permitDate, expiry: input.credentialExpiry };
+  }
+  if (input.credential === "Nondriver ID" && input.priorCredentialType === "Instruction Permit" &&
+      (!Object.hasOwn(input, "priorHeld") || input.priorHeld === "Yes")) {
+    return { issue: input.priorCredentialIssue, expiry: input.priorLicenseExpiry };
+  }
+  return { issue: null, expiry: null };
+}
+
+// Sweep the union of excluded intervals. Resume is the first candidate
+// countable day in this calculation. An open interval can still leave
+// completion established before its start.
+function qualifyingHoldingDate(original, periods, resumeKey) {
+  let cursor = addDays(original, 1);
+  let remaining = 182;
+  for (const period of periods) {
+    const resume = period[resumeKey];
+    if (resume && resume <= cursor) continue;
+    if (period.startDate > cursor) {
+      const available = calendarDaysBetween(cursor, period.startDate);
+      if (available >= remaining) return addDays(cursor, remaining - 1);
+      remaining -= available;
+    }
+    if (!resume) return null;
+    cursor = resume;
+  }
+  return addDays(cursor, remaining - 1);
+}
+
+function permitLossBounds(input, revocation, original) {
+  const periods = [...(input.permitLossPeriods || [])];
+  const actual = input.actualReinstatementDate;
+  if (input.permitActualLossStart && actual > original) {
+    periods.push({ startDate: input.permitActualLossStart, restorationDate: actual,
+      reissueRequired: revocation.restored ? "Yes" : "No",
+      permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : null });
+  }
+  if (input.permitActiveLossStart && ["suspended", "revoked"].includes(input.status)) {
+    periods.push({ startDate: input.permitActiveLossStart, restorationDate: input.restoreDate,
+      reissueRequired: revocation.active ? "Yes" : input.status === "revoked" && !input.chemicalRefusal ? "" : "No" });
+  }
+  const intervals = periods.map(({ startDate, restorationDate, reissueRequired, permitReissueDate, type }) => ({
+    startDate,
+    earliestResume: restorationDate,
+    // These are bounds, not a choice of restoration or resumption rule.
+    latestResume: permitReissueDate ? addDays(permitReissueDate, 1)
+      : restorationDate && (reissueRequired === "No" || (!reissueRequired && type === "suspension")) ? addDays(restorationDate, 1) : null
+  })).sort((left, right) => left.startDate - right.startDate);
+  return {
+    earliestDate: qualifyingHoldingDate(original, intervals, "earliestResume"),
+    latestDate: qualifyingHoldingDate(original, intervals, "latestResume")
+  };
+}
+
+function permitHoldingEvidence(input, base, age15, stageCompleted, revocation) {
+  const { issue, expiry } = permitDocuments(input);
+  const basis = input.permitHistoryBasis;
+  const accepted = basis === "accepted";
+  const original = accepted || basis === "reissued" ? (Number.isFinite(+input.originalPermitIssue) ? input.originalPermitIssue : null)
+    : basis === "first" || !input.functionalIntake ? issue : null;
+  const hasHistory = !!issue || accepted;
+  const uninterrupted = original ? addDays(original, 182) : hasHistory ? null : addDays(maxDate(base, age15), 182);
+  const knownLoss = ["suspended", "revoked"].includes(input.status) ||
+    (input.actualReinstatementDate && (!original || input.actualReinstatementDate > original));
+  const interrupted = input.permitCreditInterruption === "Yes";
+  const missingLoss = interrupted && (!original || input.permitLossEvidenceReview ||
+    (!["suspended", "revoked"].includes(input.status) && !input.permitActualLossStart && !input.permitLossPeriods?.length) ||
+    (["suspended", "revoked"].includes(input.status) && !input.permitActiveLossStart) ||
+    (input.actualReinstatementDate > original && !input.permitActualLossStart));
+  const lossUnresolved = missingLoss || (knownLoss && !["Yes", "No", "completed"].includes(input.permitCreditInterruption));
+  const { earliestDate, latestDate } = interrupted && !lossUnresolved && original
+    ? permitLossBounds(input, revocation, original) : { earliestDate: uninterrupted, latestDate: uninterrupted };
+  const exactDate = earliestDate && latestDate && +earliestDate === +latestDate ? earliestDate : null;
+  const expiryGap = !!(expiry && ((latestDate && latestDate > expiry) || (!latestDate && earliestDate && earliestDate > expiry)));
+  const concurrentCreditUnconfirmed = input.credential === "Nondriver ID" && input.concurrentPermitValid !== "Yes" &&
+    original && earliestDate && input.credentialIssue >= original && input.credentialIssue < earliestDate && (!expiry || input.credentialIssue <= expiry);
+  const invalidDocument = input.credential === "Instruction Permit" && input.credentialValidity === "invalid" || concurrentCreditUnconfirmed;
+  const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !original || expiryGap || lossUnresolved || invalidDocument);
+  return { original, issue, expiry, date: exactDate, earliestDate, latestDate, accepted, hasHistory, review,
+    reason: input.permitEvidenceReview || !original ? "missing_original" : lossUnresolved ? "privilege_interruption"
+      : expiryGap ? "expiration_without_reissue" : invalidDocument ? "document_status" : interrupted && !exactDate ? "restoration_boundary" : null,
+    completed: stageCompleted || (!review && !!original && !!latestDate && latestDate <= input.asof) };
+}
+
 function buildRoadmap(input) {
   const {dob, asof, credential, status, restoreDate, chemicalRefusal,
-    credentialExpiry, priorCredentialType, priorLicenseExpiry, permitDate,
+    credentialExpiry, priorCredentialType, priorLicenseExpiry,
     hours40, night10, trafficDate, alcoholDate} = input;
   const lossActive = status === "suspended" || status === "revoked";
   const reinstatement = lossActive ? restoreDate : asof;
@@ -186,20 +272,35 @@ function buildRoadmap(input) {
   if (reportedRetest) retestNotes.push("Confirm and complete any outstanding full re-examination before issuance.");
   if (historicalReapplication) retestNotes.push("Actual reinstatement does not clear mandatory reapplication. Complete applicable examinations and obtain the new credential.");
 
-  const priorIntermediate = credential === "Intermediate License" ||
-    (credential === "Nondriver ID" && priorCredentialType === "Intermediate License") ||
-    (credential === "Full License") ||
-    (credential === "Nondriver ID" && priorCredentialType === "Full License");
+  const intermediateIssue = credential === "Intermediate License" ? input.credentialIssue
+    : credential === "Nondriver ID" && priorCredentialType === "Intermediate License" ? input.priorCredentialIssue : null;
   const priorFull = credential === "Full License" ||
     (credential === "Nondriver ID" && priorCredentialType === "Full License");
-  const priorPermitDate = credential === "Instruction Permit" ? permitDate :
-    (credential === "Nondriver ID" && priorCredentialType === "Instruction Permit" ? input.priorCredentialIssue : null);
-  // Preserve the RC1 compatibility contract for legacy callers. Phase 2
-  // callers need actual permit evidence when only a prior Full is known.
-  const needsPermitEvidence = Object.hasOwn(input, "activeLoss") && priorFull;
+  // A prior Full License alone supplies no evidence of permit completion.
+  const needsPermitEvidence = priorFull;
+  // A known traditional Intermediate issuance can carry its established
+  // credit forward. An adult Intermediate may have bypassed the permit stage.
   const permitStageCompleted = input.permitCompletion === "Yes" ||
-    (input.permitCompletion !== "No" && priorIntermediate && !needsPermitEvidence);
+    (input.permitCompletion !== "No" && Boolean(intermediateIssue && intermediateIssue < age18));
   const hoursKnownComplete = hours40 === "Yes" && night10 === "Yes";
+  const intermediateRecordGate = maxDate(base, intTraffic, intAlcohol);
+  const adultIntermediateGate = maxDate(age18, intermediateRecordGate);
+  const permitHolding = permitHoldingEvidence(input, base, age15, permitStageCompleted, revocation);
+  const traditionalFloor = maxDate(age16, intermediateRecordGate);
+  const traditionalGate = maxDate(traditionalFloor, permitStageCompleted ? null : permitHolding.earliestDate);
+  const boundaryControls = !permitStageCompleted && (!permitHolding.latestDate ||
+    permitHolding.latestDate > traditionalGate);
+  // Training answers establish completion, not a date at which unfinished
+  // training will be complete. Keep a possible earlier path separate from the
+  // adult projection. Unconfirmed prior Full history still needs P04 review.
+  let traditionalIntermediate = null;
+  if (!noReinstatementDate && needsPermitEvidence && !permitStageCompleted && maxDate(age16, intermediateRecordGate) < age18) {
+    traditionalIntermediate = { state: "review", date: null };
+  } else if (!noReinstatementDate && traditionalGate < age18) {
+    traditionalIntermediate = permitHolding.review || boundaryControls ? { state: "review", date: null }
+      : !permitStageCompleted && !hoursKnownComplete
+      ? { state: "conditional", date: null } : { state: "supported", date: traditionalGate };
+  }
 
   function stage(name, date, state, reason, requirements = []) {
     return {name, date: date || null, state, reason, requirements: [...requirements, ...retestNotes]};
@@ -224,6 +325,8 @@ function buildRoadmap(input) {
   // Stage 1 — Instruction Permit. Nondriver ID does not imply a loss of privilege.
   if (noReinstatementDate) {
     permit = blockedStage("Instruction Permit", activeLossNote, ["A valid noncommercial instruction permit may be held with a Nondriver ID, but not while the driving privilege is suspended or revoked."]);
+  } else if (credential === "Full License" && credentialCurrent && !permitStageCompleted) {
+    permit = stage("Instruction Permit", null, "not-applicable", "A valid Full License is already held. A new permit is not required.");
   } else if (directAdultPath && !(credential === "Instruction Permit" && credentialCurrent) && !permitStageCompleted) {
     permit = stage("Instruction Permit", null, "not-applicable", exemptionReason + " An Instruction Permit is not required for this pathway.");
   } else if (directAdultPath && (lossActive || credential === "Nondriver ID" || (historicalReapplication && !validNewPermit))) {
@@ -241,12 +344,15 @@ function buildRoadmap(input) {
     } else {
       permit = futureOrNow("Instruction Permit", permitDateEligible,
         "Earliest age/reinstatement date for a new Instruction Permit. A Nondriver ID may be retained with a valid noncommercial instruction permit; it must be surrendered before a driver license is issued.", permitRequirements);
+      if (permitDateEligible >= age18) {
+        permit.optional = true;
+        permit.reason += " An Instruction Permit is optional for supervised practice.";
+      }
     }
   }
 
-  // Stage 2 — Intermediate License. The 18–20 pathway is a DOR-confirmed
-  // administrative interpretation supplied by the project owner, not the literal
-  // age range printed in §302.178(1). The stage still applies its other gates.
+  // Stage 2 — Intermediate License. P03 applies at issuance. The adult
+  // candidate is independent of traditional permit and training evidence.
   if (noReinstatementDate) {
     intermediate = blockedStage("Intermediate License", activeLossNote);
   } else if (credential === "Intermediate License" && documentNeedsReview) {
@@ -259,40 +365,30 @@ function buildRoadmap(input) {
   // Prior graduation is historical evidence, not current eligibility when
   // a new examination/application is required. Reapply the lookbacks then.
   } else if (priorFull && !reapplicationRequired) {
-    intermediate = needsPermitEvidence
+    intermediate = !permitStageCompleted
       ? stage("Intermediate License", null, "not-applicable", "A Full License was previously issued. The record does not establish a prior Intermediate milestone.")
-      : stage("Intermediate License", null, "completed", "The applicant reports a Full License history; the Intermediate stage was previously completed.");
+      : stage("Intermediate License", null, "completed", "The previously issued Full License supersedes Intermediate. Established permit-stage history remains on record.");
   } else if (directAdultPath) {
     intermediate = stage("Intermediate License", null, "not-applicable", exemptionReason + " An Intermediate License is not required for this pathway.");
-  } else if (needsPermitEvidence && !permitStageCompleted) {
-    intermediate = blockedStage("Intermediate License", "Confirm applicable Intermediate permit history with Missouri DOR before projecting this pathway.");
   } else {
-    let permitHoldingGate = base;
-    const intermediateRequirements = [
-      "Minimum age 16.",
-      "At least 182 days holding an Instruction Permit (beginning the day after issuance), unless the permit stage was previously completed.",
-      "40 hours of supervised driving, including at least 10 hours at night; qualified-person/grandparent verification.",
-      "No applicable alcohol-related enforcement contacts in the preceding 12 months.",
-      "No applicable nonalcohol traffic convictions for which points are assessed in the preceding six months. The calculator does not decide whether a conviction is point-assessable."
-    ];
-    if (!permitStageCompleted) {
-      if (priorPermitDate) permitHoldingGate = maxDate(base, addDays(priorPermitDate, 182));
-      else if (credential === "Instruction Permit" && permitDate) permitHoldingGate = maxDate(base, addDays(permitDate, 182));
-      else permitHoldingGate = maxDate(base, addDays(permitDateEligibleFallback(), 182));
-    }
-    function permitDateEligibleFallback(){ return maxDate(base, age15); }
-    let intermediateGate = maxDate(base, age16, permitHoldingGate, intTraffic || base, intAlcohol || base);
-    const ageAtIntermediateGate = ageAt(dob, intermediateGate);
-    // The 18–20 route is available by DOR confirmation; at 21+, this stage is not used.
-    const hoursMissing = !permitStageCompleted && !hoursKnownComplete;
-    let intermediateReason = "Earliest date after age, permit-history, traffic and alcohol timing gates. The 18–20 applicant pathway is included based on the user's confirmation with Missouri DOR; it is an administrative interpretation, not express age wording in §302.178(1).";
-    if (priorFull && retestingRequired) intermediateReason += " Although the applicant previously held a Full License, a new licensing pathway requires the Intermediate License lookbacks to be satisfied again. Previously completed permit history carries forward.";
-    if (hoursMissing) intermediateReason += " The projected date assumes the required 40 supervised hours, including 10 nighttime hours, will be completed by then; those hours have not been confirmed in the answers.";
-    if (ageAtIntermediateGate >= 21) {
+    if (traditionalIntermediate?.date) {
+      intermediate = futureOrNow("Intermediate License", traditionalIntermediate.date,
+        "Earliest traditional issuance date after the applicable age, permit holding, training, traffic and alcohol requirements.");
+      intermediate.issuancePath = "traditional";
+      if (permitHolding.expiry && (traditionalIntermediate.date > permitHolding.expiry ||
+          (input.intendedCredential === "Intermediate License" && input.intendedIssuanceDate > permitHolding.expiry))) {
+        intermediate.directPermitGraduation = true;
+        const application = maxDate(traditionalIntermediate.date,
+          input.intendedCredential === "Intermediate License" ? input.intendedIssuanceDate : null);
+        intermediate.expirationRetest = application > retestDeadline(permitHolding.expiry);
+        intermediate.reason = "Proceed directly to Intermediate issuance with established holding and training credit after completing applicable examinations. The expired permit cannot be used for driving.";
+      }
+    } else if (adultIntermediateGate >= age21) {
       intermediate = stage("Intermediate License", null, "not-applicable", "The applicant reaches age 21 before this Intermediate License milestone; all GDL requirements cease at age 21. Evaluate the Full License pathway instead.");
     } else {
-      intermediate = futureOrNow("Intermediate License", intermediateGate, intermediateReason, intermediateRequirements);
-      if (hoursMissing && intermediate.state !== "current") intermediate.state = "conditional";
+      intermediate = futureOrNow("Intermediate License", adultIntermediateGate,
+        "At ages 18–20, no prior Instruction Permit, 182-day holding period or supervised driving hours are required for Intermediate issuance. Applicable lookbacks, examinations, reinstatement and ordinary licensing requirements still apply.");
+      intermediate.issuancePath = "adult";
     }
   }
 
@@ -306,11 +402,11 @@ function buildRoadmap(input) {
   } else if (credential === "Full License" && credentialCurrent) {
     full = stage("Full License", input.credentialIssue, "current", "This is the credential reported as most recently issued. Verify current validity and any record restrictions with DOR.");
   } else {
-    const fullRequirements = ["Meet all standard licensing, identity, vision and examination requirements.", "Any required reinstatement must be fully completed before issuance."];
+    const fullRequirements = ["Meet applicable identity, fee, vision, road-sign and examination requirements.", "Any required reinstatement must be fully completed before issuance."];
     let fullGate;
     if (ageAtBase < 18) {
       // Early graduation requires a valid Intermediate on the application day.
-      fullGate = intermediate.state === "current" && (!validThrough || full18Window <= validThrough)
+      fullGate = !input.transactionAwareEarlyGraduation && intermediate.state === "current" && (!validThrough || full18Window <= validThrough)
         ? maxDate(base, full18Window) : maxDate(base, age18);
     } else {
       fullGate = base;
@@ -322,7 +418,7 @@ function buildRoadmap(input) {
     fullGate = maxDate(fullGate, base);
     const fullRequirementsLocal = [...fullRequirements];
     if (fullGate >= age21) fullRequirementsLocal.push("At age 21 all GDL requirements, including traffic and alcohol lookbacks, cease to apply. Separate reinstatement, examination and ordinary licensing requirements remain.");
-    else if (fullGate >= age18 && !priorIntermediate) fullRequirementsLocal.push("At age 18–20, when all other licensing requirements including applicable Full License lookbacks are met, no prior Instruction Permit or Intermediate License is required. Complete applicable driver examinations before issuance.");
+    else if (fullGate >= age18 && !intermediateIssue && !priorFull) fullRequirementsLocal.push("At age 18–20, when all other licensing requirements including applicable Full License lookbacks are met, no prior Instruction Permit or Intermediate License is required. Complete applicable driver examinations before issuance.");
     if (fullAlcohol && fullGate < age21) fullRequirementsLocal.push("The reported alcohol-related event is used for the under-21 GDL lookback; DOR determines any independent restriction.");
     if (credential === "Nondriver ID") fullRequirementsLocal.push("Surrender the Nondriver ID before Full License issuance. A valid noncommercial Instruction Permit may be held with the Nondriver ID.");
     if (retestingRequired) fullRequirementsLocal.push("Complete the full examination/new application requirements listed above before issuance.");
@@ -338,13 +434,6 @@ function buildRoadmap(input) {
     if (selectedStage) selectedStage.previousCredentialStatus = status;
   }
 
-  // Preserve an earlier Intermediate alternative, including the reapplication fixture.
-  // If Full is reachable by the same date, explain that the later stage is optional.
-  if (intermediate.date && full.date && ['eligible', 'future', 'conditional'].includes(intermediate.state) &&
-      ['eligible', 'future'].includes(full.state) && intermediate.date >= full.date && full.date >= age18) {
-    intermediate.reason += " The projected Full License path is available by this date without first obtaining Intermediate.";
-  }
-
   const stages = [permit, intermediate, full];
   for (const stage of stages) {
     if (["completed", "not-applicable", "blocked"].includes(stage.state)) continue;
@@ -358,17 +447,25 @@ function buildRoadmap(input) {
       Object.assign(stage, { date: null, state: "blocked", reason: "Confirm the applicable examination order and issuance requirements with Missouri DOR.", requirements: [], needsConfirmation: true });
     }
   }
-  const candidates = stages.filter(s => s.date && ["eligible", "future", "conditional"].includes(s.state));
+  if (intermediate.directPermitGraduation && intermediate.date && permit.state !== "current" && permit.date) {
+    permit.optional = true;
+    permit.reason += " Permit reissuance is optional for practice before direct Intermediate graduation.";
+  }
+  if (intermediate.date && full.date && ["eligible", "future", "conditional"].includes(intermediate.state) &&
+      ["eligible", "future", "conditional"].includes(full.state) && intermediate.date >= full.date && full.date >= age18) {
+    intermediate.optional = true;
+  }
+  const candidates = stages.filter(s => !s.optional && s.date && ["eligible", "future", "conditional"].includes(s.state));
   const tieOrder = (ageAtBase >= 18 && credential !== "Nondriver ID") || priorFull
     ? ["Full License", "Intermediate License", "Instruction Permit"]
     : ["Instruction Permit", "Intermediate License", "Full License"];
   const next = candidates.sort((a,b) => a.date - b.date || tieOrder.indexOf(a.name)-tieOrder.indexOf(b.name))[0] || null;
   return {permit, intermediate, full, next, base, projectedRestore, noReinstatementDate,
     retestingRequired, reapplicationRequired, retestNotes, ageAtBase, trafficDate, alcoholDate, intTraffic, intAlcohol,
-    fullTraffic, fullAlcohol, directAdultPath, nonChemicalRevocation, chemicalRevocation, expiredBeyond184, nondriverLicenseReapplication, validThrough, permitStageCompleted, revocation};
+    fullTraffic, fullAlcohol, directAdultPath, nonChemicalRevocation, chemicalRevocation, expiredBeyond184, nondriverLicenseReapplication, validThrough, permitStageCompleted, permitHolding, traditionalIntermediate, revocation};
 }
 
-module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, addYears, maxDate, ageAt, calendarDaysBetween, retestDeadline, effectiveCredentialExpiry };
+module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, addYears, maxDate, ageAt, calendarDaysBetween, retestDeadline, effectiveCredentialExpiry, revocationIssuance, permitDocuments };
 
   };
   definitions['./input-validation'] = function (module, exports, require) {
@@ -382,7 +479,7 @@ module.exports = { buildRoadmap, lookbackEligibilityDate, addDays, addMonths, ad
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline } = require('./gdl-engine');
+const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -399,39 +496,72 @@ function transactionQuestionFields(input) {
   const status = privilegeStatus(input);
   const resting = status === 'none';
   const activeChemical = status === 'revoked' && input.chemicalRefusal === 'Yes';
+  const historicalChemical = input.restorationReported === 'Yes' && input.reinstatementFrom === 'chemical_refusal';
   const couldReturn = status === 'suspended' || activeChemical ||
     (input.restorationReported === 'Yes' && ['suspension', 'chemical_refusal'].includes(input.reinstatementFrom));
   const hasId = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes';
   const type = hasId ? input.priorCredentialType : input.credential;
   const license = ['Intermediate License', 'Full License'].includes(type);
-  if (resting) fields.push('restorationReported');
+  const issue = dateOnly(input.credentialIssue);
+  const restored = input.restorationReported === 'Yes' ? dateOnly(input.actualReinstatementDate) : null;
+  const actual = dateOnly(input.asof);
+  const evaluationDate = resting ? actual : dateOnly(input.restoreDate);
+  const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
+  const deadline = expiry && retestDeadline(expiry);
+  const revocationInput = { ...input, status, credentialIssue: issue,
+    actualReinstatementDate: restored,
+    independentNonchemicalRevocation: activeChemical || historicalChemical ? input.independentNonchemicalRevocation : ''
+  };
+  const revocation = revocationIssuance(revocationInput, status === 'revoked' || status === 'suspended');
+  const affectedByRevocation = revocation.outstanding.includes(type);
+  const expiryRetest = Boolean(PRIOR_CREDENTIALS.has(type) && evaluationDate && deadline && evaluationDate > deadline);
+  const voluntaryIdReapplication = hasId && license && (!couldReturn || input.nondriverIdDuringLoss === 'No');
+  if (resting || input.restorationReported === 'Yes') fields.push('restorationReported');
   if (input.restorationReported === 'Yes') fields.push('actualReinstatementDate', 'reinstatementFrom');
-  if (activeChemical || (input.restorationReported === 'Yes' && input.reinstatementFrom === 'chemical_refusal')) {
+  if (activeChemical || historicalChemical) {
     fields.push('independentNonchemicalRevocation');
   }
   if (hasId && type === 'Instruction Permit' && resting) fields.push('concurrentPermitValid');
   if (hasId && license && couldReturn) fields.push('nondriverIdDuringLoss');
-  if (license && (resting || couldReturn) && (!hasId || (couldReturn && input.nondriverIdDuringLoss === 'Yes'))) {
+  if (license && (resting || couldReturn) && !affectedByRevocation && !expiryRetest &&
+      (!hasId || (couldReturn && input.nondriverIdDuringLoss === 'Yes'))) {
     fields.push('outstandingRetest');
-    if (couldReturn) fields.push('credentialValidity');
-    const expiry = dateOnly(hasId ? input.priorLicenseExpiry : input.credentialExpiry);
-    const asof = dateOnly(input.restoreDate) || dateOnly(input.asof);
-    if (expiry && asof && asof >= addDays(expiry, -184) && asof <= retestDeadline(expiry) &&
+    if (couldReturn && expiry && evaluationDate && evaluationDate <= effectiveCredentialExpiry(type, expiry)) {
+      fields.push('credentialValidity');
+    }
+    const renewingAfterReturn = couldReturn && expiry && evaluationDate &&
+      evaluationDate > effectiveCredentialExpiry(type, expiry);
+    if (expiry && evaluationDate && (resting && !couldReturn || renewingAfterReturn) &&
+        evaluationDate >= addDays(expiry, -184) && evaluationDate <= deadline &&
         input.outstandingRetest !== 'Yes' && input.reapplicationRequired !== 'Yes') fields.push('ordinaryRenewalConfirmed');
   }
+  const examEvidenceApplies = revocation.outstanding.length || expiryRetest ||
+    voluntaryIdReapplication || (input.outstandingRetest === 'Yes' && !hasIndependentExamOrder(input));
+  if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
+      evaluationDate < addYears(dateOnly(input.dob), 18) &&
+      (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
+  const permitExpiry = dateOnly(permitDocuments(input).expiry);
   const dob = dateOnly(input.dob);
-  const asof = dateOnly(input.asof);
-  const needsReapply = input.outstandingRetest === 'Yes' || input.reapplicationRequired === 'Yes' ||
-    (status === 'revoked' && input.chemicalRefusal === 'No') || input.independentNonchemicalRevocation === 'Yes' ||
-    (input.restorationReported === 'Yes' && input.reinstatementFrom === 'nonchemical_revocation') ||
-    (hasId && license && input.nondriverIdDuringLoss === 'No');
-  if (type === 'Full License' && dob && asof && requiresGDLHistory(input) &&
-      (needsReapply || (hasId && !couldReturn))) fields.push('permitCompletion');
-  if (needsReapply) fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
-  const issue = dateOnly(input.credentialIssue);
-  const restored = dateOnly(input.actualReinstatementDate);
-  if (needsReapply && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
+  if (examEvidenceApplies || (dob && permitExpiry && permitExpiry < addYears(dob, 18) && permitHistoryInquiry(input))) {
+    fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
+    if (dateOnly(input.writtenExamCompletedDate)) fields.push('writtenExamRetestOn');
+    if (dateOnly(input.skillsExamCompletedDate)) fields.push('skillsExamRetestOn');
+    if (dateOnly(input.writtenExamCompletedDate) || dateOnly(input.skillsExamCompletedDate)) {
+      fields.push('intendedCredential');
+      if (PRIOR_CREDENTIALS.has(input.intendedCredential)) fields.push('intendedIssuanceDate');
+    }
+  }
+  if (revocation.restored && resting && (revocation.outstanding.length ||
+      (input.reapplicationSatisfied === 'Yes' &&
+        revocationIssuance({ ...revocationInput, reapplicationSatisfied: '' }, false).outstanding.length))) {
+    fields.push('reapplicationSatisfied');
+  }
+  if (revocation.restored && input.credentialValidity === 'valid' && issue && restored && +issue === +restored) {
     fields.push('credentialIssuedAfterReinstatement');
+  }
+  const birth = dateOnly(input.dob);
+  if (input.credential === 'None' && birth && actual && actual >= addYears(birth, 16) && actual < addYears(birth, 18)) {
+    fields.push('outOfStateFullConfirmed');
   }
   return fields;
 }
@@ -452,6 +582,21 @@ function privilegeStatus(input) {
   if (input.activeLoss === 'No') return 'none';
   if (input.activeLoss === 'Yes') return input.lossStatus;
   return '';
+}
+
+function applyLossEvidence(answers) {
+  const input = { ...answers, status: privilegeStatus(answers) };
+  if (!input.functionalIntake) return input;
+  if (input.restorationReported !== 'Yes') {
+    input.actualReinstatementDate = null;
+    input.reinstatementFrom = '';
+    input.credentialIssuedAfterReinstatement = '';
+  }
+  if (!(input.status === 'revoked' && input.chemicalRefusal === 'Yes') &&
+      input.reinstatementFrom !== 'chemical_refusal') {
+    input.independentNonchemicalRevocation = '';
+  }
+  return input;
 }
 
 function hasValue(value) {
@@ -534,31 +679,115 @@ function requiresGDLHistory(input = {}) {
   return !dob || !asof || asof < addYears(dob,21);
 }
 
-// Permit progress is required only when a permit holder may need the
-// Intermediate pathway. A clear adult Full License pathway bypasses it.
-function requiresPermitProgress(input = {}) {
-  const permitHistory = input.credential === 'Instruction Permit' ||
-    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit');
-  if (!permitHistory) return false;
+function permitHistoryInquiry(input) {
+  if (!['Instruction Permit', 'None', 'Nondriver ID'].includes(input.credential) ||
+      (input.credential === 'Nondriver ID' && ['Intermediate License', 'Full License'].includes(input.priorCredentialType))) return false;
   const dob=dateOnly(input.dob), asof=dateOnly(input.asof);
   if (!dob || !asof) return true;
   const status = privilegeStatus(input);
   const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
-  if (!base) return true;
-  if (base>=addYears(dob,21)) return false;
-  if (base<addYears(dob,18)) return true;
-  for (const [answer,event] of [['trafficHistory','trafficDate'],['alcoholHistory','alcoholDate']]) {
-    if (input[answer]==='No') continue;
-    if (input[answer]!=='Yes') return true;
-    const date=dateOnly(input[event]);
-    if (!date || lookbackEligibilityDate(date,12)>base) return true;
+  const adult = addYears(dob, 18);
+  if (asof >= adult || base >= adult || input.permitCompletion === 'Yes') return false;
+  const traffic = input.trafficHistory === 'Yes' && dateOnly(input.trafficDate);
+  const alcohol = input.alcoholHistory === 'Yes' && dateOnly(input.alcoholDate);
+  return !(traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
+    alcohol && lookbackEligibilityDate(alcohol, 12) >= adult);
+}
+
+// The latest printed issue date may be a renewal or duplicate. Only the
+// original qualifying date can establish that training could improve the path.
+function requiresPermitProgress(input = {}) {
+  if (!permitHistoryInquiry(input)) return false;
+  const { issue } = permitDocuments(input);
+  const basis = input.permitHistoryBasis;
+  if ((!issue && !['accepted', 'training_only'].includes(basis)) || (input.functionalIntake && !basis)) return false;
+  const dob = dateOnly(input.dob);
+  const original = basis === 'training_only' ? dateOnly(input.asof)
+    : dateOnly(['accepted', 'reissued'].includes(basis) ? input.originalPermitIssue : issue);
+  return !dob || !!original && addDays(original, 182) < addYears(dob, 18);
+}
+
+function parsePermitLossPeriods(value) {
+  if (!hasValue(value) || (Array.isArray(value) && !value.length)) return [];
+  let rows = value;
+  if (typeof rows === 'string') {
+    try { rows = JSON.parse(rows); } catch { return null; }
   }
-  return false;
+  if (!Array.isArray(rows)) return null;
+  return rows.map(row => ({
+    type: row?.type, startDate: dateOnly(row?.startDate), restorationDate: dateOnly(row?.restorationDate),
+    reissueRequired: row?.type === 'revocation' ? row.reissueRequired : 'No',
+    permitReissueDate: dateOnly(row?.permitReissueDate), suppliedReissueDate: hasValue(row?.permitReissueDate)
+  }));
+}
+
+function permitHistoryEvidence(input) {
+  const fields = [], errors = [];
+  if (!permitHistoryInquiry(input) || (!input.functionalIntake && !input.permitHistoryBasis)) return { fields, errors };
+  const { issue } = permitDocuments(input);
+  const basis = input.permitHistoryBasis;
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  const add = (field, code, message) => errors.push({ field, code, message });
+  fields.push('permitHistoryBasis');
+  const choices = issue ? ['first', 'reissued', 'accepted'] : ['none', 'training_only', 'accepted'];
+  if (!choices.includes(basis) && (issue || basis)) {
+    add('permitHistoryBasis', 'required', 'Confirm which permit issue date establishes holding credit with Missouri DOR.');
+  }
+  let original = basis === 'first' ? dateOnly(issue) : null;
+  if (['reissued', 'accepted'].includes(basis)) {
+    fields.push('originalPermitIssue');
+    original = dateOnly(input.originalPermitIssue);
+    const latest = dateOnly(issue) || asof;
+    if (!original) add('originalPermitIssue', 'required', 'Enter the original qualifying issue date. For out-of-state credit, enter only the start date accepted by Missouri DOR.');
+    else if ((dob && original < (basis === 'accepted' ? dob : addYears(dob, 15))) || (latest && original > latest)) {
+      add('originalPermitIssue', 'date_order', 'The qualifying date must be consistent with the applicant’s age and on or before the latest permit issue or calculation date. Verify it with Missouri DOR.');
+    }
+  }
+  const restoration = dateOnly(input.actualReinstatementDate);
+  const active = ['suspended', 'revoked'].includes(input.status);
+  const relevantRestoration = restoration && restoration > original;
+  if (original && (active || relevantRestoration || input.permitCreditInterruption === 'Yes') &&
+      (!dob || addDays(original, 182) < addYears(dob, 18))) {
+    fields.push('permitCreditInterruption');
+    if (!['Yes', 'No', 'completed'].includes(input.permitCreditInterruption)) {
+      add('permitCreditInterruption', 'required', 'Confirm whether a suspension or revocation interrupted the holding period before completion.');
+    } else if (input.permitCreditInterruption !== 'Yes' &&
+        ((relevantRestoration && restoration < addDays(original, 182)) ||
+        (asof && addDays(original, 182) > asof && (input.permitCreditInterruption === 'completed' ||
+          active)))) {
+      add('permitCreditInterruption', 'date_order', 'The reported holding dates and privilege interruption need confirmation from Missouri DOR.');
+    }
+    if (input.permitCreditInterruption === 'Yes') {
+      for (const [applies, field, end] of [[active, 'permitActiveLossStart', dateOnly(input.restoreDate)],
+        [relevantRestoration, 'permitActualLossStart', restoration]]) {
+        if (!applies) continue;
+        fields.push(field);
+        const start = dateOnly(input[field]);
+        if (!start || (dob && start < dob) || (asof && start > asof) || (end && start > end)) {
+          add(field, 'date_order', 'Enter the first day of this loss on or before reinstatement and the calculation date.');
+        }
+      }
+      fields.push('permitLossPeriods');
+      const periods = parsePermitLossPeriods(input.permitLossPeriods);
+      if (!periods || periods.some(period => !['suspension', 'revocation'].includes(period.type) ||
+          !period.startDate || !period.restorationDate || period.restorationDate < period.startDate ||
+          (dob && period.startDate < dob) || (asof && period.restorationDate > asof) ||
+          (period.reissueRequired && !YES_NO.has(period.reissueRequired)) ||
+          (period.suppliedReissueDate && (!period.permitReissueDate || period.type !== 'revocation' ||
+            period.reissueRequired !== 'Yes' || period.permitReissueDate < period.restorationDate ||
+            (asof && period.permitReissueDate > asof))))) {
+        add('permitLossPeriods', 'date_order', 'Check the type and dates for each additional loss. Use actual reinstatement dates and any verified new permit date.');
+      } else if (!active && !relevantRestoration && !periods.length) {
+        add('permitLossPeriods', 'required', 'Enter the prior loss periods that affected holding credit.');
+      }
+    }
+  }
+  return { fields, errors };
 }
 
 function validateApplicantInput(input = {}) {
   const suppliedPrivilegeQuestion = Object.hasOwn(input, 'activeLoss');
-  input = { ...input, status: privilegeStatus(input) };
+  input = applyLossEvidence(input);
   const errors = [];
   const add = (field, code, message) => errors.push({ field, code, message });
   const requireValue = (field, message) => {
@@ -601,7 +830,7 @@ function validateApplicantInput(input = {}) {
   }
   for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed',
     'nondriverIdDuringLoss', 'concurrentPermitValid', 'independentNonchemicalRevocation',
-    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired']) {
+    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired', 'outOfStateFullConfirmed']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (input.examinationOrders !== undefined && (!Array.isArray(input.examinationOrders) ||
@@ -704,7 +933,7 @@ function validateApplicantInput(input = {}) {
     requireDate('restoreDate', 'Enter the expected full-reinstatement date to calculate eligibility after a suspension or revocation.');
     const restore = dateOnly(input.restoreDate);
     if (restore && asof && restore < asof) {
-      add('restoreDate', 'past_reinstatement_date', 'The reinstatement date is before the calculation date. If reinstatement has already occurred, change the privilege status to Eligible / Active.');
+      add('restoreDate', 'past_reinstatement_date', 'The expected date is before the calculation date. If DOR already reinstated you, report no current loss and enter the actual reinstatement.');
     }
   }
 
@@ -752,17 +981,19 @@ function validateApplicantInput(input = {}) {
   return {
     valid: errors.length === 0,
     errors,
+    permitErrors: permitHistoryEvidence(input).errors,
     controllingErrors: credentialEvidence(input).errors,
     applicableFields: getApplicableFields(input)
   };
 }
 
 function getApplicableFields(input = {}) {
-  input = { ...input, status: privilegeStatus(input) };
+  input = applyLossEvidence(input);
   const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
   for (const field of transactionQuestionFields(input)) fields.add(field);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
   for (const field of credentialEvidence(input).fields) fields.add(field);
+  for (const field of permitHistoryEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
   if (input.credential && input.credential !== 'None') {
     fields.add('credentialIssue');
@@ -790,21 +1021,21 @@ function getApplicableFields(input = {}) {
   return [...fields];
 }
 
-module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, privilegeStatus, hasIndependentExamOrder, higherCredentialOrderOnly };
+module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, parsePermitLossPeriods, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly };
 
   };
   definitions['./applicant-facts'] = function (module, exports, require) {
-const { parseApplicantDate, requiresGDLHistory, privilegeStatus, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
+const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
 
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
   'priorLicenseExpiry', 'restoreDate', 'actualReinstatementDate', 'trafficDate',
-  'alcoholDate', 'permitDate', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
+  'alcoholDate', 'permitDate', 'originalPermitIssue', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
   'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate'
 ];
 
 function normalizeApplicantInput(answers) {
-  const input = { ...answers, status: privilegeStatus(answers) };
+  const input = applyLossEvidence(answers);
   input.hasIndependentExamOrder = hasIndependentExamOrder(answers);
   input.higherCredentialOrderOnly = higherCredentialOrderOnly(answers);
   if (input.credential === 'None') {
@@ -823,7 +1054,8 @@ function normalizeApplicantInput(answers) {
   if (input.status !== 'revoked') input.chemicalRefusal = '';
   if (input.trafficHistory === 'No') input.trafficDate = null;
   if (input.alcoholHistory === 'No') input.alcoholDate = null;
-  if (input.credential !== 'Instruction Permit' && input.priorCredentialType !== 'Instruction Permit') {
+  if (input.credential !== 'Instruction Permit' && input.priorCredentialType !== 'Instruction Permit' &&
+      !['accepted', 'training_only'].includes(input.permitHistoryBasis)) {
     input.permitDate = null;
     input.hours40 = '';
     input.night10 = '';
@@ -865,7 +1097,7 @@ function examinationOrderAffects(examinations, transaction, credentialType) {
 // Reported facts stay separate from the RC1 projection. An unexpired
 // document supplies timing evidence, while its actual validity is a separate
 // report. Likewise, a Full License alone supplies no permit completion fact.
-function buildApplicantFacts(input, effectiveExpiration, revocation) {
+function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
   return {
     birthDate: isoDate(input.dob),
     asOfDate: isoDate(input.asof),
@@ -902,6 +1134,19 @@ function buildApplicantFacts(input, effectiveExpiration, revocation) {
     },
     permitHistory: {
       reportedIssueDate: isoDate(input.permitDate),
+      latestIssueDate: isoDate(holding.issue),
+      originalQualifyingIssueDate: holding.review && holding.reason === 'missing_original' ? null : isoDate(holding.original),
+      printedExpirationDate: isoDate(holding.expiry),
+      outOfStateCreditAccepted: holding.accepted ? true : null,
+      holdingCompleted: holding.completed,
+      earliestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.earliestDate),
+      latestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.latestDate),
+      interruptionReported: input.permitCreditInterruption || null,
+      activeLossStartDate: isoDate(input.permitActiveLossStart),
+      actualLossStartDate: isoDate(input.permitActualLossStart),
+      historicalLossPeriods: (input.permitLossPeriods || []).map(period => ({ type: period.type,
+        startDate: isoDate(period.startDate), restorationDate: isoDate(period.restorationDate),
+        permitReissueDate: isoDate(period.permitReissueDate), reissueRequired: yesNo(period.reissueRequired) })),
       reportedCompletion: yesNo(input.permitCompletion),
       supervisedHoursComplete: yesNo(input.hours40),
       nightHoursComplete: yesNo(input.night10)
@@ -1162,6 +1407,111 @@ function evaluateIndependentOrders(facts) {
 module.exports = { evaluateExaminations, evaluateIndependentOrders };
 
   };
+  definitions['./early-graduation'] = function (module, exports, require) {
+const { addDays, addYears, maxDate, retestDeadline } = require('./gdl-engine');
+const { isoDate, examinationOrderAffects } = require('./applicant-facts');
+const { parseApplicantDate } = require('./input-validation');
+
+const sourceRuleIds = ['GDL-P06-EARLY-GRADUATION'];
+const actionable = new Set(['eligible', 'future', 'conditional']);
+
+// Evaluate the dependency before selecting a Full milestone. Eligibility to
+// obtain an Intermediate never establishes that a valid license was issued.
+function evaluateEarlyGraduation(input, raw, facts, transactions) {
+  const eighteenth = addYears(input.dob, 18);
+  const floor = maxDate(raw.base, addDays(eighteenth, -30), raw.fullTraffic, raw.fullAlcohol);
+  if (floor >= eighteenth || !actionable.has(raw.full.state)) return null;
+  const { credential, privilege, examinations } = facts;
+  const license = credential?.type === 'Nondriver ID' ? facts.previousCredential : credential;
+  const recovery = transactions.credentialReturn?.credentialType === 'Intermediate License' ? transactions.credentialReturn : null;
+  const renewal = recovery?.renewalAfterReinstatement || transactions.ordinaryRenewal;
+  let retestAfter = null;
+  const review = reason => ({ type: 'early_graduation', state: 'review', dateISO: null, reason, sourceRuleIds });
+  const step = (id, title, date, status = 'pending') => ({ id, title, dateISO: isoDate(date), status });
+  const reinstate = () => {
+    const actual = parseApplicantDate(privilege.actualReinstatementDate);
+    return step('reinstatement', 'Complete full reinstatement', raw.projectedRestore ? raw.base : actual,
+      raw.projectedRestore ? 'pending' : 'met');
+  };
+  function candidate(path, date, reason, steps = [], prerequisite = null, conditional = false) {
+    if (date >= eighteenth) return null;
+    return { type: 'early_graduation', path, dateISO: isoDate(date), prerequisite, reason, sourceRuleIds,
+      state: conditional || prerequisite || raw.projectedRestore ? 'conditional' : date > input.asof ? 'future' : 'eligible',
+      sequence: [...steps, step('graduate_full', 'Graduate to Full License', date)] };
+  }
+
+  if (input.outOfStateFullConfirmed === 'Yes' && !credential && !raw.reapplicationRequired) {
+    return candidate('out_of_state_full', floor,
+      'Missouri DOR confirmed qualifying out-of-state Full License transfer evidence. Complete the applicable transfer and graduation requirements.',
+      [], null, true);
+  }
+
+  if (license?.type === 'Intermediate License') {
+    const printed = parseApplicantDate(license.printedExpirationDate);
+    const effective = parseApplicantDate(recovery?.validThrough || credential.effectiveExpirationDate);
+    const recoveryDate = actionable.has(recovery?.state) ? parseApplicantDate(recovery.dateISO) : null;
+    if (examinationOrderAffects(examinations, 'existing_credential', 'Intermediate License') && !raw.reapplicationRequired) {
+      return review('Confirm how the independent examination order affects the Intermediate License used for early graduation.');
+    }
+    if (raw.intermediate.state === 'current' && floor <= effective) {
+      return candidate(floor > printed ? 'extended_intermediate' : 'valid_intermediate', floor,
+        floor > printed ? 'The Intermediate remains valid under its five-business-day extension on this date.'
+          : 'An issued valid Intermediate, including a valid temporary license, qualifies for the early graduation window.');
+    }
+    if (recoveryDate && floor <= effective) {
+      const date = maxDate(floor, recoveryDate);
+      return candidate('intermediate_return', date, 'Recover the valid Intermediate after full reinstatement before graduating.',
+        [reinstate(), step('return_intermediate', 'Recover Intermediate License', recoveryDate)], 'credential_return');
+    }
+    if (floor > effective && renewal?.credentialType === 'Intermediate License' && actionable.has(renewal.state)) {
+      if (floor <= addDays(printed, 184)) {
+        const steps = recovery?.renewalAfterReinstatement ? [reinstate()] : [];
+        if (renewal.surrenderNondriverId) steps.push(step('surrender_id', 'Surrender the Nondriver ID', floor));
+        return candidate('renewable_expired_intermediate', floor,
+          'Graduate directly with the ordinarily renewable expired Intermediate. Separate renewal is unnecessary. The expired license cannot be used for driving.',
+          steps, null, renewal.state === 'conditional');
+      }
+      if (floor <= retestDeadline(printed)) {
+        return review('Confirm whether direct early graduation is allowed after 184 literal days during the adjusted renewal deadline.');
+      }
+      // This path is conditional on leaving the expired license unrenewed.
+      // P01 still supplies an independent ordinary renewal option before then.
+      retestAfter = addDays(retestDeadline(printed), 1);
+    }
+    if (!raw.reapplicationRequired && !retestAfter && raw.intermediate.state !== 'current') {
+      return review('Confirm whether the Intermediate License is valid, returnable or ordinarily renewable for early graduation.');
+    }
+  }
+
+  const intermediate = raw.intermediate;
+  const confirmedReapplication = retestAfter || raw.expiredBeyond184 || raw.nonChemicalRevocation || raw.revocation.restored;
+  if (raw.reapplicationRequired && !confirmedReapplication) {
+    return review('Confirm whether the independently required retesting or reapplication supports early graduation.');
+  }
+  if (intermediate.issuancePath !== 'traditional' || !actionable.has(intermediate.state) || !intermediate.date) {
+    return raw.traditionalIntermediate?.state === 'review' || intermediate.needsConfirmation
+      ? review('Confirm the traditional Intermediate requirements before projecting early Full graduation.') : null;
+  }
+  const intended = input.intendedCredential === 'Intermediate License' ? input.intendedIssuanceDate : null;
+  const issue = maxDate(intermediate.date, intended, retestAfter);
+  const date = maxDate(floor, issue);
+  const steps = [];
+  if (raw.projectedRestore || privilege.actualReinstatementDate) steps.push(reinstate());
+  if (raw.retestingRequired || intermediate.expirationRetest || retestAfter) {
+    steps.push(step('complete_examinations', 'Complete applicable examinations', issue));
+  } else {
+    steps.push(step('intermediate_requirements', 'Complete applicable Intermediate requirements', issue));
+  }
+  steps.push(step('issue_intermediate', 'Obtain an issued valid Intermediate License', issue));
+  const reason = 'Obtain an issued valid Intermediate before graduating. A valid temporary Intermediate is sufficient. Both transactions can occur on the same day.';
+  return candidate(confirmedReapplication ? 'intermediate_reapplication' : 'intermediate_issuance', date,
+    retestAfter ? 'If the Intermediate remains expired beyond the renewal deadline, complete mandatory retesting and reapplication. ' + reason : reason,
+    steps, retestAfter ? 'expiration_reapplication' : 'intermediate_issuance');
+}
+
+module.exports = { evaluateEarlyGraduation };
+
+  };
   definitions['./eligibility-presentation'] = function (module, exports, require) {
 const { parseApplicantDate } = require('./input-validation');
 
@@ -1189,11 +1539,15 @@ function transactionMilestone(stage, candidate, facts) {
     id: 'TRANSACTION-SURRENDER-ID', title: 'Surrender the Nondriver ID',
     status: 'pending', explanation: 'Surrender is required before the license can be returned or renewed.'
   });
+  const date = parseApplicantDate(candidate.dateISO);
+  const timing = conditional ? 'Complete the applicable conditions before you can'
+    : candidate.state === 'future' ? 'When the renewal window opens, you can' : 'You can';
   return {
     ...stage, name: stage.baselineName, nextLabel: `${verb} ${stage.baselineName}`,
     actionLabel, transactionType: candidate.type, state: candidate.state,
-    dateISO: candidate.dateISO, date: parseApplicantDate(candidate.dateISO),
-    reason: `${conditional ? 'Complete the applicable conditions before you can' : 'You can'} ${isReturn ? 'recover' : 'renew'} your existing ${stage.baselineName}.` +
+    dateISO: candidate.dateISO, date, controllingDate: date,
+    examAssessment: null, optional: false, sourceRuleIds: candidate.sourceRuleIds,
+    reason: `${timing} ${isReturn ? 'recover' : 'renew'} your existing ${stage.baselineName}.` +
       (candidate.deadline ? ` The ordinary renewal deadline is ${candidate.deadline}.` : ''),
     requirements, previousCredentialStatus: undefined
   };
@@ -1201,7 +1555,8 @@ function transactionMilestone(stage, candidate, facts) {
 
 function reviewMilestone(stage) {
   const reason = 'Confirm with Missouri DOR whether this credential can be returned or renewed and whether a new application or exams are required.';
-  return { ...stage, dateISO: null, date: null, state: 'blocked', actionLabel: 'Additional information required',
+  return { ...stage, dateISO: null, date: null, controllingDate: null, examAssessment: null,
+    state: 'blocked', actionLabel: 'Additional information required',
     reason, requirements: [{ id: 'TRANSACTION-REVIEW', title: 'Confirm the licensing transaction', status: 'review', explanation: reason }] };
 }
 
@@ -1209,12 +1564,14 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
   const recovery = transactions.credentialReturn;
   const candidates = [recovery, recovery?.renewalAfterReinstatement, transactions.ordinaryRenewal].filter(Boolean);
   const additional = [];
+  const holdsIntermediate = stages.some(stage => stage.baselineName === 'Intermediate License' && stage.state === 'current');
   const milestones = stages.map(stage => {
     const prior = facts.previousCredential;
     if (stage.baselineName === 'Instruction Permit' && facts.credential?.type === 'Nondriver ID' &&
         prior?.type === 'Instruction Permit' && prior.concurrentPermitValid === true &&
         applicantStatus.credentialStatus === 'valid') {
-      return { ...stage, state: 'current', dateISO: prior.issueDate, date: parseApplicantDate(prior.issueDate),
+      const date = parseApplicantDate(prior.issueDate);
+      return { ...stage, state: 'current', dateISO: prior.issueDate, date, controllingDate: date, examAssessment: null,
         actionLabel: 'Currently valid', requirements: [],
         reason: 'The reported noncommercial permit remains valid alongside the Nondriver ID.' };
     }
@@ -1229,12 +1586,15 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
     if (stage.state !== 'current' && stage.state !== 'blocked' && !transactions.reapplication &&
         related.some(candidate => candidate.state === 'review' &&
           (candidate.type === 'credential_return' || expired))) return reviewMilestone(stage);
-    const issuanceLabel = transactions.reapplication ? 'Reapply for'
-      : stage.baselineName === 'Full License' && facts.credential?.type === 'Intermediate License' ? 'Graduate to'
+    const issuanceLabel = stage.directPermitGraduation || stage.graduation ? 'Graduate to' : transactions.reapplication ? 'Reapply for'
+      : stage.baselineName === 'Full License' && holdsIntermediate ? 'Graduate to'
         : 'Apply for';
     return {
       ...stage,
-      actionLabel: stage.state === 'current' ? 'Currently valid'
+      actionLabel: stage.graduation ? stage.graduation.prerequisite ? 'Early graduation after Intermediate' : 'Early Full License graduation'
+        : stage.directPermitGraduation ? 'Direct Intermediate graduation'
+        : stage.optional && actionable.has(stage.state) ? 'Optional supervised practice'
+        : stage.state === 'current' ? 'Currently valid'
         : stage.state === 'completed' ? 'Previously completed'
           : stage.state === 'not-applicable' ? 'Not required'
             : stage.state === 'blocked' ? 'Additional information required'
@@ -1243,12 +1603,17 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
     };
   });
   const [permit, intermediate, full] = milestones;
-  const earliestFull = full.dateISO && actionable.has(full.state) ? full
-    : additional.find(item => item.baselineName === 'Full License') || null;
-  if (earliestFull && intermediate.dateISO > earliestFull.dateISO && actionable.has(intermediate.state) &&
-      intermediate.transactionType === undefined) {
+  const earliestFull = full.dateISO && actionable.has(full.state) ? full : null;
+  if (full.graduation?.path === 'renewable_expired_intermediate' && intermediate.transactionType === 'ordinary_renewal') {
     intermediate.optional = true;
-    intermediate.actionLabel = 'Optional Intermediate pathway';
+    intermediate.actionLabel = 'Optional Intermediate renewal';
+  }
+  if (actionable.has(intermediate.state) && intermediate.transactionType === undefined) {
+    intermediate.optional = Boolean(earliestFull && !full.graduation?.prerequisite && intermediate.dateISO >= earliestFull.dateISO);
+    if (intermediate.optional) {
+      intermediate.actionLabel = 'Optional Intermediate pathway';
+      intermediate.reason += ' The Full License path is available by this date without first obtaining Intermediate.';
+    }
   }
   const next = [...milestones, ...additional].filter(stage => !stage.optional && stage.dateISO && actionable.has(stage.state))
     .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || Number(Boolean(b.transactionType)) - Number(Boolean(a.transactionType)))[0] || null;
@@ -1276,13 +1641,16 @@ const SOURCES = {
   rsmo302177: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.177',
   dorReinstatement: 'https://dor.mo.gov/driver-license/revocation-reinstatement/reinstatement-requirements.html',
   rsmo302130: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.130',
+  rsmo302171: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.171',
   dorGdlDetails: 'https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html',
   dorGdlFaq: 'https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html',
+  dorTemporaryLicense: 'https://dor.mo.gov/faq/driver-license/new-look.html',
   dorDriverGuide: 'https://dor.mo.gov/forms/Driver%20Guide.pdf',
   csrChapter1024: 'https://s1.sos.mo.gov/CMSImages/AdRules/csr/current/12csr/12c10-24.pdf'
 };
 
 const RULES = [
+  {id:'GDL-P06-EARLY-GRADUATION',stage:'full_under_21',title:'Early Full License graduation and required transaction sequence',ruleType:'project_owner_confirmation',status:'project_owner_confirmed',effect:'During the 30 calendar days before age 18, an issued valid Intermediate, including a temporary license, can support graduation without a holding minimum. Confirmed issuance and return may precede graduation on the same day. An ordinarily renewable Intermediate expired at most 184 literal days can support direct graduation.',sourceIds:['rsmo302178','dorGdlFaq','dorTemporaryLicense'],note:'P06-01 through P06-10. P06-07 is moot in the confirmed direct-graduation case. Direct graduation after 184 literal days during an adjusted renewal window remains in review.'},
   {id:'GDL-INTERMEDIATE-VALIDITY-EXTENSION',stage:'intermediate',title:'Intermediate weekend or holiday expiration',ruleType:'statute',status:'documented',effect:'When printed expiration falls on a weekend or legal holiday, validity extends through the fifth following business day.',sourceIds:['rsmo302178','rsmo9010']},
   {id:'GDL-PERMIT-TESTING',stage:'permit',title:'Permit examination and application',ruleType:'published_dor_guidance',status:'documented',effect:'Confirm required vision, road-sign and written tests and application requirements.',sourceIds:['dorGdlDetails','rsmo302130']},
   {id:'GDL-FULL-AGE21-EXCEPTION',stage:'full',title:'Six-year license traffic restriction exception',ruleType:'statute',status:'documented',effect:'The traffic restriction exception requires otherwise qualifying for a six-year license and full driving privileges.',sourceIds:['rsmo302177','rsmo302178']},
@@ -1325,6 +1693,39 @@ const RULES = [
     effect: 'DOR has confirmed to the project owner that an otherwise eligible 18–20-year-old may be issued an Intermediate License, including an applicant who did not previously hold one, subject to the applicable timing and other requirements.',
     sourceIds: ['rsmo302178'],
     note: 'Not the literal age range in §302.178(1). Preserve as a separately labeled administrative interpretation.'
+  },
+  {
+    id: 'GDL-P03-ADULT-INTERMEDIATE', stage: 'intermediate', title: 'Permit-stage exemptions for Intermediate issuance at ages 18–20',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'First-time and reapplying applicants ages 18–20 at issuance need no prior permit issuance, 182-day holding period, or 40/10 supervised driving hours. Issuance lookbacks and independent examination, reinstatement and licensing requirements still apply.',
+    sourceIds: ['rsmo302130', 'rsmo302171', 'rsmo302177', 'rsmo302178', 'dorGdlDetails'],
+    note: 'Operational interpretation confirmed by the project owner. Linked public sources provide context.'
+  },
+  {
+    id: 'GDL-P04-PERMIT-CONTINUITY', stage: 'intermediate', title: 'Original permit issue and preserved holding credit',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Renewal, duplicate and replacement issuance preserve original qualifying credit. Completed credit survives expiration. Expiration followed by reissuance retains original calendar counting. Use a qualifying out-of-state start accepted by Missouri DOR.',
+    sourceIds: ['rsmo302130', 'rsmo302178', 'dorGdlDetails'],
+    note: 'P04-01, P04-02, P04-03 and P04-09. Direct graduation after completion during expiration without reissuance remains in review under P04-11.'
+  },
+  {
+    id: 'GDL-P04-PRIVILEGE-LOSS-CREDIT', stage: 'intermediate', title: 'Cumulative qualifying days after suspension or revocation',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Preserve qualifying days already earned. Exclude the union of applicable suspension and revocation days. Ordinary expiration adds no separate deduction on confirmed reissuance pathways.',
+    sourceIds: ['rsmo302178', 'dorReinstatement'],
+    note: 'P04-04 and P04-05. Restoration-day counting and resumption when required reissuance occurs later remain in review. Linked references provide public context.'
+  },
+  {
+    id: 'GDL-P04-TRAINING-CARRYFORWARD', stage: 'intermediate', title: 'Qualifying supervised training carries forward',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'Lawful, certifiable training carries forward across renewal, expiration, loss and reissuance. Include accepted out-of-state hours. Nighttime hours count within the 40 total; evaluate the two thresholds separately.',
+    sourceIds: ['rsmo302178', 'dorGdlDetails'], note: 'P04-06 and P04-10.'
+  },
+  {
+    id: 'GDL-P04-DIRECT-INTERMEDIATE', stage: 'intermediate', title: 'Direct Intermediate graduation with an expired permit',
+    ruleType: 'project_owner_confirmation', status: 'project_owner_confirmed',
+    effect: 'With established holding and training credit, proceed directly after applicable examinations, including mandatory retesting after the adjusted 184-day deadline. Permit expiry does not establish driving authority.',
+    sourceIds: ['rsmo302178', 'csrChapter1024'], note: 'P04-07 and P04-08. Public sources provide context.'
   },
   {
     id: 'GDL-INTERMEDIATE-TRAINING-40-10', stage: 'intermediate', title: 'Supervised driving hours',
@@ -1453,7 +1854,8 @@ module.exports = { RULE_CATALOG_VERSION, RULES_LAST_REVIEWED, SOURCES, RULES };
  * remain distinct in rule-catalog.js.
  */
 const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
-const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields } = require('./input-validation');
+const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields,
+  parseApplicantDate, parsePermitLossPeriods } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
 
 const { normalizeApplicantInput, buildApplicantFacts, isoDate } = require('./applicant-facts');
@@ -1461,6 +1863,7 @@ const { evaluateOrdinaryRenewal } = require('./ordinary-renewal');
 const { evaluateCredentialReturn } = require('./credential-return');
 const { deriveApplicantStatus } = require('./applicant-status');
 const { evaluateExaminations, evaluateIndependentOrders } = require('./examination-results');
+const { evaluateEarlyGraduation } = require('./early-graduation');
 const { buildPresentation } = require('./eligibility-presentation');
 
 function statusForDate(date, asof, originalState) {
@@ -1490,8 +1893,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
   const base = raw.base || asof;
   const out = [];
   const priorPermitCompleted = raw.permitStageCompleted;
-  const permitDate = input.credential === 'Instruction Permit' ? input.credentialIssue :
-    (input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit' ? input.priorCredentialIssue : input.permitDate);
+  const holding = raw.permitHolding;
   const evaluationDate = stageDate || base;
   const applicableDateStatus = due => compareDate(evaluationDate, due) >= 0 ? 'met' : 'pending';
   const add = (id,title,status,explanation,extra={}) => out.push(evaluatedRequirement(id,title,status,explanation,extra));
@@ -1517,10 +1919,66 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
     const ageAtBase=compareDate(stageDate || base,minAge)>=0;
     add('INTERMEDIATE-MINIMUM-AGE','Minimum age / applicable age pathway',ageAtBase?'met':'pending',ageAtBase?'The applicant has reached the standard age-16 threshold.':'The applicant has not yet reached age 16. For ages 18–20, the separate DOR-confirmed administrative pathway is recognized by the calculator.',{actual:isoDate(base),required:isoDate(minAge),dueDate:minAge,isControlling:compareDate(stageDate || base, minAge)===0,sourceRuleIds:['GDL-INTERMEDIATE-AGE-16','GDL-INTERMEDIATE-AGE-18-20']});
     if (priorPermitCompleted) add('INTERMEDIATE-PRIOR-PERMIT','Previously completed permit stage','met','Completed permit history carries forward; the permit holding period is not restarted.',{sourceRuleIds:['GDL-PERMIT-HISTORY-CARRIES']});
-    else if (permitDate) { const due=addDays(permitDate,182); const status=applicableDateStatus(due); add('INTERMEDIATE-182-DAY-HOLD','182-day permit holding period',status,status==='met'?'The required permit holding period has elapsed.':'The required permit holding period remains in progress.',{actual:isoDate(permitDate),required:'182 days',unit:'days',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-PERMIT-HOLD-182']}); }
-    if (input.credential==='Instruction Permit' || (input.credential==='Nondriver ID' && input.priorCredentialType==='Instruction Permit')) {
-      for (const [field,id,title] of [['hours40','INTERMEDIATE-40-HOURS','40 supervised driving hours'],['night10','INTERMEDIATE-10-NIGHT-HOURS','10 nighttime driving hours']]) { const answer=input[field]; const status=answer==='Yes'?'met':'not_met'; add(id,title,status,answer==='Yes'?'The applicant reports this requirement is complete.':'The applicant reports this requirement is not yet complete.',{actual:answer,required:'Yes',isControlling:answer!=='Yes',sourceRuleIds:['GDL-INTERMEDIATE-TRAINING-40-10']}); }
+    if (raw.intermediate.issuancePath === 'adult') {
+      for (const [id, title] of [['INTERMEDIATE-PERMIT-ISSUANCE', 'Prior Instruction Permit issuance'],
+        ['INTERMEDIATE-182-DAY-HOLD', '182-day permit holding period'],
+        ['INTERMEDIATE-40-HOURS', '40 supervised driving hours'],
+        ['INTERMEDIATE-10-NIGHT-HOURS', '10 nighttime driving hours']]) {
+        add(id, title, 'exempt', 'Exempt at age 18 or older on the selected issuance date.', { sourceRuleIds: ['GDL-P03-ADULT-INTERMEDIATE'] });
+      }
+      if (raw.traditionalIntermediate?.state === 'conditional') {
+        add('INTERMEDIATE-TRADITIONAL-TRAINING', 'Earlier traditional Intermediate pathway', 'conditional',
+          'An earlier date may be possible after the applicable holding, record and supervised training requirements are all satisfied.',
+          { sourceRuleIds: ['GDL-INTERMEDIATE-TRAINING-40-10', 'GDL-P04-TRAINING-CARRYFORWARD'] });
+        if (holding.original && holding.date) {
+          add('TRADITIONAL-182-DAY-HOLD', 'Traditional permit holding credit', holding.completed ? 'met' : 'pending',
+            holding.completed ? 'The reported permit dates establish completion.' : 'The traditional holding period is still in progress.',
+            { dueDate: holding.date, sourceRuleIds: ['GDL-P04-PERMIT-CONTINUITY'] });
+        }
+      } else if (raw.traditionalIntermediate?.state === 'review') {
+        const explanations = {
+          missing_original: 'Confirm the original qualifying permit date and applicable permit evidence.',
+          privilege_interruption: 'Confirm how the suspension or revocation affects incomplete holding credit.',
+          restoration_boundary: 'Qualifying days already earned carry forward. Confirm the first countable day after reinstatement or required permit reissuance for an earlier traditional date.',
+          expiration_without_reissue: 'Confirm whether direct graduation is allowed when holding would finish after expiration and the permit has not been reissued.',
+          document_status: 'Confirm the status of the previous permit and which holding credit can be used.'
+        };
+        add('INTERMEDIATE-TRADITIONAL-HISTORY', 'Earlier traditional Intermediate pathway', 'review',
+          explanations[holding.reason] || 'Confirm applicable permit history with Missouri DOR to assess an earlier traditional date.',
+          { sourceRuleIds: ['GDL-PERMIT-HISTORY-CARRIES', 'GDL-P04-PERMIT-CONTINUITY', 'GDL-P04-PRIVILEGE-LOSS-CREDIT'] });
+      }
+      if (!raw.retestingRequired) add('INTERMEDIATE-ADULT-EXAMINATIONS', 'Applicable driver examinations and application', 'review',
+        'Complete all applicable examinations and ordinary licensing requirements before issuance.', { sourceRuleIds: ['GDL-P03-ADULT-INTERMEDIATE'] });
+    } else if (!priorPermitCompleted && holding.original && holding.latestDate) {
+      const due = holding.latestDate;
+      add('INTERMEDIATE-182-DAY-HOLD', '182-day permit holding period', applicableDateStatus(due),
+        !holding.date ? 'Holding credit is satisfied by the projected issuance date under either restoration or resumption boundary.'
+          : holding.accepted ? 'Measured from the qualifying start date accepted by Missouri DOR.' : 'Measured from the original qualifying permit issue date, excluding applicable privilege-loss days.',
+          { actual: isoDate(holding.original), required: '182 days', unit: 'days', dueDate: holding.date,
+            remaining: holding.date ? Math.max(0, calendarDaysBetween(asof, due)) : null,
+            isControlling: !!holding.date && compareDate(evaluationDate, due) === 0,
+          sourceRuleIds: ['GDL-PERMIT-HOLD-182', 'GDL-P04-PERMIT-CONTINUITY', 'GDL-P04-PRIVILEGE-LOSS-CREDIT'] });
     }
+    if ((raw.intermediate.issuancePath === 'traditional' || raw.traditionalIntermediate) && !priorPermitCompleted) {
+      const selected = raw.intermediate.issuancePath === 'traditional';
+      for (const [field, id, title] of [['hours40', '40-HOURS', '40 supervised driving hours'], ['night10', '10-NIGHT-HOURS', '10 nighttime driving hours']]) {
+        const answer = input[field];
+        if (!['Yes', 'No'].includes(answer)) continue;
+        const complete = answer === 'Yes';
+        add(`${selected ? 'INTERMEDIATE' : 'TRADITIONAL'}-${id}`, selected ? title : `${title} for the traditional route`,
+          complete ? 'met' : 'not_met', complete ? 'The applicant reports certifiable completion.' : 'The applicant reports this requirement is outstanding.',
+          { actual: answer, required: 'Yes', isControlling: selected && !complete,
+            sourceRuleIds: ['GDL-INTERMEDIATE-TRAINING-40-10', 'GDL-P04-TRAINING-CARRYFORWARD'] });
+      }
+    }
+    if (stageDate && input.credential === 'Nondriver ID') add('INTERMEDIATE-SURRENDER-ID', 'Surrender the Nondriver ID', 'pending',
+      'Surrender the Nondriver ID before a driver license is issued. A valid noncommercial permit may be held with the ID.');
+    if (raw.intermediate.directPermitGraduation) add('INTERMEDIATE-DIRECT-PERMIT-GRADUATION', 'Direct Intermediate graduation', 'applied',
+      'Complete the applicable examinations and issuance steps. Permit renewal is optional for supervised practice.',
+      { sourceRuleIds: ['GDL-P04-DIRECT-INTERMEDIATE'] });
+    if (raw.intermediate.expirationRetest && !raw.expiredBeyond184) add('INTERMEDIATE-EXPIRATION-RETEST', 'Expiration-related examinations', 'review',
+      'The intended or projected Intermediate issuance is after the working-day-adjusted 184-day deadline.',
+      { sourceRuleIds: ['GDL-184-DAY-RETEST'] });
     if(input.trafficHistory==='Yes') { const due=lookbackEligibilityDate(input.trafficDate,6); const status=applicableDateStatus(due); add('INTERMEDIATE-TRAFFIC-LOOKBACK','Six-month point-assessed traffic lookback',status,status==='met'?'Six months have elapsed since the reported most recent point-assessed traffic conviction.':'The six-month period following the reported point-assessed traffic conviction has not elapsed.',{actual:isoDate(input.trafficDate),required:'6 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-INTERMEDIATE-TRAFFIC-6']}); }
     else add('INTERMEDIATE-TRAFFIC-LOOKBACK','Six-month point-assessed traffic lookback','not_applicable','No point-assessed traffic conviction was reported.',{sourceRuleIds:['GDL-INTERMEDIATE-TRAFFIC-6']});
     if(input.alcoholHistory==='Yes') { const due=lookbackEligibilityDate(input.alcoholDate,12); const status=applicableDateStatus(due); add('INTERMEDIATE-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback',status,status==='met'?'Twelve months have elapsed since the reported alcohol-related event.':'The twelve-month period following the reported alcohol-related event has not elapsed.',{actual:isoDate(input.alcoholDate),required:'12 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-INTERMEDIATE-ALCOHOL-12']}); }
@@ -1530,7 +1988,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
   if (stage === 'Full License') {
     const age18=addYears(input.dob,18);
     const window = addDays(age18, -30);
-    const ageGate = raw.intermediate.state === 'current' && stageDate < age18 && stageDate >= window
+    const ageGate = raw.full.graduation && stageDate < age18 && stageDate >= window
       ? window : age18;
     const at18=compareDate(stageDate||base,ageGate)>=0;
     add('FULL-MINIMUM-AGE','Minimum age 18 / adult pathway',at18?'met':'pending',at18?'The applicable age or eligible graduation window is satisfied at the projected date.':'The applicant must reach the applicable age or graduation window before issuance.',{actual:isoDate(stageDate||base),required:isoDate(ageGate),dueDate:ageGate,isControlling:compareDate(stageDate || base, ageGate)===0,sourceRuleIds:['GDL-FULL-18-WINDOW','GDL-AGE18-INTERMEDIATE-EXEMPTION']});
@@ -1596,10 +2054,18 @@ function buildEligibility(input = {}) {
   const pointsApply = input.trafficHistory === 'Yes';
   const priorPermitDate = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit'
     ? input.priorCredentialIssue : null;
+  const lossFields = ['permitActiveLossStart', 'permitActualLossStart', 'permitLossPeriods'];
+  const scopedLoss = input.permitCreditInterruption === 'Yes';
+  const lossInput = Object.fromEntries(lossFields.filter(field => scopedLoss && validation.applicableFields.includes(field)).map(field =>
+    [field, field === 'permitLossPeriods' ? parsePermitLossPeriods(input[field]) : parseApplicantDate(input[field])]));
   const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
+    transactionAwareEarlyGraduation: true,
+    permitActiveLossStart: null, permitActualLossStart: null, permitLossPeriods: [], ...lossInput,
+    permitEvidenceReview: validation.permitErrors.some(error => !lossFields.includes(error.field)),
+    permitLossEvidenceReview: validation.permitErrors.some(error => lossFields.includes(error.field)),
     permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
   const raw = buildBaselineRoadmap(calculationInput);
-  const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation);
+  const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation, raw.permitHolding);
   const transactions = {
     ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation),
     credentialReturn: evaluateCredentialReturn(applicantFacts, raw)
@@ -1610,6 +2076,19 @@ function buildEligibility(input = {}) {
     transactions.ordinaryRenewal = { ...transactions.ordinaryRenewal, state: 'review', dateISO: null,
       reason: 'credential_evidence_required' };
   }
+  const graduation = evaluateEarlyGraduation(input, raw, applicantFacts, transactions);
+  transactions.earlyGraduation = graduation;
+  if (graduation?.dateISO) {
+    const examStep = graduation.sequence.find(step => step.id === 'complete_examinations');
+    if (examStep) {
+      const prerequisiteExams = evaluateExaminations(applicantFacts, {
+        baselineName: 'Intermediate License', dateISO: examStep.dateISO, state: 'conditional'
+      }, true);
+      if (prerequisiteExams.state === 'results_valid') examStep.status = 'met';
+    }
+    Object.assign(raw.full, { date: parseApplicantDate(graduation.dateISO), state: graduation.state,
+      reason: graduation.reason, graduation });
+  }
   const asof = input.asof instanceof Date ? input.asof : new Date(`${input.asof}T00:00:00`);
 
   const stages = [raw.permit, raw.intermediate, raw.full].map(stage => {
@@ -1618,9 +2097,21 @@ function buildEligibility(input = {}) {
     const requirements = stage.needsConfirmation
       ? [requirement('CONFIRM-CONTROLLING-FACTS', 'Confirm required information', 'review', stage.reason)]
       : buildEvaluatedRequirements(name, input, raw, stage.date, stage.state);
+    if (stage.graduation) {
+      for (const step of stage.graduation.sequence) requirements.push(requirement(
+        'P06-' + step.id, step.title, step.status, 'Follow the listed licensing steps in order.',
+        { dueDate: parseApplicantDate(step.dateISO), sourceRuleIds: stage.graduation.sourceRuleIds }
+      ));
+    } else if (name === 'Full License' && graduation?.state === 'review') {
+      requirements.push(requirement('P06-REVIEW', 'Confirm early Full License graduation', 'review',
+        graduation.reason, { sourceRuleIds: graduation.sourceRuleIds }));
+    }
     const examAssessment = evaluateExaminations(applicantFacts, {
       baselineName: name, dateISO: isoDate(stage.date), state: stage.state
-    }, raw.retestingRequired);
+    }, raw.retestingRequired || stage.expirationRetest || stage.directPermitGraduation ||
+      stage.graduation?.prerequisite === 'expiration_reapplication');
+    if (examAssessment) examAssessment.mandatoryRetest = Boolean(raw.retestingRequired || stage.expirationRetest ||
+      stage.graduation?.prerequisite === 'expiration_reapplication');
     if (examAssessment) requirements.push(requirement(
       'EXAM-RESULTS-AT-ISSUANCE', 'Examination results on the issuance date',
       examAssessment.state === 'results_valid' ? 'met' : 'review',
@@ -1641,7 +2132,13 @@ function buildEligibility(input = {}) {
 
     return {
       name: name === 'Full License' ? ((stage.state === 'current' ? asof : stage.date) >= addYears(input.dob, 21) ? 'Full License (21+)' : 'Full License (Under 21)') : name, baselineName: name, date: stage.date || null, dateISO: isoDate(stage.date),
-      state: statusForDate(stage.date, asof, stage.state),
+      state: statusForDate(stage.date, asof, stage.directPermitGraduation && stage.state === 'eligible' &&
+        examAssessment?.state !== 'results_valid' ? 'conditional' : stage.state),
+      issuancePath: stage.issuancePath,
+      graduation: stage.graduation,
+      sequence: stage.graduation?.sequence,
+      directPermitGraduation: stage.directPermitGraduation && !!stage.date,
+      optional: stage.optional,
       examAssessment,
       reason: stage.reason,
       requirements: requirements.map(req => ({...req, metAtProjection: req.status === 'met' && !!req.dueDate && compareDate(req.dueDate, asof) > 0})),
@@ -1665,7 +2162,9 @@ function buildEligibility(input = {}) {
   } : null;
   transactions.independentExaminationReview = evaluateIndependentOrders(applicantFacts);
   const applicantStatus = deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
-  const next = raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
+  const presentation = buildPresentation(stages, transactions, applicantFacts, applicantStatus);
+  const next = graduation?.dateISO ? presentation.next
+    : raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
   if (raw.projectedRestore) assumptions.push('The projected dates require DOR to confirm actual full reinstatement.');
@@ -1691,7 +2190,7 @@ function buildEligibility(input = {}) {
     baseline: raw,
     applicantFacts,
     transactions,
-    presentation: buildPresentation([permit, intermediate, full], transactions, applicantFacts, applicantStatus),
+    presentation,
     applicantStatus,
     permit, intermediate, full, next,
     controllingDate: next ? next.date : null,

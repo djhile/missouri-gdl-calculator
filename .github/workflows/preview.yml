@@ -117,4 +117,5 @@ jobs:
           python -m playwright install --only-shell chromium
           python gdl-engine/tests/final-acceptance-browser.py
           GDL_TEST_WIDTH=1280 python gdl-engine/tests/final-acceptance-browser.py
+          python gdl-engine/tests/phase25-browser.py
           python gdl-engine/tests/preview-notice-browser.py

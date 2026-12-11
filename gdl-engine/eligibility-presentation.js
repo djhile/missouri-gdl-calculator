@@ -24,11 +24,15 @@ function transactionMilestone(stage, candidate, facts) {
     id: 'TRANSACTION-SURRENDER-ID', title: 'Surrender the Nondriver ID',
     status: 'pending', explanation: 'Surrender is required before the license can be returned or renewed.'
   });
+  const date = parseApplicantDate(candidate.dateISO);
+  const timing = conditional ? 'Complete the applicable conditions before you can'
+    : candidate.state === 'future' ? 'When the renewal window opens, you can' : 'You can';
   return {
     ...stage, name: stage.baselineName, nextLabel: `${verb} ${stage.baselineName}`,
     actionLabel, transactionType: candidate.type, state: candidate.state,
-    dateISO: candidate.dateISO, date: parseApplicantDate(candidate.dateISO),
-    reason: `${conditional ? 'Complete the applicable conditions before you can' : 'You can'} ${isReturn ? 'recover' : 'renew'} your existing ${stage.baselineName}.` +
+    dateISO: candidate.dateISO, date, controllingDate: date,
+    examAssessment: null, optional: false, sourceRuleIds: candidate.sourceRuleIds,
+    reason: `${timing} ${isReturn ? 'recover' : 'renew'} your existing ${stage.baselineName}.` +
       (candidate.deadline ? ` The ordinary renewal deadline is ${candidate.deadline}.` : ''),
     requirements, previousCredentialStatus: undefined
   };
@@ -36,7 +40,8 @@ function transactionMilestone(stage, candidate, facts) {
 
 function reviewMilestone(stage) {
   const reason = 'Confirm with Missouri DOR whether this credential can be returned or renewed and whether a new application or exams are required.';
-  return { ...stage, dateISO: null, date: null, state: 'blocked', actionLabel: 'Additional information required',
+  return { ...stage, dateISO: null, date: null, controllingDate: null, examAssessment: null,
+    state: 'blocked', actionLabel: 'Additional information required',
     reason, requirements: [{ id: 'TRANSACTION-REVIEW', title: 'Confirm the licensing transaction', status: 'review', explanation: reason }] };
 }
 
@@ -44,12 +49,14 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
   const recovery = transactions.credentialReturn;
   const candidates = [recovery, recovery?.renewalAfterReinstatement, transactions.ordinaryRenewal].filter(Boolean);
   const additional = [];
+  const holdsIntermediate = stages.some(stage => stage.baselineName === 'Intermediate License' && stage.state === 'current');
   const milestones = stages.map(stage => {
     const prior = facts.previousCredential;
     if (stage.baselineName === 'Instruction Permit' && facts.credential?.type === 'Nondriver ID' &&
         prior?.type === 'Instruction Permit' && prior.concurrentPermitValid === true &&
         applicantStatus.credentialStatus === 'valid') {
-      return { ...stage, state: 'current', dateISO: prior.issueDate, date: parseApplicantDate(prior.issueDate),
+      const date = parseApplicantDate(prior.issueDate);
+      return { ...stage, state: 'current', dateISO: prior.issueDate, date, controllingDate: date, examAssessment: null,
         actionLabel: 'Currently valid', requirements: [],
         reason: 'The reported noncommercial permit remains valid alongside the Nondriver ID.' };
     }
@@ -64,12 +71,15 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
     if (stage.state !== 'current' && stage.state !== 'blocked' && !transactions.reapplication &&
         related.some(candidate => candidate.state === 'review' &&
           (candidate.type === 'credential_return' || expired))) return reviewMilestone(stage);
-    const issuanceLabel = transactions.reapplication ? 'Reapply for'
-      : stage.baselineName === 'Full License' && facts.credential?.type === 'Intermediate License' ? 'Graduate to'
+    const issuanceLabel = stage.directPermitGraduation || stage.graduation ? 'Graduate to' : transactions.reapplication ? 'Reapply for'
+      : stage.baselineName === 'Full License' && holdsIntermediate ? 'Graduate to'
         : 'Apply for';
     return {
       ...stage,
-      actionLabel: stage.state === 'current' ? 'Currently valid'
+      actionLabel: stage.graduation ? stage.graduation.prerequisite ? 'Early graduation after Intermediate' : 'Early Full License graduation'
+        : stage.directPermitGraduation ? 'Direct Intermediate graduation'
+        : stage.optional && actionable.has(stage.state) ? 'Optional supervised practice'
+        : stage.state === 'current' ? 'Currently valid'
         : stage.state === 'completed' ? 'Previously completed'
           : stage.state === 'not-applicable' ? 'Not required'
             : stage.state === 'blocked' ? 'Additional information required'
@@ -78,12 +88,17 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
     };
   });
   const [permit, intermediate, full] = milestones;
-  const earliestFull = full.dateISO && actionable.has(full.state) ? full
-    : additional.find(item => item.baselineName === 'Full License') || null;
-  if (earliestFull && intermediate.dateISO > earliestFull.dateISO && actionable.has(intermediate.state) &&
-      intermediate.transactionType === undefined) {
+  const earliestFull = full.dateISO && actionable.has(full.state) ? full : null;
+  if (full.graduation?.path === 'renewable_expired_intermediate' && intermediate.transactionType === 'ordinary_renewal') {
     intermediate.optional = true;
-    intermediate.actionLabel = 'Optional Intermediate pathway';
+    intermediate.actionLabel = 'Optional Intermediate renewal';
+  }
+  if (actionable.has(intermediate.state) && intermediate.transactionType === undefined) {
+    intermediate.optional = Boolean(earliestFull && !full.graduation?.prerequisite && intermediate.dateISO >= earliestFull.dateISO);
+    if (intermediate.optional) {
+      intermediate.actionLabel = 'Optional Intermediate pathway';
+      intermediate.reason += ' The Full License path is available by this date without first obtaining Intermediate.';
+    }
   }
   const next = [...milestones, ...additional].filter(stage => !stage.optional && stage.dateISO && actionable.has(stage.state))
     .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || Number(Boolean(b.transactionType)) - Number(Boolean(a.transactionType)))[0] || null;

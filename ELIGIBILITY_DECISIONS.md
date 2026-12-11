@@ -3,7 +3,8 @@
 | Transaction or input | Required facts | Expected decision | Authority and regression |
 |---|---|---|---|
 | New Instruction Permit | DOB, active privilege or expected reinstatement | Age 15 minimum. A same-day expected reinstatement still requires confirmation. | [DOR GDL requirements](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html). Phase 1 reinstatement fixture. |
-| New Intermediate License | DOB, permit history, 40 supervised hours including 10 at night, applicable record dates and privilege | Age 16 minimum, 182 days from permit issuance where applicable, and both applicable lookbacks. For confirmed reapplication, established completed permit history carries forward. | [§302.178(1)](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) and [DOR requirements](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html). Owner confirmations in the [rule catalog](gdl-engine/rule-catalog.js) include the age 18–20 alternative, carry-forward, and the day after the calendar anniversary. reapplication and nonchemical reapplication fixtures. |
+| Traditional Intermediate issuance before age 18 | DOB, applicable permit history, 40 supervised hours including 10 at night, record dates, privilege and other licensing requirements | Age 16 minimum, 182 days where applicable, and both applicable lookbacks. Established completed permit-stage credit carries forward. Uncertain continuity stays in review under P04. | [§302.178(1)](https://revisor.mo.gov/main/OneSection.aspx?section=302.178), [DOR requirements](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html), and carry-forward in the [rule catalog](gdl-engine/rule-catalog.js). |
+| Intermediate issuance at ages 18–20 | DOB, record dates, privilege and other licensing requirements | From the 18th birthday, waive prior permit issuance, the 182-day hold and both training thresholds for first-time and reapplying applicants. Apply the six-month traffic and twelve-month alcohol lookbacks through their calendar anniversaries. Preserve independent examination, reinstatement and licensing obligations. Compare against Full issuance and any earlier supported traditional route. | P03 project-owner confirmation and [independent regression fixtures](gdl-engine/tests/p03-adult-intermediate.test.js). |
 | Full License issuance | DOB, applicable privilege and traffic/alcohol record, and a valid Intermediate for an early graduation path | Standard threshold is age 18. The applicable graduation window starts 30 days earlier. Ages 18–20 can take the direct route with clear applicable lookbacks. Both GDL lookbacks cease on the 21st birthday. Independent reinstatement and licensing requirements still apply. | [§§302.177](https://revisor.mo.gov/main/OneSection.aspx?section=302.177) and [302.178(6)–(7)](https://revisor.mo.gov/main/OneSection.aspx?section=302.178), [DOR FAQ](https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html) and owner confirmations in the [rule catalog](gdl-engine/rule-catalog.js). Adult exemption and reapplication fixtures. |
 | Reported current driving credential | Printed issue and expiry and active privilege | Current stages carry the reported issue date. Earlier completed stages with no supplied date have no date. New-issuance checklist gates belong to a prospective transaction. | [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178), audit A08 and A19. Phase 1 held-credential fixture. |
 | Intermediate expires on weekend or legal holiday | Printed expiration and privilege | Current through the fifth business day immediately following printed expiration, inclusive, if otherwise valid. Weekday expiry has no such extension. | [§302.178(6)(2)](https://revisor.mo.gov/main/OneSection.aspx?section=302.178), [§9.010](https://revisor.mo.gov/main/OneSection.aspx?section=9.010). Phase 1 validity fixtures. |
@@ -21,6 +22,25 @@ The Phase 2 candidate requires confirmation specific to ordinary renewal and an 
 
 **Published-guidance discrepancy.** The project owner confirmed that the calculator will withhold ordinary renewal during active loss and will apply the working-day-adjusted deadline at the first available transaction date after reinstatement. Older published DOR guidance described renewal processing during suspension or qualifying revocations, with release of the license deferred until reinstatement. The calculator's rule is project-owner confirmation. Refer case-specific questions to DOR. [Missouri Driver Guide, older renewal guidance](https://dor.mo.gov/forms/Driver%20Guide.pdf#page=13)
 
+**P03 — Intermediate issuance at ages 18–20.** The project owner confirmed the operational exemptions for both first-time applicants and reapplicants, including expiration-related reapplication, nonchemical revocation and voluntary Nondriver ID transitions. A chemical refusal case follows the exemption when an independent reapplication trigger applies. Preserved permit and supervised training facts remain historical evidence. A traditional pathway may remain conditional or require DOR confirmation while an adult date is calculated separately. Adult permits can be optional for supervised practice. Where Full issuance is available by the Intermediate date, the recommendation can proceed directly to Full. The 21st birthday removes GDL gates while ordinary licensing requirements remain. Public context includes [§302.130](https://revisor.mo.gov/main/OneSection.aspx?section=302.130), [§302.171](https://revisor.mo.gov/main/OneSection.aspx?section=302.171), [§302.177](https://revisor.mo.gov/main/OneSection.aspx?section=302.177), [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) and [DOR GDL guidance](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html).
+
+## P04 substantially resolved by project-owner confirmation
+
+| Decision | Applied rule |
+|---|---|
+| P04-01 | Ordinary renewal, duplicate and replacement preserve the original qualifying start. Use the latest issue for the current document only. |
+| P04-02 | Previously completed holding credit survives expiration, including after the adjusted 184-day retesting deadline. |
+| P04-03 | With subsequent reissuance, count 182 calendar days from the original qualifying issue, including days during expiration. Day 182 is the first holding-eligible day. |
+| P04-04 | Preserve cumulative qualifying holding days during suspension and exclude applicable suspension days. Resume from the applicable restoration boundary. |
+| P04-05 | Preserve cumulative qualifying holding days during revocation and exclude applicable revocation days. Keep independent examination and reapplication requirements. |
+| P04-06 | Carry forward lawfully completed, certifiable training across renewal, expiration, suspension, revocation and reissuance. Check 40 total and 10 nighttime hours separately. Nighttime hours are included in the total. |
+| P04-07 | With applicable holding, training and other eligibility satisfied, an otherwise qualified minor with a recently expired permit can graduate directly after applicable exams. |
+| P04-08 | Direct graduation is also available after the adjusted 184-day deadline with applicable retesting and established holding and training credit. |
+| P04-09 | Accept only the qualifying out-of-state start established by Missouri DOR. Use one qualifying start so periods are never summed. |
+| P04-10 | Include documented qualifying out-of-state training accepted by DOR in the reported thresholds. |
+
+These are project-owner confirmations. The public sources provide statutory, examination and published program context. The calculator evaluates the original start, current permit validity, retest deadline and test-result validity separately. The confirmed rules apply to the traditional Intermediate pathway. P03 retains the independent adult pathways. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [12 CSR 10-24.190](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10) · [Missouri DOR GDL guidance](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html)
+
 ## P05 confirmed decisions and remaining scope
 
 The project owner confirmed six decisions. After actual nonchemical reinstatement, the old credential remains invalidated and applicable reapplication remains outstanding until new issuance or confirmed resolution. Under-21 applicants continue through the applicable issuance lookbacks after restoration. Passing examinations alone does not establish Valid status. A newly issued valid Instruction Permit establishes Valid for that permit while higher-stage obligations remain. Applicable examination results are checked separately at the intended or projected issuance date, including any independently confirmed earlier retest requirement. A separate nonchemical revocation requiring complete retesting continues to apply alongside chemical refusal.
@@ -31,14 +51,31 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 
 **P05-06 scope confirmed by the project owner.** Independent DOR examination orders are in scope. Track each reported order's reason, transaction, credential, applicable components, and result evidence separately from credential validity and mandatory reapplication. Sections [302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) and [302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291) provide statutory context. They do not establish a blanket GDL reset in the calculator. Detailed transaction-specific treatment remains in review.
 
+## P06 resolved within the confirmed scope
+
+| Decision | Policy applied |
+|---|---|
+| P06-01 | A valid Intermediate License has no minimum holding time before Full graduation. |
+| P06-02 | First Intermediate issuance may precede Full graduation on the same day in the early window. |
+| P06-03 | First-time Missouri applicants need actual Intermediate issuance before early graduation. The published DOR exception for qualifying out-of-state Full License transfers remains available. |
+| P06-04 | An issued valid temporary Intermediate qualifies. An exam result or receipt does not establish issuance. |
+| P06-05 | The early age window is independent of the ordinary 184-day early renewal window. |
+| P06-06 | Direct graduation is available with an ordinarily renewable Intermediate expired for 184 literal days or less, subject to privilege, record and independent licensing and examination requirements. The expired document confers no driving validity. |
+| P06-07 | Moot for the confirmed direct-graduation case. A separate renewal is unnecessary in that case. |
+| P06-08 | Effective validity includes the statutory five-business-day extension when applicable. |
+| P06-09 | Actual reinstatement, confirmed Intermediate return, then Full graduation may occur on one day. Full issuance lookbacks remain separate. |
+| P06-10 | Mandatory revocation or expiration reapplication can lead to a new valid Intermediate and then Full graduation on the same day. Applicable examinations and relief of loss remain prerequisites. |
+
+Nine operational decisions are project-owner confirmations. The early window includes the date 30 calendar days before age 18 and ends the day before the birthday. The following public sources provide statutory and administrative context. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [DOR GDL FAQs](https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html) · [DOR temporary credential guidance](https://dor.mo.gov/faq/driver-license/new-look.html) · [12 CSR 10-24.190](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10)
+
 ## Pending DOR review
 
 | Decision | Question to confirm |
 |---|---|
-| P03 | Which prerequisites apply to a previously licensed adult who seeks Intermediate and never completed the permit stage? |
-| P04 | Which holding days and training credit count for renewed, expired or interrupted permits? |
+| P04-11 | Can a minor graduate directly if day 182 occurs during expiration and the permit has not been reissued? |
+| P04 restoration and resumption | Does reinstatement day count, and when does credit resume if a required new permit is issued later? Hold the traditional date only when the open boundary could change it. |
 | P05-06 | Transaction-specific treatment of independent orders, including when an order affects renewal, credential return, or new issuance. Evaluate only confirmed outcomes and retain review for the order's affected transaction. |
-| P06 | May an applicant receive or renew Intermediate and graduate to Full on the same day in the early window? |
+| P06 adjusted-deadline boundary | Does direct graduation with an expired Intermediate extend beyond 184 literal calendar days when the adjusted working-day renewal deadline remains open? Preserve the separately supported age-18 path. |
 | P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |
 | P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |
 

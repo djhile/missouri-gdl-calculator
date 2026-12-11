@@ -106,11 +106,14 @@ test('P02: confirmed voluntary ID reapplication preserves the established permit
   const input = { ...id, dob: '2006-06-21', priorCredentialType: 'Full License',
     priorCredentialIssue: '2025-07-10', priorLicenseExpiry: '2027-06-21',
     nondriverIdDuringLoss: 'No', trafficHistory: 'Yes', trafficDate: '2026-09-11' };
-  assert.equal(calculate(input).intermediate.state, 'blocked');
+  const noHistory = calculate(input);
+  assert.equal(noHistory.intermediate.dateISO, '2027-03-12');
+  assert.equal(noHistory.intermediate.requirements.some(item => item.id === 'INTERMEDIATE-PRIOR-PERMIT'), false);
   const result = calculate({ ...input, permitCompletion: 'Yes' });
   assert.equal(result.transactions.reapplication.surrenderNondriverId, true);
   assert.equal(result.permit.dateISO, '2026-12-08');
   assert.equal(result.intermediate.dateISO, '2027-03-12');
+  assert.equal(result.intermediate.requirements.find(item => item.id === 'INTERMEDIATE-PRIOR-PERMIT').status, 'met');
   assert.equal(result.full.dateISO, '2027-06-21');
 });
 

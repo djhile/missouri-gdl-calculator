@@ -32,6 +32,53 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - Incorporated the reviewed preview preparation changes. CI checks the notice at mobile and desktop widths, light and dark themes, Focus Mode, and print. The deployment verification matches the public HTTPS document to the verified build and commit.
 - Continue from the published commit on a separate development branch. P03, P04, P05-06, P06, P07 and P08 remain open. Version 1.0 and Phase 3 redesign remain on hold.
 
+#### Published checkpoint and continuation
+
+- The existing public Pages site serves commit `36b7d7ae1392f5200521e43e74e6c23b63990a68`. The public HTTPS response contained that commit marker and the exact local verified browser bundle. Response SHA-256 is `c7a6c7b0a1151313cecf3b54864b516f0aeea4b4e8e8a18ba6f1ab62f10e8909`. [Deployment workflow](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48491991656)
+- All 155 tests passed across the three configured time zones, and all seven private local reapplication checks passed. The publication PR verified the reproducible build and notice in light and dark themes, normal and Focus Mode, mobile and desktop widths, and PDF. [Publication checks](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48491850711)
+- The post-deployment workflow also passed the live byte-for-byte HTTPS check and Chromium questionnaire, notice, and print checks. The continuation branch does not deploy.
+- Continue on `phase-2-5-continuation` from the published commit. Prioritize independent regression coverage for cross-view evidence edits and confirmed transactions. Field verification and review states remain the boundary for P03, P04, P05-06, P06, P07 and P08. Keep formal production acceptance separate.
+
+### Phase 2.5 continuation — evidence edits and transaction presentation
+
+- Preserved the in-progress branch changes in `applicant-facts.js`, `input-validation.js`, `gdl-engine.js`, and `eligibility-presentation.js`. The intake now distinguishes evidence for a projected return, renewal after expiration, and a known complete retest at the applicable date. Rejected stale hidden loss history at the shared normalization boundary.
+- Fixed a next-action defect where an established valid Full License without confirmed prior permit history could prompt a new permit while waiting for renewal. The result preserves unknown permit history and shows the future renewal window with matching language. Renewal, return, and review milestones carry the dates and requirements of their own transaction.
+- The full HTML now clears former-credential evidence on identity edits, clears renewal confirmation on forecast edits, and discards Overview drafts on Escape or Cancel. Overview hides inactive questions and associates field guidance with reviewed inputs. Tests exercise a return that becomes renewal after an Overview date edit and actual reinstatement preserved across a current-loss edit.
+- All 161 tests passed in America/Chicago, UTC, and America/Los_Angeles. The seven exact local reapplication checks passed. The browser bundle and full HTML were regenerated. Draft CI runs the reproducible build and visible Chromium checks.
+- Preserve P03, P04, P05-06, P06, P07, and P08 review states. The next independent checkpoint can extend cancellation and evidence combinations across more viewports. The public checkpoint remains the separately authorized Phase 2.5 build.
+- The intake audit identified confirmed inputs that were still engine-only. Added earlier DOR-confirmed exam retest dates, intended issuance date and credential, and historical reapplication satisfaction. Applicability comes from the engine and applies to both editing surfaces. The expanded suite passed all 162 tests across three time zones and all seven exact local checks. Chromium exercises an earlier retest date entered through Overview while preserving both exam completion dates.
+
+### Phase 2.5 continuation — P03 adult Intermediate issuance
+
+- Resolved P03 by project-owner confirmation. The calculation engine now compares the traditional route before age 18 with an independent Intermediate route beginning on the 18th birthday. Protected the applicable six- and twelve-month gates, actual and projected reinstatement, examination requirements, age 21, and confirmed renewal and return. Unconfirmed permit continuity still requires review for the traditional route.
+- Updated the eligibility adapter, shared applicability, rule catalog and results presentation. Optional practice and Intermediate alternatives remain visible without being recommended as prerequisites. The questionnaire and Overview reuse credential issue dates. They hide training questions when the answers cannot improve the under-18 path. Print shows the adult exemptions.
+- Added independently dated age, record, reapplication and parity cases in `gdl-engine/tests/`. Updated historic expectations for the new recommendation and adult projection. Two point-lookback fixtures now use a permit expiration after projected issuance to isolate the record gate from P04. The public and private reapplication fixtures explicitly record the established completed history.
+- The 173 automated tests passed in America/Chicago, UTC and America/Los_Angeles. All seven exact private checks passed. The generated audit evaluated 34,320 cases with zero source/bundle calculation or presentation mismatches. The continuation branch runs reproducible-build and visible Chromium verification using the existing workflow.
+- Next, extend review-state and edit coverage for P04, P05-06, P06, P07 and P08 without establishing policy outcomes. The previously published `36b7d7a` checkpoint remains the public preview.
+
+### Phase 2.5 continuation — confirmed P04 permit credit
+
+- Implemented eight project-owner-confirmed P04 decisions. Track original qualifying issue and latest document separately. Preserve credit through renewal, replacement, expiration and reissuance, and accept DOR-confirmed out-of-state evidence without adding overlapping periods. Keep the 40 total and 10 nighttime thresholds independent of holding and permit validity.
+- Added a separate direct Intermediate presentation for established holding and training credit with an expired permit. The adjusted 184-day deadline can trigger examinations without restarting holding or imposing permit renewal. The shared examination evaluator checks the intended or projected issuance date.
+- Added original-date and loss evidence to shared validation, the questionnaire and Overview. Missing credit evidence affects only the traditional date. Milestone, calendar, timeline and print use the resulting decision. Added independently calculated boundary and transaction fixtures plus source/bundle and Chromium flows.
+- All 184 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. The seven exact local reapplication checks passed. The continuation workflow checks the reproducible deployment artifact and Chromium flows.
+- Continue testing and reviewing P04-04, P04-05 and direct graduation without reissuance when day 182 falls during an expiration gap. Preserve P05-06, P06, P07 and P08 review. The authorized public checkpoint remains separate.
+
+### Phase 2.5 continuation — P04 cumulative holding after loss
+
+- Implemented P04-04 and P04-05. Calculate qualifying days from original issuance, exclude the union of documented loss intervals, and retain previously completed holding and training. Compare both restoration and resumption boundaries against independent issuance gates.
+- Added scoped validation and a shared historical loss editor using existing reinstatement dates. Keep the traditional pathway in review when evidence or an open boundary affects the date. Preserve P03 and independent reinstatement, examination and credential obligations.
+- All 192 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. All seven exact local reapplication checks passed. The continuation workflow checks build reproducibility and Chromium journeys.
+- Keep P04-11 and material restoration or resumption boundaries open alongside P05-06, P06, P07 and P08. Extend review-state coverage as these decisions are confirmed. The authorized public preview remains separate.
+
+### Phase 2 continuation — early Full graduation and authorized preview publication
+
+- Start from verified continuation checkpoint `c00c3ba` and preserve public checkpoint `36b7d7a` at `rc1-preview-before-p06`.
+- P06 adds a separate Full graduation candidate with an ordered Intermediate issuance or return prerequisite when applicable. Keep the 30-day age window, 184 literal-day graduation gate, adjusted renewal deadline and five-business-day driving-validity extension separate. The point-lookback fixture now projects December 2 rather than the January 1 birthday because the confirmed P06 sequence applies after its prior traditional Intermediate date.
+- Run the three-zone regression, private checks, generated audit, reproducible build and Chromium checks. Verify HTTPS against the exact tested build and exercise the integrated P06 sequences against the live endpoint before continuing work on a separate branch.
+- All 205 automated regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. Branch CI verifies the reproducible artifact and the expanded Chromium journeys.
+- Preserve P04-11, the P04 restoration and resumption boundaries, P05-06, the P06 adjusted-deadline boundary, P07 and P08. Production acceptance and the major visual redesign remain separate.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

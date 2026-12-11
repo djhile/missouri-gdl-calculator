@@ -1,14 +1,14 @@
-const { parseApplicantDate, requiresGDLHistory, privilegeStatus, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
+const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
 
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
   'priorLicenseExpiry', 'restoreDate', 'actualReinstatementDate', 'trafficDate',
-  'alcoholDate', 'permitDate', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
+  'alcoholDate', 'permitDate', 'originalPermitIssue', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
   'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate'
 ];
 
 function normalizeApplicantInput(answers) {
-  const input = { ...answers, status: privilegeStatus(answers) };
+  const input = applyLossEvidence(answers);
   input.hasIndependentExamOrder = hasIndependentExamOrder(answers);
   input.higherCredentialOrderOnly = higherCredentialOrderOnly(answers);
   if (input.credential === 'None') {
@@ -27,7 +27,8 @@ function normalizeApplicantInput(answers) {
   if (input.status !== 'revoked') input.chemicalRefusal = '';
   if (input.trafficHistory === 'No') input.trafficDate = null;
   if (input.alcoholHistory === 'No') input.alcoholDate = null;
-  if (input.credential !== 'Instruction Permit' && input.priorCredentialType !== 'Instruction Permit') {
+  if (input.credential !== 'Instruction Permit' && input.priorCredentialType !== 'Instruction Permit' &&
+      !['accepted', 'training_only'].includes(input.permitHistoryBasis)) {
     input.permitDate = null;
     input.hours40 = '';
     input.night10 = '';
@@ -69,7 +70,7 @@ function examinationOrderAffects(examinations, transaction, credentialType) {
 // Reported facts stay separate from the RC1 projection. An unexpired
 // document supplies timing evidence, while its actual validity is a separate
 // report. Likewise, a Full License alone supplies no permit completion fact.
-function buildApplicantFacts(input, effectiveExpiration, revocation) {
+function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
   return {
     birthDate: isoDate(input.dob),
     asOfDate: isoDate(input.asof),
@@ -106,6 +107,19 @@ function buildApplicantFacts(input, effectiveExpiration, revocation) {
     },
     permitHistory: {
       reportedIssueDate: isoDate(input.permitDate),
+      latestIssueDate: isoDate(holding.issue),
+      originalQualifyingIssueDate: holding.review && holding.reason === 'missing_original' ? null : isoDate(holding.original),
+      printedExpirationDate: isoDate(holding.expiry),
+      outOfStateCreditAccepted: holding.accepted ? true : null,
+      holdingCompleted: holding.completed,
+      earliestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.earliestDate),
+      latestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.latestDate),
+      interruptionReported: input.permitCreditInterruption || null,
+      activeLossStartDate: isoDate(input.permitActiveLossStart),
+      actualLossStartDate: isoDate(input.permitActualLossStart),
+      historicalLossPeriods: (input.permitLossPeriods || []).map(period => ({ type: period.type,
+        startDate: isoDate(period.startDate), restorationDate: isoDate(period.restorationDate),
+        permitReissueDate: isoDate(period.permitReissueDate), reissueRequired: yesNo(period.reissueRequired) })),
       reportedCompletion: yesNo(input.permitCompletion),
       supervisedHoursComplete: yesNo(input.hours40),
       nightHoursComplete: yesNo(input.night10)
