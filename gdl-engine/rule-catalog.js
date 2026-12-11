@@ -12,6 +12,11 @@ const RULES_LAST_REVIEWED = '2026-12-08';
 const SOURCES = {
   rsmo9010: 'https://revisor.mo.gov/main/OneSection.aspx?section=9.010',
   rsmo302178: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.178',
+  rsmo302525: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.525',
+  rsmo302505: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.505',
+  rsmo302574: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.574',
+  rsmo302302: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.302',
+  dorAlcohol: 'https://dor.mo.gov/driver-license/revocation-reinstatement/dwi.html',
   rsmo302177: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.177',
   dorReinstatement: 'https://dor.mo.gov/driver-license/revocation-reinstatement/reinstatement-requirements.html',
   rsmo302130: 'https://revisor.mo.gov/main/OneSection.aspx?section=302.130',
@@ -24,6 +29,7 @@ const SOURCES = {
 };
 
 const RULES = [
+  {id:'GDL-P07-CONTROLLING-RECORD-DATES',stage:'record',title:'Established alcohol-contact and point-assessed conviction dates',ruleType:'project_owner_confirmation',status:'project_owner_confirmed',effect:'Use effective administrative or refusal dates and conviction dates for qualifying criminal actions. Use the latest independent qualifying contact. Exclude only confirmed inapplicable or removed actions. Reinstatement remains separate.',sourceIds:['rsmo302178','rsmo302525','rsmo302505','rsmo302574','rsmo302302','dorAlcohol'],note:'Ten P07 decisions are confirmed. Same-incident controlling date, nonalcoholic traffic scope and the restricted-privilege date boundary remain in review.'},
   {id:'GDL-P06-EARLY-GRADUATION',stage:'full_under_21',title:'Early Full License graduation and required transaction sequence',ruleType:'project_owner_confirmation',status:'project_owner_confirmed',effect:'During the 30 calendar days before age 18, an issued valid Intermediate, including a temporary license, can support graduation without a holding minimum. Confirmed issuance and return may precede graduation on the same day. An ordinarily renewable Intermediate expired at most 184 literal days can support direct graduation.',sourceIds:['rsmo302178','dorGdlFaq','dorTemporaryLicense'],note:'P06-01 through P06-10. P06-07 is moot in the confirmed direct-graduation case. Direct graduation after 184 literal days during an adjusted renewal window remains in review.'},
   {id:'GDL-INTERMEDIATE-VALIDITY-EXTENSION',stage:'intermediate',title:'Intermediate weekend or holiday expiration',ruleType:'statute',status:'documented',effect:'When printed expiration falls on a weekend or legal holiday, validity extends through the fifth following business day.',sourceIds:['rsmo302178','rsmo9010']},
   {id:'GDL-PERMIT-TESTING',stage:'permit',title:'Permit examination and application',ruleType:'published_dor_guidance',status:'documented',effect:'Confirm required vision, road-sign and written tests and application requirements.',sourceIds:['dorGdlDetails','rsmo302130']},

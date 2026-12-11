@@ -79,6 +79,13 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - All 205 automated regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. Branch CI verifies the reproducible artifact and the expanded Chromium journeys.
 - Preserve P04-11, the P04 restoration and resumption boundaries, P05-06, the P06 adjusted-deadline boundary, P07 and P08. Production acceptance and the major visual redesign remain separate.
 
+### P06 preview publication and P07 continuation
+
+- Published PR #4 from authorized source `dfb1c87501de1eb6994f6fd17a3ebe9e21c1efd2`. The public preview serves merge `e3027c47a9ad9de6a4e5cea4c7c9ceb9ef32e521` and returned HTTP 200. Both the deployed response and local artifact reconstruction matched SHA-256 `da8c0eda028a2acc54087fbbc9c460067305853b5fbf6bd2dcd80452b9b90b5a`. Live Chromium and Pages verification passed. [Main workflow](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48680425681)
+- Preserved `rc1-preview-before-p06` at `36b7d7ae1392f5200521e43e74e6c23b63990a68`. Started P07 from the verified merge on `phase-2-5-p07-continuation`. This branch has separate publication scope.
+- P07 adds shared record normalization, scoped evidence errors, independent age-21 fallback, and a record guidance update. Missing-date fixtures now assert affected transaction review alongside independent permit outcomes. Keep P07-04, P07-07, P07-13 and the earlier unresolved boundaries open.
+- All 217 regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. The continuation workflow verifies reproducibility, record edits, cancellation and shared presentation in Chromium.
+
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.
 

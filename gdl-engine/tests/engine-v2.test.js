@@ -29,8 +29,10 @@ test('point-assessed traffic conviction applies the six-month and twelve-month l
 
 test('point-assessed traffic conviction requires a date but no separate point confirmation', () => {
   const result = buildEligibility(valid({ trafficHistory: 'Yes' }));
-  assert.equal(result.canCalculate, false);
-  assert.ok(result.validation.errors.some(e => e.field === 'trafficDate'));
+  assert.equal(result.canCalculate, true);
+  assert.equal(result.permit.state, 'current');
+  assert.equal(result.intermediate.state, 'blocked');
+  assert.ok(result.validation.recordErrors.some(e => e.field === 'trafficDate'));
   const complete = buildEligibility(valid({ trafficHistory: 'Yes', trafficDate: d('2026-09-11') }));
   assert.equal(complete.canCalculate, true);
 });

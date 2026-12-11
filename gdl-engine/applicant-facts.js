@@ -3,7 +3,7 @@ const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependen
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
   'priorLicenseExpiry', 'restoreDate', 'actualReinstatementDate', 'trafficDate',
-  'alcoholDate', 'permitDate', 'originalPermitIssue', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
+  'alcoholDate', 'nonalcoholicTrafficDate', 'permitDate', 'originalPermitIssue', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
   'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate'
 ];
 
@@ -25,8 +25,15 @@ function normalizeApplicantInput(answers) {
   }
   if (input.status === 'none') input.restoreDate = null;
   if (input.status !== 'revoked') input.chemicalRefusal = '';
-  if (input.trafficHistory === 'No') input.trafficDate = null;
-  if (input.alcoholHistory === 'No') input.alcoholDate = null;
+  if (input.trafficHistory === 'No') {
+    input.trafficDate = null;
+    input.nonalcoholicTrafficDate = null;
+    input.trafficClassificationReview = '';
+  }
+  if (input.alcoholHistory === 'No') {
+    input.alcoholDate = null;
+    input.alcoholEvents = [];
+  }
   if (input.credential !== 'Instruction Permit' && input.priorCredentialType !== 'Instruction Permit' &&
       !['accepted', 'training_only'].includes(input.permitHistoryBasis)) {
     input.permitDate = null;

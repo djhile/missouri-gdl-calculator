@@ -218,7 +218,8 @@ function buildRoadmap(input) {
   const ageAtBase = ageAt(dob, base);
   const age15 = addYears(dob, 15), age16 = addYears(dob, 16), age18 = addYears(dob, 18), age21 = addYears(dob, 21);
   const full18Window = addDays(age18, -30);
-  const intTraffic = trafficDate ? lookbackEligibilityDate(trafficDate, 6) : null;
+  const intermediateTraffic = Object.hasOwn(input, "intermediateTrafficDate") ? input.intermediateTrafficDate : trafficDate;
+  const intTraffic = intermediateTraffic ? lookbackEligibilityDate(intermediateTraffic, 6) : null;
   const intAlcohol = alcoholDate ? lookbackEligibilityDate(alcoholDate, 12) : null;
   const fullTraffic = trafficDate ? lookbackEligibilityDate(trafficDate, 12) : null;
   const fullAlcohol = alcoholDate ? lookbackEligibilityDate(alcoholDate, 12) : null;
@@ -226,7 +227,7 @@ function buildRoadmap(input) {
   // issuance only when the applicable Full License lookbacks are satisfied.
   // Reinstatement and ordinary examination/application requirements remain.
   const fullLookbackEnd = maxDate(fullTraffic, fullAlcohol);
-  const directAdultPath = base >= age21 || (base >= age18 && (!fullLookbackEnd || fullLookbackEnd <= base));
+  const directAdultPath = base >= age21 || (base >= age18 && !input.unconfirmedFullLookback && (!fullLookbackEnd || fullLookbackEnd <= base));
   const exemptionReason = base >= age21
     ? "At age 21, all GDL requirements cease to apply. Ordinary licensing and any independent reinstatement requirements remain."
     : "At age 18–20, an otherwise qualified applicant with clear Full License lookbacks may apply directly for a Full License without first obtaining a permit or Intermediate License.";

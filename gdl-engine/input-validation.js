@@ -9,6 +9,7 @@
  */
 
 const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
+const { evaluateRecordEvidence } = require('./record-evidence');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -217,8 +218,7 @@ function permitHistoryInquiry(input) {
   const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
   const adult = addYears(dob, 18);
   if (asof >= adult || base >= adult || input.permitCompletion === 'Yes') return false;
-  const traffic = input.trafficHistory === 'Yes' && dateOnly(input.trafficDate);
-  const alcohol = input.alcoholHistory === 'Yes' && dateOnly(input.alcoholDate);
+  const { intermediateTraffic: traffic, alcohol } = evaluateRecordEvidence(input, dateOnly);
   return !(traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
     alcohol && lookbackEligibilityDate(alcohol, 12) >= adult);
 }
@@ -359,7 +359,8 @@ function validateApplicantInput(input = {}) {
   }
   for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed',
     'nondriverIdDuringLoss', 'concurrentPermitValid', 'independentNonchemicalRevocation',
-    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired', 'outOfStateFullConfirmed']) {
+    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired', 'outOfStateFullConfirmed',
+    'trafficClassificationReview', 'restrictedPrivilegeCurrent']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (input.examinationOrders !== undefined && (!Array.isArray(input.examinationOrders) ||
@@ -473,26 +474,21 @@ function validateApplicantInput(input = {}) {
     }
   }
 
-  // History questions themselves must be answered. Event dates are required
-  // only when the corresponding event history is Yes.
+  // Dates control individual paths. Keep those errors out of the structural
+  // errors that prevent evaluating independent permit and renewal outcomes.
+  let recordErrors = [];
   if (requiresGDLHistory(input)) {
     requireValue('trafficHistory', 'Answer whether the applicant has a traffic conviction history.');
     requireValue('alcoholHistory', 'Answer whether the applicant has an alcohol-related contact or offense history.');
     for (const field of ['trafficHistory', 'alcoholHistory']) {
       if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
     }
-    if (input.trafficHistory === 'Yes') {
-      requireDate('trafficDate', 'Enter the date of the most recent point-assessed traffic conviction.');
-    }
-    if (input.alcoholHistory === 'Yes') requireDate('alcoholDate', 'Enter the most recent applicable alcohol-related event date.');
-
-    for (const [answer, field, label] of [['trafficHistory', 'trafficDate', 'Traffic conviction date'], ['alcoholHistory', 'alcoholDate', 'Alcohol-related event date']]) {
-      if (input[answer] !== 'Yes') continue;
-      const event = dateOnly(input[field]);
-      if (event && dob && event < dob) add(field, 'before_birth', `${label} cannot be before the applicant's date of birth.`);
-      if (event && asof && event > asof) {
-        add(field, 'future_event_date', `${label} cannot be after the calculation date.`);
-      }
+    recordErrors = evaluateRecordEvidence(input, dateOnly).errors;
+    // Explicit impossible dates still require correction. Missing controlling
+    // facts and uncertainty only affect the transactions that use the record.
+    for (const error of recordErrors) {
+      if (['trafficDate', 'alcoholDate'].includes(error.field) && hasValue(input[error.field]) &&
+          ['before_birth', 'future_event_date', 'invalid_date'].includes(error.code)) errors.push(error);
     }
   }
 
@@ -510,6 +506,7 @@ function validateApplicantInput(input = {}) {
   return {
     valid: errors.length === 0,
     errors,
+    recordErrors,
     permitErrors: permitHistoryEvidence(input).errors,
     controllingErrors: credentialEvidence(input).errors,
     applicableFields: getApplicableFields(input)
@@ -521,6 +518,7 @@ function getApplicableFields(input = {}) {
   const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
   for (const field of transactionQuestionFields(input)) fields.add(field);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
+  if (input.functionalIntake && input.status === 'none') fields.add('restrictedPrivilegeCurrent');
   for (const field of credentialEvidence(input).fields) fields.add(field);
   for (const field of permitHistoryEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
@@ -540,6 +538,8 @@ function getApplicableFields(input = {}) {
   if (input.status === 'revoked') fields.add('chemicalRefusal');
   if (requiresGDLHistory(input) && input.trafficHistory === 'Yes') {
     fields.add('trafficDate');
+    fields.add('trafficClassificationReview');
+    if (input.trafficClassificationReview === 'Yes' || input.nonalcoholicTrafficDate) fields.add('nonalcoholicTrafficDate');
   }
   if (requiresGDLHistory(input) && input.alcoholHistory === 'Yes') fields.add('alcoholDate');
   const permitProgressApplies = requiresPermitProgress(input);

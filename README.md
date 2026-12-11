@@ -24,6 +24,8 @@ Use a feature branch and open a pull request. Check the regression suite, bundle
 
 ## Code map
 
+- P07 uses established administrative effective dates, conviction dates and DOR-confirmed controlling dates. It preserves independent eligibility while material record questions remain in review. [Decision register](ELIGIBILITY_DECISIONS.md#p07-substantially-resolved-by-project-owner-confirmation) · [P07 regression fixtures](gdl-engine/tests/p07-record-lookbacks.test.js)
+
 - P06 supports early Full graduation from a valid or ordinarily renewable Intermediate and confirmed same-day issuance, reapplication and return sequences. P06 keeps the adjusted-deadline exception in review. [Decision register](ELIGIBILITY_DECISIONS.md#p06-resolved-within-the-confirmed-scope) · [Independent regression fixtures](gdl-engine/tests/p06-early-graduation.test.js)
 
 - The Phase 2.5 continuation branch applies all ten original P04 decisions. Holding credit is cumulative and overlapping suspension and revocation days count once as excluded days. Review stays open for material restoration or resumption timing and direct graduation when holding completes during expiration without reissuance. [Decision register](ELIGIBILITY_DECISIONS.md) · [P04 regressions](gdl-engine/tests/p04-privilege-loss.test.js)

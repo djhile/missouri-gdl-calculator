@@ -4,6 +4,8 @@
 
 ## Historical extraction notes
 
+P07 record normalization and scoped validation use `record-evidence.js`. The engine tests whether unresolved historical dates can affect each pathway without assigning a controlling date. `tests/p07-record-lookbacks.test.js` verifies independent expected dates and review outcomes.
+
 The P06 transaction evaluator consumes the authoritative roadmap and P01/P02 candidates. Its ordered steps are used by the Full requirements, dashboard, timeline, calendar and print. See `tests/p06-early-graduation.test.js` for independent date and sequence fixtures.
 
 For P04, use `tests/p04-permit-credit.test.js` for independently dated credit, graduation, examination and review-state scenarios. The Chromium Phase 2.5 suite exercises original issue edits, direct graduation, and the shared questionnaire and reporting outputs. The source/bundle suite compares the scoped review result and the direct-graduation presentation.

@@ -35,7 +35,8 @@ with sync_playwright() as playwright:
         page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
 
     def start(dob='2007-01-15', events=False, loss=None, restore='2026-12-09',
-              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-11'):
+              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-11',
+              alcohol='2026-09-21', record_details=None):
         page.locator('#resetBtn').click()
         fill('dob', dob)
         if not page.locator('#asof').is_visible():
@@ -44,12 +45,15 @@ with sync_playwright() as playwright:
         next_step()
         if page.locator('[data-step="record"]').is_visible():
             for field in ('trafficHistory', 'alcoholHistory'):
-                reported = events and (events != 'traffic' or field == 'trafficHistory')
+                reported = events is True or (events == 'traffic' and field == 'trafficHistory') or (
+                    events == 'alcohol' and field == 'alcoholHistory')
                 page.locator(f'[data-history="{field}"][data-value="{"Yes" if reported else "No"}"]').click()
-            if events:
+            if events is True or events == 'traffic':
                 fill('traffic', traffic)
-            if events and events != 'traffic':
-                fill('alcohol', '2026-09-21')
+            if events is True or events == 'alcohol':
+                fill('alcohol', alcohol)
+            if record_details:
+                record_details()
             next_step()
         # The first answer is followed by the applicable controls on the same step.
         page.locator(f'[data-active-loss="{"Yes" if loss else "No"}"]').click()
@@ -350,6 +354,40 @@ with sync_playwright() as playwright:
     expect(page.locator('#overviewChips')).to_contain_text('Expired')
     printed('Separate renewal is unnecessary')
 
+    start(events='alcohol', alcohol='2026-08-15')
+    credential('None')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('August 16, 2027')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('August 16, 2027')
+    expect(page.locator('#calendarEvents')).to_contain_text('Full License')
+    printed('August 16, 2027')
+    page.locator('#applicantOverview > summary').click()
+    edit_alcohol = page.locator('[data-overview-edit="alcohol"]')
+    edit_alcohol.click()
+    page.locator('.overview-item.is-editing input').press('Escape')
+    expect(edit_alcohol).to_be_focused()
+    edit_alcohol.click()
+    page.locator('.overview-item.is-editing input').fill('2026-08-16')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('August 17, 2027')
+    assert page.locator('#alcohol').input_value() == '2026-08-16'
+    page.locator('[data-overview-edit="alcoholHistory"]').click()
+    page.locator('.overview-item.is-editing select').select_option('No')
+    assert page.locator('#alcohol').input_value() == ''
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('December 8, 2026')
+
+    def flag_intermediate_classification():
+        page.get_by_text('When an Intermediate traffic classification needs confirmation', exact=True).click()
+        select('trafficClassificationReview', 'Yes')
+
+    start(events='traffic', record_details=flag_intermediate_classification)
+    credential('None')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Additional information required')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 12, 2027')
+    page.locator('#applicantOverview > summary').click()
+    page.locator('[data-overview-edit="nonalcoholicTrafficDate"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-06-01')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 12, 2027')
+
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})
         toggle = page.locator('#themeToggle')
@@ -369,10 +407,11 @@ with sync_playwright() as playwright:
 
     assert not errors, errors
     assert requests == ([URL] if URL else []), requests
-    if URL:
+    if URL or os.environ.get('GDL_TEST_HTML'):
         policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute('content')
         assert "connect-src 'none'" in policy and "form-action 'none'" in policy
         assert len(policy.split("'sha256-")) == 3
+    if URL:
         assert page.evaluate('Object.keys(localStorage).every(key => key === "gdl-theme")')
         assert page.evaluate('sessionStorage.length') == 0
     print('PASS: Phase 2.5 visible renewal, return, reapplication, status and responsive journeys.')

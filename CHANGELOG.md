@@ -1,5 +1,9 @@
 # Changelog
 
+## RC1 Phase 2.5 P07 continuation
+
+- Implemented ten confirmed P07 decisions for applicable record events and controlling dates. Withhold unsupported issuance dates while preserving independent permit, renewal, return and age-21 outcomes. Added optional Intermediate classification evidence and updated the shared record guidance.
+
 ## RC1 Phase 2 development preview
 
 - Implemented the confirmed P06 early Full graduation paths, an explicit ordered prerequisite sequence, and review at the unresolved adjusted-deadline boundary. Kept independent renewal, disposition, and age-based options available.

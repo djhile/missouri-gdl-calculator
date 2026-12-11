@@ -10,7 +10,7 @@
  * published DOR guidance, and project-owner-reported DOR interpretations
  * remain distinct in rule-catalog.js.
  */
-const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
+const { buildRoadmap: buildBaselineRoadmap, ageAt, addYears, addDays, maxDate, calendarDaysBetween, lookbackEligibilityDate } = require('./gdl-engine');
 const { validateApplicantInput, requiresGDLHistory, requiresPermitProgress, getApplicableFields,
   parseApplicantDate, parsePermitLossPeriods } = require('./input-validation');
 const { RULES, SOURCES, RULE_CATALOG_VERSION } = require('./rule-catalog');
@@ -22,6 +22,20 @@ const { deriveApplicantStatus } = require('./applicant-status');
 const { evaluateExaminations, evaluateIndependentOrders } = require('./examination-results');
 const { evaluateEarlyGraduation } = require('./early-graduation');
 const { buildPresentation } = require('./eligibility-presentation');
+const { evaluateRecordEvidence } = require('./record-evidence');
+
+const prospective = new Set(['eligible', 'future', 'conditional']);
+const recordRule = 'GDL-P07-CONTROLLING-RECORD-DATES';
+
+function recordClearanceBounds(input, record) {
+  // A reported historical event occurred no later than the calculation date.
+  // The latest overall conviction also bounds an unresolved nonalcoholic one.
+  // These bounds test materiality; they are not assumed controlling dates.
+  const alcohol = record.alcoholReview ? lookbackEligibilityDate(input.asof, 12) : null;
+  const traffic = record.trafficReview ? lookbackEligibilityDate(input.asof, 12) : null;
+  const intermediateTraffic = record.intermediateTrafficReview ? lookbackEligibilityDate(record.traffic || input.asof, 6) : null;
+  return { full: maxDate(alcohol, traffic), intermediate: maxDate(alcohol, intermediateTraffic) };
+}
 
 function statusForDate(date, asof, originalState) {
   if (originalState === 'conditional') return originalState;
@@ -54,6 +68,26 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
   const evaluationDate = stageDate || base;
   const applicableDateStatus = due => compareDate(evaluationDate, due) >= 0 ? 'met' : 'pending';
   const add = (id,title,status,explanation,extra={}) => out.push(evaluatedRequirement(id,title,status,explanation,extra));
+  function addRecordGate(prefix, key, months, date, unresolved, rule) {
+    const kind = key === 'TRAFFIC' ? 'point-assessed traffic' : 'alcohol-related';
+    const title = `${months === 6 ? 'Six' : 'Twelve'}-month ${kind} lookback`;
+    const id = `${prefix}-${key}-LOOKBACK`;
+    const sourceRuleIds = [rule, recordRule];
+    if (unresolved) {
+      const bound = raw.recordBounds[prefix === 'FULL' ? 'full' : 'intermediate'];
+      const explanation = stageDate && stageDate >= bound
+        ? 'Confirm the controlling date with Missouri DOR. The date shown is supported by a later independent requirement.'
+        : 'Confirm the applicable controlling date with Missouri DOR.';
+      add(id, title, 'review', explanation, { sourceRuleIds });
+    } else if (date) {
+      const due = lookbackEligibilityDate(date, months);
+      const status = applicableDateStatus(due);
+      add(id, title, status, status === 'met' ? 'The lookback clears by the projected date.'
+        : 'The lookback has not elapsed by this date.', { actual: isoDate(date), required: `${months} calendar months, then following day`,
+        unit: 'months', dueDate: due, remaining: Math.max(0, calendarDaysBetween(asof, due)),
+        isControlling: status !== 'met' || compareDate(evaluationDate, due) === 0, sourceRuleIds });
+    } else add(id, title, 'not_applicable', 'No applicable controlling event is established for this lookback.', { sourceRuleIds });
+  }
 
   // A bypassed milestone must not show GDL requirements as outstanding.
   if (stageState === 'not-applicable') {
@@ -136,10 +170,10 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
     if (raw.intermediate.expirationRetest && !raw.expiredBeyond184) add('INTERMEDIATE-EXPIRATION-RETEST', 'Expiration-related examinations', 'review',
       'The intended or projected Intermediate issuance is after the working-day-adjusted 184-day deadline.',
       { sourceRuleIds: ['GDL-184-DAY-RETEST'] });
-    if(input.trafficHistory==='Yes') { const due=lookbackEligibilityDate(input.trafficDate,6); const status=applicableDateStatus(due); add('INTERMEDIATE-TRAFFIC-LOOKBACK','Six-month point-assessed traffic lookback',status,status==='met'?'Six months have elapsed since the reported most recent point-assessed traffic conviction.':'The six-month period following the reported point-assessed traffic conviction has not elapsed.',{actual:isoDate(input.trafficDate),required:'6 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-INTERMEDIATE-TRAFFIC-6']}); }
-    else add('INTERMEDIATE-TRAFFIC-LOOKBACK','Six-month point-assessed traffic lookback','not_applicable','No point-assessed traffic conviction was reported.',{sourceRuleIds:['GDL-INTERMEDIATE-TRAFFIC-6']});
-    if(input.alcoholHistory==='Yes') { const due=lookbackEligibilityDate(input.alcoholDate,12); const status=applicableDateStatus(due); add('INTERMEDIATE-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback',status,status==='met'?'Twelve months have elapsed since the reported alcohol-related event.':'The twelve-month period following the reported alcohol-related event has not elapsed.',{actual:isoDate(input.alcoholDate),required:'12 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-INTERMEDIATE-ALCOHOL-12']}); }
-    else add('INTERMEDIATE-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback','not_applicable','No alcohol-related contact or offense was reported.',{sourceRuleIds:['GDL-INTERMEDIATE-ALCOHOL-12']});
+    addRecordGate('INTERMEDIATE', 'TRAFFIC', 6, raw.recordEvidence.intermediateTraffic,
+      raw.recordEvidence.intermediateTrafficReview, 'GDL-INTERMEDIATE-TRAFFIC-6');
+    addRecordGate('INTERMEDIATE', 'ALCOHOL', 12, raw.recordEvidence.alcohol,
+      raw.recordEvidence.alcoholReview, 'GDL-INTERMEDIATE-ALCOHOL-12');
   }
 
   if (stage === 'Full License') {
@@ -163,12 +197,17 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
         'Complete the applicable driver examinations and ordinary application requirements before issuance.',
         {sourceRuleIds:['GDL-AGE21-ALL-EXEMPT','GDL-PERMIT-TESTING']});
     }
-    if(compareDate(fullTarget,age21)>=0) add('FULL-TRAFFIC-LOOKBACK','Point-assessed traffic GDL lookback','not_applicable','The GDL traffic lookback does not apply on the projected age-21-or-older Full License date.',{actual:isoDate(input.trafficDate),sourceRuleIds:['GDL-FULL-TRAFFIC-12','GDL-AGE21-ALL-EXEMPT']});
-    else if(input.trafficHistory==='Yes') { const due=lookbackEligibilityDate(input.trafficDate,12); const status=applicableDateStatus(due); add('FULL-TRAFFIC-LOOKBACK','Twelve-month point-assessed traffic lookback',status,status==='met'?'Twelve months have elapsed since the reported most recent point-assessed traffic conviction.':'The twelve-month point-assessed traffic lookback has not elapsed.',{actual:isoDate(input.trafficDate),required:'12 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-FULL-TRAFFIC-12']}); }
-    else add('FULL-TRAFFIC-LOOKBACK','Point-assessed traffic restriction','not_applicable','No point-assessed traffic conviction was reported.',{sourceRuleIds:['GDL-FULL-TRAFFIC-12']});
-    if(compareDate(fullTarget,age21)>=0) add('FULL-ALCOHOL-LOOKBACK','Alcohol-related GDL lookback','not_applicable','The GDL alcohol lookback does not apply on the projected age-21-or-older Full License date. Separate record restrictions must still be resolved.',{actual:isoDate(input.alcoholDate),sourceRuleIds:['GDL-FULL-ALCOHOL-UNDER21','GDL-AGE21-ALL-EXEMPT']});
-    else if(input.alcoholHistory==='Yes') { const due=lookbackEligibilityDate(input.alcoholDate,12); const status=applicableDateStatus(due); add('FULL-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback',status,status==='met'?'Twelve months have elapsed since the reported alcohol-related event.':'The twelve-month alcohol-related lookback has not elapsed.',{actual:isoDate(input.alcoholDate),required:'12 calendar months, then following day',unit:'months',dueDate:due,remaining:Math.max(0,calendarDaysBetween(asof, due)),isControlling:status!=='met' || compareDate(stageDate || base, due)===0,sourceRuleIds:['GDL-FULL-ALCOHOL-UNDER21']}); }
-    else add('FULL-ALCOHOL-LOOKBACK','Twelve-month alcohol-related lookback','not_applicable','No alcohol-related contact or offense was reported.',{sourceRuleIds:['GDL-FULL-ALCOHOL-UNDER21']});
+    if (fullTarget >= age21) {
+      for (const [id, label, rule] of [['TRAFFIC', 'Point-assessed traffic', 'GDL-FULL-TRAFFIC-12'],
+        ['ALCOHOL', 'Alcohol-related', 'GDL-FULL-ALCOHOL-UNDER21']]) {
+        add(`FULL-${id}-LOOKBACK`, label + ' GDL lookback', 'not_applicable',
+          'This GDL lookback does not apply at age 21. Independent licensing restrictions still apply.',
+          { sourceRuleIds: [rule, 'GDL-AGE21-ALL-EXEMPT'] });
+      }
+    } else {
+      addRecordGate('FULL', 'TRAFFIC', 12, raw.recordEvidence.traffic, raw.recordEvidence.trafficReview, 'GDL-FULL-TRAFFIC-12');
+      addRecordGate('FULL', 'ALCOHOL', 12, raw.recordEvidence.alcohol, raw.recordEvidence.alcoholReview, 'GDL-FULL-ALCOHOL-UNDER21');
+    }
   }
 
   if (input.status==='suspended' || input.status==='revoked') {
@@ -202,12 +241,8 @@ function buildEligibility(input = {}) {
   input = normalizeApplicantInput(input);
   const validation = validateApplicantInput(input);
   if (!validation.valid) return blockedResult(validation);
-
-  // A non-point-assessed conviction must not drive the point-based traffic
-  // lookbacks. The original conviction date is retained in the applicant input
-  // and explanatory record, but excluded from those date calculations.
-  // The traffic-history question itself asks specifically about a point-assessed
-  // traffic conviction. Do not add a second confirmation question.
+  const record = evaluateRecordEvidence(input, parseApplicantDate);
+  const bounds = recordClearanceBounds(input, record);
   const pointsApply = input.trafficHistory === 'Yes';
   const priorPermitDate = input.credential === 'Nondriver ID' && input.priorHeld === 'Yes' && input.priorCredentialType === 'Instruction Permit'
     ? input.priorCredentialIssue : null;
@@ -215,25 +250,68 @@ function buildEligibility(input = {}) {
   const scopedLoss = input.permitCreditInterruption === 'Yes';
   const lossInput = Object.fromEntries(lossFields.filter(field => scopedLoss && validation.applicableFields.includes(field)).map(field =>
     [field, field === 'permitLossPeriods' ? parsePermitLossPeriods(input[field]) : parseApplicantDate(input[field])]));
+  const restricted = input.restrictedPrivilegeCurrent === 'Yes';
+  const restrictedMessage = 'Confirm your current restricted driving privilege and credential options with Missouri DOR.';
   const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
     transactionAwareEarlyGraduation: true,
     permitActiveLossStart: null, permitActualLossStart: null, permitLossPeriods: [], ...lossInput,
     permitEvidenceReview: validation.permitErrors.some(error => !lossFields.includes(error.field)),
     permitLossEvidenceReview: validation.permitErrors.some(error => lossFields.includes(error.field)),
-    permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate), trafficDate: pointsApply ? input.trafficDate : null, alcoholDate: input.alcoholHistory === 'Yes' ? input.alcoholDate : null };
+    permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate),
+    trafficDate: record.traffic, intermediateTrafficDate: record.intermediateTraffic, alcoholDate: record.alcohol,
+    unconfirmedFullLookback: bounds.full > (input.restoreDate || input.asof) };
   const raw = buildBaselineRoadmap(calculationInput);
+  if (restricted) {
+    for (const stage of [raw.permit, raw.intermediate, raw.full]) {
+      if (stage.state === 'current' || prospective.has(stage.state)) {
+        Object.assign(stage, { date: null, state: 'blocked', reason: restrictedMessage, needsConfirmation: true, requirements: [] });
+      }
+    }
+  }
+  raw.recordEvidence = record;
+  raw.recordBounds = bounds;
   const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation, raw.permitHolding);
+  applicantFacts.record = {
+    overallPointAssessedConvictionDate: isoDate(record.traffic),
+    reportedNonalcoholicConvictionDate: input.nonalcoholicTrafficDate && !record.intermediateTrafficReview ? isoDate(record.intermediateTraffic) : null,
+    alcoholControllingDate: record.alcoholReview ? null : isoDate(record.alcohol),
+    latestConfirmedAlcoholDate: isoDate(record.alcohol),
+    intermediateTrafficReview: record.intermediateTrafficReview,
+    overallTrafficReview: record.trafficReview,
+    alcoholReview: record.alcoholReview
+  };
   const transactions = {
     ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation),
     credentialReturn: evaluateCredentialReturn(applicantFacts, raw)
   };
+  if (restricted) {
+    for (const key of ['ordinaryRenewal', 'credentialReturn']) if (transactions[key]) {
+      transactions[key] = { ...transactions[key], state: 'review', reason: 'restricted_privilege',
+        dateISO: null, renewalAfterReinstatement: null };
+    }
+    applicantFacts.privilege.restrictedPrivilegeReported = true;
+  }
   const conflictingEvidence = validation.controllingErrors.some(error => error.code === 'conflicting_evidence');
   if ((validation.controllingErrors.length && ['eligible', 'future'].includes(transactions.ordinaryRenewal?.state)) ||
       (conflictingEvidence && transactions.ordinaryRenewal?.reason === 'outstanding_retest')) {
     transactions.ordinaryRenewal = { ...transactions.ordinaryRenewal, state: 'review', dateISO: null,
       reason: 'credential_evidence_required' };
   }
-  const graduation = evaluateEarlyGraduation(input, raw, applicantFacts, transactions);
+  const age21 = addYears(input.dob, 21);
+  const confirmRecord = 'Confirm the applicable GDL record date or classification with Missouri DOR.';
+  const intermediateReview = prospective.has(raw.intermediate.state) && bounds.intermediate > raw.intermediate.date;
+  if (intermediateReview) {
+    Object.assign(raw.intermediate, { date: null, state: 'blocked', reason: confirmRecord, needsConfirmation: true, requirements: [] });
+  }
+  let graduation = evaluateEarlyGraduation(input, raw, applicantFacts, transactions);
+  const earlyReview = Boolean(graduation?.dateISO && bounds.full > parseApplicantDate(graduation.dateISO));
+  if (earlyReview) graduation = { type: 'early_graduation', state: 'review', dateISO: null, reason: confirmRecord, sourceRuleIds: [recordRule] };
+  const fullReview = prospective.has(raw.full.state) && raw.full.date < age21 && bounds.full > raw.full.date;
+  if (fullReview) {
+    Object.assign(raw.full, { date: maxDate(age21, raw.base), state: raw.projectedRestore ? 'conditional' : 'future',
+      reason: 'The earliest Under-21 Full License date needs record confirmation. The separate age-21 pathway remains available.' });
+  }
+  transactions.recordReview = { intermediate: intermediateReview, full: fullReview || earlyReview };
   transactions.earlyGraduation = graduation;
   if (graduation?.dateISO) {
     const examStep = graduation.sequence.find(step => step.id === 'complete_examinations');
@@ -262,6 +340,10 @@ function buildEligibility(input = {}) {
     } else if (name === 'Full License' && graduation?.state === 'review') {
       requirements.push(requirement('P06-REVIEW', 'Confirm early Full License graduation', 'review',
         graduation.reason, { sourceRuleIds: graduation.sourceRuleIds }));
+    }
+    if (name === 'Full License' && fullReview) {
+      requirements.push(requirement('P07-FULL-REVIEW', 'Confirm the earlier Under-21 date', 'review', confirmRecord,
+        { sourceRuleIds: [recordRule] }));
     }
     const examAssessment = evaluateExaminations(applicantFacts, {
       baselineName: name, dateISO: isoDate(stage.date), state: stage.state
@@ -318,9 +400,11 @@ function buildEligibility(input = {}) {
     issuance: { permit, intermediate, full }
   } : null;
   transactions.independentExaminationReview = evaluateIndependentOrders(applicantFacts);
-  const applicantStatus = deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
+  const applicantStatus = restricted && input.status === 'none'
+    ? { primary: 'Not determined', credentialStatus: 'not_determined', indicators: ['Restricted privilege reported'] }
+    : deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
   const presentation = buildPresentation(stages, transactions, applicantFacts, applicantStatus);
-  const next = graduation?.dateISO ? presentation.next
+  const next = restricted || graduation?.dateISO || intermediateReview || fullReview ? presentation.next
     : raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
   const assumptions = [];
   if (raw.retestingRequired) assumptions.push('Required examinations are included in the projection but successful completion has not been independently verified.');
@@ -333,7 +417,7 @@ function buildEligibility(input = {}) {
   ];
 
 
-  for (const [event, label] of [[raw.trafficDate, 'traffic conviction'], [raw.alcoholDate, 'alcohol-related event']]) {
+  for (const [event, label] of [[record.traffic, 'traffic conviction'], [!record.alcoholReview && record.alcohol, 'alcohol-related event']]) {
     if (event && lookbackEligibilityDate(event, 12) < asof) {
       notices.push(`The reported ${label} is outside the current 12-month GDL lookback.`);
     }
@@ -356,10 +440,11 @@ function buildEligibility(input = {}) {
     calculationFacts: {
       ageAtCalculationBase: raw.ageAtBase,
       reinstatementBase: isoDate(raw.base),
-      trafficConvictionDate: input.trafficHistory === 'Yes' ? isoDate(input.trafficDate) : null,
+      trafficConvictionDate: isoDate(record.traffic),
       trafficPointAssessedConvictionReported: pointsApply,
-      trafficPointLookbackApplied: pointsApply,
-      alcoholEventDate: input.alcoholHistory === 'Yes' ? isoDate(input.alcoholDate) : null,
+      trafficPointLookbackApplied: Boolean(record.traffic || record.intermediateTraffic),
+      alcoholEventDate: record.alcoholReview ? null : isoDate(record.alcohol),
+      alcoholClearanceDate: record.alcoholReview ? null : isoDate(raw.fullAlcohol),
       projectedRestore: Boolean(raw.projectedRestore),
       retestingRequired: raw.retestingRequired
     }

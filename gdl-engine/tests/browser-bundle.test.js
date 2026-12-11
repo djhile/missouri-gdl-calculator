@@ -33,7 +33,7 @@ test('browser bundle exposes the structured engine and calculates reapplication 
   assert.ok(result.baseline);
 });
 
-test('browser bundle blocks calculation when an applicable traffic date is missing', () => {
+test('browser bundle withholds affected issuance when an applicable traffic date is missing', () => {
   const engine = loadBrowserEngine();
   const date = value => new Date(`${value}T00:00:00`);
   const result = engine.buildEligibility({
@@ -41,9 +41,11 @@ test('browser bundle blocks calculation when an applicable traffic date is missi
     credential: 'None', status: 'none',
     trafficHistory: 'Yes', trafficDate: null, alcoholHistory: 'No'
   });
-  assert.equal(result.canCalculate, false);
-  assert.equal(result.permit.state, 'blocked');
-  assert.ok(result.validation.errors.some(error => error.field === 'trafficDate'));
+  assert.equal(result.canCalculate, true);
+  assert.equal(result.intermediate.state, 'blocked');
+  assert.ok(result.permit.dateISO);
+  assert.equal(result.full.dateISO, '2027-06-21');
+  assert.ok(result.validation.recordErrors.some(error => error.field === 'trafficDate'));
 });
 
 test('browser bundle exposes the same independent applicant facts as Node', () => {
@@ -164,5 +166,22 @@ test('P06 same-day prerequisites and direct transfer agree in source and browser
     assert.equal(source.full.dateISO, '2026-12-08');
     assert.equal(JSON.stringify(bundle.transactions.earlyGraduation), JSON.stringify(source.transactions.earlyGraduation));
     assert.equal(JSON.stringify(bundle.presentation), JSON.stringify(source.presentation));
+  }
+});
+
+test('P07 confirmed and unresolved record evidence match in source and browser', () => {
+  const base = { dob: '2007-01-15', asof: '2026-12-08', status: 'none', credential: 'None',
+    alcoholHistory: 'Yes', trafficHistory: 'Yes', trafficDate: '2026-07-01' };
+  const browser = loadBrowserEngine();
+  for (const input of [
+    { ...base, alcoholEvents: [{ type: 'administrative_suspension', disposition: 'applicable', effectiveDate: '2026-08-15' }] },
+    { ...base, trafficClassificationReview: 'Yes',
+      alcoholEvents: [{ type: 'same_incident', disposition: 'applicable', effectiveDate: '2026-09-16', convictionDate: '2026-11-10' }] }
+  ]) {
+    const node = buildEligibility(input);
+    const bundled = browser.buildEligibility(input);
+    assert.equal(JSON.stringify(bundled.applicantFacts.record), JSON.stringify(node.applicantFacts.record));
+    assert.equal(JSON.stringify(bundled.presentation), JSON.stringify(node.presentation));
+    assert.equal(JSON.stringify(bundled.validation.recordErrors), JSON.stringify(node.validation.recordErrors));
   }
 });

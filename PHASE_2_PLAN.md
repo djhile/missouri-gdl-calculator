@@ -6,7 +6,9 @@ The owner authorized functional integration in the existing RC1 interface while 
 
 The engine publishes one presentation for the cards, requirements, next action, timeline, calendar and print. It overlays confirmed return or renewal, preserves the separate Full path, and withholds conflicting legacy dates for an unresolved same-credential transaction. A currently held credential retains its own date when a separate renewal window opens.
 
-Open policies remain P04-11, P04 restoration and resumption boundaries, P05-06, the P06 adjusted renewal deadline, P07 and P08. Preserve transaction-specific review and independently supported results.
+Open policies remain P04-11, P04 restoration and resumption, P05-06, the P06 adjusted renewal deadline, P07-04, P07-07, P07-13 and P08. Preserve transaction-specific review and independently supported results.
+
+P07 is substantially resolved with ten original owner confirmations. Use a definitive controlling date for each applicable lookback. A confirmed historical boundary can establish that uncertainty is immaterial to a later independent licensing gate. Keep the age-21 route separate. [Decision register](ELIGIBILITY_DECISIONS.md#p07-substantially-resolved-by-project-owner-confirmation)
 
 P06 is resolved within nine confirmed decisions, with one original question moot. Early Full graduation is a separate candidate. A required same-day Intermediate issuance or return remains a prerequisite even when projected dates tie. Compare the projection against independent age-18 and age-21 paths and preserve review for the adjusted renewal deadline. [Decision register](ELIGIBILITY_DECISIONS.md#p06-resolved-within-the-confirmed-scope)
 

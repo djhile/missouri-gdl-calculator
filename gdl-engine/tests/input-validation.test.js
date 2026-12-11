@@ -11,7 +11,7 @@ const validBase = overrides => ({
   alcoholHistory: 'No',
   ...overrides
 });
-const codes = result => result.errors.map(error => `${error.field}:${error.code}`);
+const codes = result => [...result.errors, ...result.recordErrors].map(error => `${error.field}:${error.code}`);
 
 test('valid no-credential active applicant passes with non-applicable credential dates omitted', () => {
   const result = validateApplicantInput(validBase());

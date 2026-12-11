@@ -68,6 +68,23 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 
 Nine operational decisions are project-owner confirmations. The early window includes the date 30 calendar days before age 18 and ends the day before the birthday. The following public sources provide statutory and administrative context. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [DOR GDL FAQs](https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html) · [DOR temporary credential guidance](https://dor.mo.gov/faq/driver-license/new-look.html) · [12 CSR 10-24.190](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10)
 
+## P07 substantially resolved by project-owner confirmation
+
+| Decision | Applied rule |
+|---|---|
+| P07-01 | Use the established effective date of an applicable administrative alcohol suspension or revocation. Arrest, notice and hearing dates supply no substitute. |
+| P07-02 | Use the effective date of a qualifying chemical refusal revocation. Keep mandatory testing separate. |
+| P07-03 | Use the conviction date of a confirmed qualifying alcohol- or drug-impaired conviction. |
+| P07-05 | For independent qualifying contacts, use the most recent controlling date. Apply a single twelve-month lookback. |
+| P07-06 | Evaluate full reinstatement independently. Reinstatement adds no new alcohol lookback. |
+| P07-08 | Include confirmed qualifying drug-impaired convictions and implied-consent refusals. |
+| P07-09 | Include other alcohol-related offenses only with confirmed applicability. |
+| P07-10 | Exclude DOR-confirmed removed or inapplicable actions individually. Keep other established qualifying actions. |
+| P07-11 | A qualifying restricted privilege in lieu of suspension remains a contact. Use a DOR-confirmed date and review any current restriction separately. |
+| P07-12 | Use the latest established controlling alcohol date and overall point-assessed conviction date. Use a separately established nonalcoholic date when it applies to Intermediate issuance. |
+
+These operational decisions come from the project owner. Clearance is the day after the full calendar-month anniversary. Official references provide statutory and administrative context. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [§302.525](https://revisor.mo.gov/main/OneSection.aspx?section=302.525) · [§302.505](https://revisor.mo.gov/main/OneSection.aspx?section=302.505) · [§302.574](https://revisor.mo.gov/main/OneSection.aspx?section=302.574) · [§302.302](https://revisor.mo.gov/main/OneSection.aspx?section=302.302) · [DOR alcohol enforcement guidance](https://dor.mo.gov/driver-license/revocation-reinstatement/dwi.html)
+
 ## Pending DOR review
 
 | Decision | Question to confirm |
@@ -76,7 +93,9 @@ Nine operational decisions are project-owner confirmations. The early window inc
 | P04 restoration and resumption | Does reinstatement day count, and when does credit resume if a required new permit is issued later? Hold the traditional date only when the open boundary could change it. |
 | P05-06 | Transaction-specific treatment of independent orders, including when an order affects renewal, credential return, or new issuance. Evaluate only confirmed outcomes and retain review for the order's affected transaction. |
 | P06 adjusted-deadline boundary | Does direct graduation with an expired Intermediate extend beyond 184 literal calendar days when the adjusted working-day renewal deadline remains open? Preserve the separately supported age-18 path. |
-| P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |
+| P07-04 | Which date controls when one incident produces qualifying administrative and criminal actions? Accept a DOR-confirmed controlling date. |
+| P07-07 | How should an unresolved alcohol-related versus nonalcoholic classification affect the Intermediate traffic gate? Preserve separately established nonalcoholic dates and established Full results. |
+| P07-13 | Which date controls a qualifying action with restricted privilege when an ordinary suspension never takes effect? Accept a DOR-confirmed controlling date. |
 | P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |
 
 See the [historical RC7.2 audit](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for the original questions. P05 still governs unresolved document and examination obligations after actual reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.
