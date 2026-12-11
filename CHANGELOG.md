@@ -1,5 +1,11 @@
 # Changelog
 
+## RC1 Phase 3A functional design preview
+
+- Added Modern Missouri styling, a compact desktop wizard and summary, grouped Applicant Overview, semantic milestone states and an expandable calendar.
+- Added multiple independent examination orders, DOR acceptance dates by component, and structured alcohol actions to the visible intake.
+- Kept partial Overview changes separate from committed eligibility, with full restoration on cancellation. Expanded the printable evidence and added a synthetic browser acceptance utility.
+
 ## RC1 Phase 2.5 final policy reconciliation
 
 - Require qualifying permit reissuance when day 182 falls during ordinary expiration. Resume interrupted credit on actual restoration day for an existing permit or the day after mandatory new issuance.

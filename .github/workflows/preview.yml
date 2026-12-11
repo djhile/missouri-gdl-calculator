@@ -54,6 +54,7 @@ jobs:
           GDL_TEST_WIDTH=1280 npm run test:browser:acceptance
           python gdl-engine/tests/phase25-browser.py
           python gdl-engine/tests/preview-notice-browser.py
+          python gdl-engine/tests/phase3a-browser.py
       - name: Stage public entry point
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
