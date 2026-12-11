@@ -36,16 +36,24 @@ function evaluateIndependentOrders(facts) {
     const dateISO = order.transaction === 'existing_credential' ? asOfDate
       : intendedIssuance?.credentialType === order.credentialType ? intendedIssuance.dateISO : null;
     const components = Object.fromEntries(order.components.map(name => [
-      name, order.acceptedDates[name] ? { state: 'accepted', dateISO: order.acceptedDates[name] }
+      name, order.acceptedDates[name] || (order.disposition === 'accepted' && order.acceptedOn)
+        ? { state: 'accepted', dateISO: order.acceptedDates[name] }
         : dateISO && examinations[name]
         ? evaluateComponent(examinations[name], dateISO) : { state: 'not_determined' }
     ]));
     return { ...order, dateISO, results: components };
   });
   const unresolved = !orders.length || orders.some(order => !order.transactionConfirmed || !order.components.length ||
-    (order.disposition === 'accepted' && order.components.some(name => !order.acceptedDates[name])) ||
+    (order.disposition === 'accepted' && !orderAcceptanceDate(order)) ||
     !order.disposition || (order.disposition === 'pending' && order.deadline && order.deadline < asOfDate));
   return { state: unresolved ? 'review' : 'documented', orders };
+}
+
+function orderAcceptanceDate(order) {
+  if (order.disposition !== 'accepted' || !order.components.length) return null;
+  const dates = order.components.map(name => order.acceptedDates[name]);
+  if (!order.acceptedOn && dates.some(date => !date)) return null;
+  return [order.acceptedOn, ...dates].filter(Boolean).sort().at(-1);
 }
 
 // Passing a general examination is not proof that DOR accepted that component
@@ -57,12 +65,12 @@ function transactionExamGate(examinations, transaction, credentialType) {
   if (!examinations.orders.length || orders.some(order => !order.transactionConfirmed)) {
     return { reason: 'discretionary_examination_order' };
   }
-  if (orders.some(order => !order.components.length || order.disposition !== 'accepted' ||
-      order.components.some(name => !order.acceptedDates[name]))) {
+  const acceptedDates = orders.map(orderAcceptanceDate);
+  if (acceptedDates.some(date => !date)) {
     return { reason: 'independent_examinations_outstanding' };
   }
   if (!orders.length) return null;
-  return { dateISO: orders.flatMap(order => order.components.map(name => order.acceptedDates[name])).sort().at(-1) };
+  return { dateISO: acceptedDates.sort().at(-1) };
 }
 
 module.exports = { evaluateExaminations, evaluateIndependentOrders, transactionExamGate };

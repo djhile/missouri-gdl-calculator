@@ -142,6 +142,7 @@ function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
         transaction: order.transaction, credentialType: order.credentialType, reason: order.reason.trim(),
         components: [...new Set(order.components)], transactionConfirmed: order.transactionConfirmed === true,
         deadline: isoDate(order.deadline), disposition: order.disposition || null,
+        acceptedOn: isoDate(order.acceptedOn),
         acceptedDates: Object.fromEntries(order.components.map(name => [name, isoDate(order.acceptedDates?.[name])]))
       })),
       higherCredentialOrderOnly: input.higherCredentialOrderOnly,

@@ -339,8 +339,10 @@ with sync_playwright() as playwright:
     change_periods.click()
     editor.get_by_label('Loss start date').fill('2026-07-01')
     editor.get_by_role('button', name='Apply loss periods').click()
-    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 1, 2027')
-    printed('Confirm the first countable day')
+    # July 1–September 14 excludes 76 days. November 28–30 excludes
+    # three more. The uninterrupted November 30 date moves to February 17.
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('February 17, 2027')
+    printed('February 17, 2027')
 
     start(dob='2009-01-07')
     credential('Instruction Permit', '2026-06-09', '2027-06-09', details=lambda: (

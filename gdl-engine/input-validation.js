@@ -141,8 +141,7 @@ function applyLossEvidence(answers) {
       transaction: input.examOrderScope, credentialType: input.credential, transactionConfirmed: true,
       reason: 'Independent Missouri DOR examination order', components,
       disposition: input.examOrderDisposition, deadline: input.examOrderDeadline,
-      acceptedDates: input.examOrderDisposition === 'accepted' && input.examOrderAcceptedDate
-        ? Object.fromEntries(components.map(name => [name, input.examOrderAcceptedDate])) : {}
+      acceptedOn: input.examOrderDisposition === 'accepted' ? input.examOrderAcceptedDate : null
     }];
   }
   const actions = Array.isArray(input.examinationOrders) ? input.examinationOrders.filter(order =>
@@ -251,8 +250,7 @@ function requiresGDLHistory(input = {}) {
   if (['suspended', 'revoked'].includes(status) && expected && expected >= age21) return false;
   if (!input.functionalIntake || status !== 'none' || input.credential !== 'Full License' ||
       input.restorationReported === 'Yes' || input.outstandingRetest !== 'No' ||
-      input.reapplicationRequired === 'Yes' || input.restrictedPrivilegeCurrent === 'Yes' ||
-      hasIndependentExamOrder(input)) return true;
+      input.reapplicationRequired === 'Yes' || input.restrictedPrivilegeCurrent === 'Yes') return true;
   const expires = dateOnly(input.credentialExpiry);
   const current = expires && expires >= asof && input.credentialValidity === 'valid';
   const renewable = expires && expires < asof && asof <= retestDeadline(expires) &&
@@ -436,6 +434,8 @@ function validateApplicantInput(input = {}) {
       (order.transactionConfirmed !== undefined && typeof order.transactionConfirmed !== 'boolean') ||
       (order.disposition && !['pending', 'accepted', 'withdrawn', 'restricted', 'reapplication_required'].includes(order.disposition)) ||
       (order.deadline && !dateOnly(order.deadline)) ||
+      (order.acceptedOn && (!dateOnly(order.acceptedOn) ||
+        (asof && dateOnly(order.acceptedOn) > asof) || (dob && dateOnly(order.acceptedOn) < dob))) ||
       Object.entries(order.acceptedDates || {}).some(([component, value]) =>
         !order.components.includes(component) || !dateOnly(value) ||
         (asof && dateOnly(value) > asof) || (dob && dateOnly(value) < dob))))) {
