@@ -142,3 +142,21 @@ test('P07 alcohol clearance can prevent otherwise supported P06 early graduation
   assert.equal(outstanding.transactions.earlyGraduation, null);
   assert.equal(outstanding.full.dateISO, '2027-02-11');
 });
+
+test('P07 hides GDL history only after the record-independent transaction is supported', () => {
+  const held = { functionalIntake: true, credential: 'Full License', credentialIssue: '2025-03-01',
+    credentialExpiry: '2028-01-15', credentialValidity: 'valid', outstandingRetest: 'No', trafficHistory: '', alcoholHistory: '' };
+  const current = calculate(held);
+  assert.equal(current.full.state, 'current');
+  assert.ok(!current.validation.applicableFields.includes('alcoholHistory'));
+  const renewable = calculate({ ...held, credentialExpiry: '2026-10-01', ordinaryRenewalConfirmed: 'Yes' });
+  assert.equal(renewable.transactions.ordinaryRenewal.state, 'eligible');
+  assert.ok(!renewable.validation.applicableFields.includes('trafficHistory'));
+  const unconfirmed = buildEligibility({ ...base, ...held, credentialExpiry: '2026-10-01', ordinaryRenewalConfirmed: '' });
+  assert.ok(unconfirmed.validation.applicableFields.includes('alcoholHistory'));
+  const age21 = calculate({ dob: '2005-12-21', activeLoss: 'Yes', lossStatus: 'suspended', restoreDate: '2026-12-21',
+    trafficHistory: '', alcoholHistory: '' });
+  assert.equal(age21.full.dateISO, '2026-12-21');
+  assert.ok(!age21.validation.applicableFields.includes('alcoholHistory'));
+  assert.equal(age21.calculationFacts.projectedRestore, true);
+});

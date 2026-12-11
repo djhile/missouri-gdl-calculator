@@ -85,6 +85,7 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - Preserved `rc1-preview-before-p06` at `36b7d7ae1392f5200521e43e74e6c23b63990a68`. Started P07 from the verified merge on `phase-2-5-p07-continuation`. This branch has separate publication scope.
 - P07 adds shared record normalization, scoped evidence errors, independent age-21 fallback, and a record guidance update. Missing-date fixtures now assert affected transaction review alongside independent permit outcomes. Keep P07-04, P07-07, P07-13 and the earlier unresolved boundaries open.
 - All 217 regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. The continuation workflow verifies reproducibility, record edits, cancellation and shared presentation in Chromium.
+- Follow-up omitted GDL record questions once verified Full credential or renewal evidence, or projected reinstatement at age 21 or later, supports an independent transaction. All 218 regressions passed in the three zones and all seven private checks passed.
 
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.

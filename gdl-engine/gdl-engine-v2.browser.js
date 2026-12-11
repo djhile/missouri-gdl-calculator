@@ -753,11 +753,25 @@ function credentialEvidence(input) {
   return result;
 }
 
-// History is a GDL input only for applicants who have not yet reached age 21
-// on the calculation date. Preserve the earlier intake for projected transitions.
+// Only ask for a GDL record where a reachable transaction uses it. Keep the
+// independent privilege and exam questions even when the GDL history drops out.
 function requiresGDLHistory(input = {}) {
-  const dob=dateOnly(input.dob), asof=dateOnly(input.asof);
-  return !dob || !asof || asof < addYears(dob,21);
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  if (!dob || !asof) return true;
+  const age21 = addYears(dob, 21);
+  if (asof >= age21) return false;
+  const status = privilegeStatus(input);
+  const expected = dateOnly(input.restoreDate);
+  if (['suspended', 'revoked'].includes(status) && expected && expected >= age21) return false;
+  if (!input.functionalIntake || status !== 'none' || input.credential !== 'Full License' ||
+      input.restorationReported === 'Yes' || input.outstandingRetest !== 'No' ||
+      input.reapplicationRequired === 'Yes' || input.restrictedPrivilegeCurrent === 'Yes' ||
+      hasIndependentExamOrder(input)) return true;
+  const expires = dateOnly(input.credentialExpiry);
+  const current = expires && expires >= asof && input.credentialValidity === 'valid';
+  const renewable = expires && expires < asof && asof <= retestDeadline(expires) &&
+    input.ordinaryRenewalConfirmed === 'Yes' && !['invalid', 'withheld'].includes(input.credentialValidity);
+  return !current && !renewable;
 }
 
 function permitHistoryInquiry(input) {

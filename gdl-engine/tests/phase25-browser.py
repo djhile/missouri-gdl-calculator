@@ -130,6 +130,9 @@ with sync_playwright() as playwright:
         expect(page.locator('#eligibilityTimeline')).to_contain_text('Eligible to renew')
         expect(page.locator('#calendarEvents')).to_contain_text('Eligible to renew')
         printed('Renew ' + kind)
+        if kind == 'Full License':
+            expect(page.locator('[data-overview-edit="trafficHistory"]')).to_have_count(0)
+            expect(page.locator('[data-overview-edit="alcoholHistory"]')).to_have_count(0)
 
     for loss_type in ('suspended', 'revoked'):
         start(events=True, loss=loss_type, chemical=loss_type == 'revoked')

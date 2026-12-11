@@ -373,7 +373,7 @@ html[data-theme=dark] .stage-content :is(.stage-description,.stage-fact,.require
       <select id="trafficHistory" class="visually-hidden-control"><option value="">Choose…</option><option value="No">No</option><option value="Yes">Yes</option></select>
       <div class="simple-choice" data-answer-for="trafficHistory"><button type="button" class="choice-btn" data-history="trafficHistory" data-value="No" aria-pressed="false">No</button><button type="button" class="choice-btn" data-history="trafficHistory" data-value="Yes" aria-pressed="false">Yes</button></div>
       <p class="help">If you are unsure whether the conviction was point-assessed or whether it falls within this period, contact Missouri DOR to confirm your driving record.</p>
-      <div id="trafficDateWrap" class="conditional-event-date hidden"><label for="traffic">Date of most recent point-assessed traffic conviction <span class="required">*</span></label><input id="traffic" type="date"><div class="help">Enter the most recent applicable conviction date from your Missouri DOR record.</div><details><summary>When an Intermediate traffic classification needs confirmation</summary><div id="trafficClassificationReviewWrap"><label for="trafficClassificationReview">Does Missouri DOR need to confirm which conviction applies to Intermediate issuance?</label><select id="trafficClassificationReview"><option value="">Select if applicable</option><option>Yes</option><option>No</option></select></div><div id="nonalcoholicTrafficDateWrap" class="hidden"><label for="nonalcoholicTrafficDate">Latest applicable nonalcoholic conviction date, if established</label><input id="nonalcoholicTrafficDate" type="date"><div class="help">Use the date independently established with Missouri DOR.</div></div></details></div>
+      <div id="trafficDateWrap" class="conditional-event-date hidden"><label for="traffic">Date of most recent point-assessed traffic conviction <span class="required">*</span></label><input id="traffic" type="date"><div class="help">Enter the most recent applicable conviction date from your Missouri DOR record.</div><details><summary>When an Intermediate traffic classification needs confirmation</summary><div id="trafficClassificationReviewWrap"><label for="trafficClassificationReview">Does the Intermediate traffic lookback need separate evidence?</label><select id="trafficClassificationReview"><option value="">Select if applicable</option><option>Yes</option><option>No</option></select><div class="help">Select Yes if Missouri DOR has established a separate nonalcoholic date or if the classification needs confirmation.</div></div><div id="nonalcoholicTrafficDateWrap" class="hidden"><label for="nonalcoholicTrafficDate">Latest applicable nonalcoholic conviction date, if established</label><input id="nonalcoholicTrafficDate" type="date"><div class="help">Use the date independently established with Missouri DOR.</div></div></details></div>
     </div>
     <div class="record-answer" id="alcoholHistoryAnswer">
       <label for="alcoholHistory">Have you had an Alcohol Related Contact or Enforcement within the last 12 months?</label>
@@ -2547,11 +2547,25 @@ function credentialEvidence(input) {
   return result;
 }
 
-// History is a GDL input only for applicants who have not yet reached age 21
-// on the calculation date. Preserve the earlier intake for projected transitions.
+// Only ask for a GDL record where a reachable transaction uses it. Keep the
+// independent privilege and exam questions even when the GDL history drops out.
 function requiresGDLHistory(input = {}) {
-  const dob=dateOnly(input.dob), asof=dateOnly(input.asof);
-  return !dob || !asof || asof < addYears(dob,21);
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  if (!dob || !asof) return true;
+  const age21 = addYears(dob, 21);
+  if (asof >= age21) return false;
+  const status = privilegeStatus(input);
+  const expected = dateOnly(input.restoreDate);
+  if (['suspended', 'revoked'].includes(status) && expected && expected >= age21) return false;
+  if (!input.functionalIntake || status !== 'none' || input.credential !== 'Full License' ||
+      input.restorationReported === 'Yes' || input.outstandingRetest !== 'No' ||
+      input.reapplicationRequired === 'Yes' || input.restrictedPrivilegeCurrent === 'Yes' ||
+      hasIndependentExamOrder(input)) return true;
+  const expires = dateOnly(input.credentialExpiry);
+  const current = expires && expires >= asof && input.credentialValidity === 'valid';
+  const renewable = expires && expires < asof && asof <= retestDeadline(expires) &&
+    input.ordinaryRenewalConfirmed === 'Yes' && !['invalid', 'withheld'].includes(input.credentialValidity);
+  return !current && !renewable;
 }
 
 function permitHistoryInquiry(input) {
