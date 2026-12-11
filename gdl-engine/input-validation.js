@@ -8,7 +8,9 @@
  * buildRoadmap() is called.
  */
 
-const { addDays, addYears, effectiveCredentialExpiry, lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
+const { addDays, licensingAnniversary, earlyGraduationWindowOpens, effectiveCredentialExpiry,
+  lookbackEligibilityDate, retestDeadline, revocationIssuance, permitDocuments } = require('./gdl-engine');
+const { evaluateRecordEvidence } = require('./record-evidence');
 
 const CREDENTIALS = new Set([
   'None', 'Instruction Permit', 'Intermediate License', 'Full License', 'Nondriver ID'
@@ -45,6 +47,14 @@ function transactionQuestionFields(input) {
   const affectedByRevocation = revocation.outstanding.includes(type);
   const expiryRetest = Boolean(PRIOR_CREDENTIALS.has(type) && evaluationDate && deadline && evaluationDate > deadline);
   const voluntaryIdReapplication = hasId && license && (!couldReturn || input.nondriverIdDuringLoss === 'No');
+  if (!hasId && (license || type === 'Instruction Permit')) {
+    fields.push('examOrderScope');
+    if (input.examOrderScope) {
+      fields.push('examOrderDisposition', 'examOrderDeadline', 'examOrderWritten',
+        'examOrderSkills', 'examOrderVision', 'examOrderRoadSigns');
+      if (input.examOrderDisposition === 'accepted') fields.push('examOrderAcceptedDate');
+    }
+  }
   if (resting || input.restorationReported === 'Yes') fields.push('restorationReported');
   if (input.restorationReported === 'Yes') fields.push('actualReinstatementDate', 'reinstatementFrom');
   if (activeChemical || historicalChemical) {
@@ -65,13 +75,13 @@ function transactionQuestionFields(input) {
         input.outstandingRetest !== 'Yes' && input.reapplicationRequired !== 'Yes') fields.push('ordinaryRenewalConfirmed');
   }
   const examEvidenceApplies = revocation.outstanding.length || expiryRetest ||
-    voluntaryIdReapplication || (input.outstandingRetest === 'Yes' && !hasIndependentExamOrder(input));
+    voluntaryIdReapplication || hasSeparateReapplicationRetest(input);
   if (type === 'Full License' && evaluationDate && dateOnly(input.dob) &&
-      evaluationDate < addYears(dateOnly(input.dob), 18) &&
+      evaluationDate < licensingAnniversary(dateOnly(input.dob), 18) &&
       (examEvidenceApplies || input.reapplicationRequired === 'Yes')) fields.push('permitCompletion');
   const permitExpiry = dateOnly(permitDocuments(input).expiry);
   const dob = dateOnly(input.dob);
-  if (examEvidenceApplies || (dob && permitExpiry && permitExpiry < addYears(dob, 18) && permitHistoryInquiry(input))) {
+  if (examEvidenceApplies || (dob && permitExpiry && permitExpiry < licensingAnniversary(dob, 18) && permitHistoryInquiry(input))) {
     fields.push('writtenExamCompletedDate', 'skillsExamCompletedDate');
     if (dateOnly(input.writtenExamCompletedDate)) fields.push('writtenExamRetestOn');
     if (dateOnly(input.skillsExamCompletedDate)) fields.push('skillsExamRetestOn');
@@ -89,7 +99,7 @@ function transactionQuestionFields(input) {
     fields.push('credentialIssuedAfterReinstatement');
   }
   const birth = dateOnly(input.dob);
-  if (input.credential === 'None' && birth && actual && actual >= addYears(birth, 16) && actual < addYears(birth, 18)) {
+  if (input.credential === 'None' && birth && actual && actual >= licensingAnniversary(birth, 16) && actual < licensingAnniversary(birth, 18)) {
     fields.push('outOfStateFullConfirmed');
   }
   return fields;
@@ -97,6 +107,14 @@ function transactionQuestionFields(input) {
 
 function hasIndependentExamOrder(input) {
   return input.independentExaminationOrder === 'Yes' || (Array.isArray(input.examinationOrders) && input.examinationOrders.length > 0);
+}
+
+// The legacy aggregate flag described the same exam as outstandingRetest.
+// Structured orders carry separate evidence; a reported complete retest may
+// coexist with one of those orders.
+function hasSeparateReapplicationRetest(input) {
+  return input.outstandingRetest === 'Yes' &&
+    (input.independentExaminationOrder !== 'Yes' || input.examinationOrders?.length > 0);
 }
 
 function higherCredentialOrderOnly(input) {
@@ -115,6 +133,25 @@ function privilegeStatus(input) {
 
 function applyLossEvidence(answers) {
   const input = { ...answers, status: privilegeStatus(answers) };
+  if (input.functionalIntake && !input.examinationOrders && PRIOR_CREDENTIALS.has(input.credential) &&
+      EXAM_TRANSACTIONS.includes(input.examOrderScope)) {
+    const components = ['written', 'skills', 'vision', 'roadSigns'].filter(name =>
+      input['examOrder' + name[0].toUpperCase() + name.slice(1)] === 'Yes');
+    input.examinationOrders = [{
+      transaction: input.examOrderScope, credentialType: input.credential, transactionConfirmed: true,
+      reason: 'Independent Missouri DOR examination order', components,
+      disposition: input.examOrderDisposition, deadline: input.examOrderDeadline,
+      acceptedOn: input.examOrderDisposition === 'accepted' ? input.examOrderAcceptedDate : null
+    }];
+  }
+  const actions = Array.isArray(input.examinationOrders) ? input.examinationOrders.filter(order =>
+    order?.transactionConfirmed === true && order.credentialType === input.credential) : [];
+  if (actions.some(order => ['withdrawn', 'reapplication_required'].includes(order.disposition))) {
+    input.credentialValidity = 'invalid';
+  } else if (actions.some(order => order.disposition === 'restricted')) {
+    input.credentialValidity = 'withheld';
+  }
+  if (actions.some(order => order.disposition === 'reapplication_required')) input.reapplicationRequired = 'Yes';
   if (!input.functionalIntake) return input;
   if (input.restorationReported !== 'Yes') {
     input.actualReinstatementDate = null;
@@ -195,17 +232,30 @@ function credentialEvidence(input) {
   }
   if (unexpired && input.credentialValidity === 'valid' &&
       (input.reapplicationRequired === 'Yes' ||
-        (input.outstandingRetest === 'Yes' && !hasIndependentExamOrder(input) && !retainedPermit))) {
+        (hasSeparateReapplicationRetest(input) && !retainedPermit))) {
     add('credentialValidity', 'conflicting_evidence', 'Confirm the claimed credential validity and outstanding reapplication examinations with Missouri DOR.', true);
   }
   return result;
 }
 
-// History is a GDL input only for applicants who have not yet reached age 21
-// on the calculation date. Preserve the earlier intake for projected transitions.
+// Only ask for a GDL record where a reachable transaction uses it. Keep the
+// independent privilege and exam questions even when the GDL history drops out.
 function requiresGDLHistory(input = {}) {
-  const dob=dateOnly(input.dob), asof=dateOnly(input.asof);
-  return !dob || !asof || asof < addYears(dob,21);
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  if (!dob || !asof) return true;
+  const age21 = licensingAnniversary(dob, 21);
+  if (asof >= age21) return false;
+  const status = privilegeStatus(input);
+  const expected = dateOnly(input.restoreDate);
+  if (['suspended', 'revoked'].includes(status) && expected && expected >= age21) return false;
+  if (!input.functionalIntake || status !== 'none' || input.credential !== 'Full License' ||
+      input.restorationReported === 'Yes' || input.outstandingRetest !== 'No' ||
+      input.reapplicationRequired === 'Yes' || input.restrictedPrivilegeCurrent === 'Yes') return true;
+  const expires = dateOnly(input.credentialExpiry);
+  const current = expires && expires >= asof && input.credentialValidity === 'valid';
+  const renewable = expires && expires < asof && asof <= retestDeadline(expires) &&
+    input.ordinaryRenewalConfirmed === 'Yes' && !['invalid', 'withheld'].includes(input.credentialValidity);
+  return !current && !renewable;
 }
 
 function permitHistoryInquiry(input) {
@@ -215,10 +265,9 @@ function permitHistoryInquiry(input) {
   if (!dob || !asof) return true;
   const status = privilegeStatus(input);
   const base=(status==='suspended'||status==='revoked') ? dateOnly(input.restoreDate) : asof;
-  const adult = addYears(dob, 18);
+  const adult = licensingAnniversary(dob, 18);
   if (asof >= adult || base >= adult || input.permitCompletion === 'Yes') return false;
-  const traffic = input.trafficHistory === 'Yes' && dateOnly(input.trafficDate);
-  const alcohol = input.alcoholHistory === 'Yes' && dateOnly(input.alcoholDate);
+  const { intermediateTraffic: traffic, alcohol } = evaluateRecordEvidence(input, dateOnly);
   return !(traffic && lookbackEligibilityDate(traffic, 6) >= adult ||
     alcohol && lookbackEligibilityDate(alcohol, 12) >= adult);
 }
@@ -233,7 +282,7 @@ function requiresPermitProgress(input = {}) {
   const dob = dateOnly(input.dob);
   const original = basis === 'training_only' ? dateOnly(input.asof)
     : dateOnly(['accepted', 'reissued'].includes(basis) ? input.originalPermitIssue : issue);
-  return !dob || !!original && addDays(original, 182) < addYears(dob, 18);
+  return !dob || !!original && addDays(original, 182) < licensingAnniversary(dob, 18);
 }
 
 function parsePermitLossPeriods(value) {
@@ -268,15 +317,29 @@ function permitHistoryEvidence(input) {
     original = dateOnly(input.originalPermitIssue);
     const latest = dateOnly(issue) || asof;
     if (!original) add('originalPermitIssue', 'required', 'Enter the original qualifying issue date. For out-of-state credit, enter only the start date accepted by Missouri DOR.');
-    else if ((dob && original < (basis === 'accepted' ? dob : addYears(dob, 15))) || (latest && original > latest)) {
+    else if ((dob && original < (basis === 'accepted' ? dob : licensingAnniversary(dob, 15))) || (latest && original > latest)) {
       add('originalPermitIssue', 'date_order', 'The qualifying date must be consistent with the applicant’s age and on or before the latest permit issue or calculation date. Verify it with Missouri DOR.');
     }
   }
   const restoration = dateOnly(input.actualReinstatementDate);
   const active = ['suspended', 'revoked'].includes(input.status);
   const relevantRestoration = restoration && restoration > original;
+  const expiry = dateOnly(permitDocuments(input).expiry);
+  const mandatoryReissue = (active && (input.independentNonchemicalRevocation === 'Yes' ||
+    (input.status === 'revoked' && input.chemicalRefusal === 'No'))) ||
+    (relevantRestoration && input.reinstatementFrom === 'nonchemical_revocation' &&
+      !(input.credential === 'Instruction Permit' && dateOnly(issue) >= restoration && input.credentialValidity === 'valid'));
+  if (original && asof && (mandatoryReissue || (expiry && addDays(original, 182) > expiry))) {
+    fields.push('permitExpectedReissueDate');
+    const projected = dateOnly(input.permitExpectedReissueDate);
+    const expectedRestoration = dateOnly(input.restoreDate);
+    if (hasValue(input.permitExpectedReissueDate) && (!projected || projected < asof ||
+        (expectedRestoration && projected < expectedRestoration))) {
+      add('permitExpectedReissueDate', 'date_order', 'Enter a projected permit issuance date on or after the calculation date and any expected reinstatement.');
+    }
+  }
   if (original && (active || relevantRestoration || input.permitCreditInterruption === 'Yes') &&
-      (!dob || addDays(original, 182) < addYears(dob, 18))) {
+      (!dob || addDays(original, 182) < licensingAnniversary(dob, 18))) {
     fields.push('permitCreditInterruption');
     if (!['Yes', 'No', 'completed'].includes(input.permitCreditInterruption)) {
       add('permitCreditInterruption', 'required', 'Confirm whether a suspension or revocation interrupted the holding period before completion.');
@@ -359,14 +422,23 @@ function validateApplicantInput(input = {}) {
   }
   for (const field of ['permitCompletion', 'outstandingRetest', 'ordinaryRenewalConfirmed',
     'nondriverIdDuringLoss', 'concurrentPermitValid', 'independentNonchemicalRevocation',
-    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired', 'outOfStateFullConfirmed']) {
+    'independentExaminationOrder', 'credentialIssuedAfterReinstatement', 'reapplicationSatisfied', 'reapplicationRequired', 'outOfStateFullConfirmed',
+    'trafficClassificationReview', 'restrictedPrivilegeCurrent']) {
     if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
   }
   if (input.examinationOrders !== undefined && (!Array.isArray(input.examinationOrders) ||
     input.examinationOrders.some(order => !order || !EXAM_TRANSACTIONS.includes(order.transaction) ||
       !PRIOR_CREDENTIALS.has(order.credentialType) || typeof order.reason !== 'string' || !order.reason.trim() ||
-      !Array.isArray(order.components) || !order.components.length ||
-      order.components.some(name => !['written', 'skills', 'vision', 'roadSigns'].includes(name))))) {
+      !Array.isArray(order.components) || (!order.components.length && !input.examOrderScope) ||
+      order.components.some(name => !['written', 'skills', 'vision', 'roadSigns'].includes(name)) ||
+      (order.transactionConfirmed !== undefined && typeof order.transactionConfirmed !== 'boolean') ||
+      (order.disposition && !['pending', 'accepted', 'withdrawn', 'restricted', 'reapplication_required'].includes(order.disposition)) ||
+      (order.deadline && !dateOnly(order.deadline)) ||
+      (order.acceptedOn && (!dateOnly(order.acceptedOn) ||
+        (asof && dateOnly(order.acceptedOn) > asof) || (dob && dateOnly(order.acceptedOn) < dob))) ||
+      Object.entries(order.acceptedDates || {}).some(([component, value]) =>
+        !order.components.includes(component) || !dateOnly(value) ||
+        (asof && dateOnly(value) > asof) || (dob && dateOnly(value) < dob))))) {
     add('examinationOrders', 'invalid_order', 'Provide a transaction, credential, reason, and applicable components for each documented examination order.');
   }
   if (hasValue(input.reinstatementFrom) && !['suspension', 'chemical_refusal', 'nonchemical_revocation'].includes(input.reinstatementFrom)) {
@@ -413,10 +485,9 @@ function validateApplicantInput(input = {}) {
     }
     const minimumAge = { 'Instruction Permit': 15, 'Intermediate License': 16, 'Full License': 18 }[type];
     if (!minimumAge) return;
-    const birthday = addYears(dob, minimumAge);
     // This lower bound permits the documented early graduation window.
     // The printed issue date alone cannot establish how the holder qualified.
-    const earliest = type === 'Full License' ? addDays(birthday, -30) : birthday;
+    const earliest = type === 'Full License' ? earlyGraduationWindowOpens(dob) : licensingAnniversary(dob, minimumAge);
     if (issue < earliest) add(field, 'before_minimum_age', 'The issue date is earlier than the standard Missouri eligibility window for this credential. Verify the record with DOR if an exception applies.');
   }
 
@@ -473,26 +544,21 @@ function validateApplicantInput(input = {}) {
     }
   }
 
-  // History questions themselves must be answered. Event dates are required
-  // only when the corresponding event history is Yes.
+  // Dates control individual paths. Keep those errors out of the structural
+  // errors that prevent evaluating independent permit and renewal outcomes.
+  let recordErrors = [];
   if (requiresGDLHistory(input)) {
     requireValue('trafficHistory', 'Answer whether the applicant has a traffic conviction history.');
     requireValue('alcoholHistory', 'Answer whether the applicant has an alcohol-related contact or offense history.');
     for (const field of ['trafficHistory', 'alcoholHistory']) {
       if (hasValue(input[field]) && !YES_NO.has(input[field])) add(field, 'invalid_choice', 'Choose Yes or No.');
     }
-    if (input.trafficHistory === 'Yes') {
-      requireDate('trafficDate', 'Enter the date of the most recent point-assessed traffic conviction.');
-    }
-    if (input.alcoholHistory === 'Yes') requireDate('alcoholDate', 'Enter the most recent applicable alcohol-related event date.');
-
-    for (const [answer, field, label] of [['trafficHistory', 'trafficDate', 'Traffic conviction date'], ['alcoholHistory', 'alcoholDate', 'Alcohol-related event date']]) {
-      if (input[answer] !== 'Yes') continue;
-      const event = dateOnly(input[field]);
-      if (event && dob && event < dob) add(field, 'before_birth', `${label} cannot be before the applicant's date of birth.`);
-      if (event && asof && event > asof) {
-        add(field, 'future_event_date', `${label} cannot be after the calculation date.`);
-      }
+    recordErrors = evaluateRecordEvidence(input, dateOnly).errors;
+    // Explicit impossible dates still require correction. Missing controlling
+    // facts and uncertainty only affect the transactions that use the record.
+    for (const error of recordErrors) {
+      if (['trafficDate', 'alcoholDate'].includes(error.field) && hasValue(input[error.field]) &&
+          ['before_birth', 'future_event_date', 'invalid_date'].includes(error.code)) errors.push(error);
     }
   }
 
@@ -510,6 +576,7 @@ function validateApplicantInput(input = {}) {
   return {
     valid: errors.length === 0,
     errors,
+    recordErrors,
     permitErrors: permitHistoryEvidence(input).errors,
     controllingErrors: credentialEvidence(input).errors,
     applicableFields: getApplicableFields(input)
@@ -521,6 +588,7 @@ function getApplicableFields(input = {}) {
   const fields = new Set(['dob', 'asof', 'credential', Object.hasOwn(input, 'activeLoss') ? 'activeLoss' : 'status']);
   for (const field of transactionQuestionFields(input)) fields.add(field);
   if (input.activeLoss === 'Yes') fields.add('lossStatus');
+  if (input.functionalIntake && input.status === 'none') fields.add('restrictedPrivilegeCurrent');
   for (const field of credentialEvidence(input).fields) fields.add(field);
   for (const field of permitHistoryEvidence(input).fields) fields.add(field);
   if (requiresGDLHistory(input)) { fields.add('trafficHistory'); fields.add('alcoholHistory'); }
@@ -540,6 +608,21 @@ function getApplicableFields(input = {}) {
   if (input.status === 'revoked') fields.add('chemicalRefusal');
   if (requiresGDLHistory(input) && input.trafficHistory === 'Yes') {
     fields.add('trafficDate');
+    const { traffic, alcohol } = evaluateRecordEvidence(input, dateOnly);
+    const asof = dateOnly(input.asof), dob = dateOnly(input.dob);
+    const base = dateOnly(input.restoreDate) || asof;
+    const latestClearance = traffic && lookbackEligibilityDate(traffic, 6);
+    const laterGate = alcohol && lookbackEligibilityDate(alcohol, 12);
+    if (latestClearance && !(input.credential === 'Intermediate License' && input.credentialValidity === 'valid' &&
+        dateOnly(input.credentialExpiry) >= asof && privilegeStatus(input) === 'none' &&
+        input.outstandingRetest === 'No' && input.reapplicationRequired !== 'Yes') &&
+        (!base || latestClearance > base) &&
+        (!laterGate || latestClearance > laterGate) &&
+        (!dob || latestClearance > licensingAnniversary(dob, 16))) {
+      fields.add('trafficClassification');
+      if (input.trafficClassification === 'alcohol_related') fields.add('nonalcoholicTrafficHistory');
+      if (input.nonalcoholicTrafficHistory === 'Yes') fields.add('nonalcoholicTrafficDate');
+    }
   }
   if (requiresGDLHistory(input) && input.alcoholHistory === 'Yes') fields.add('alcoholDate');
   const permitProgressApplies = requiresPermitProgress(input);
@@ -550,4 +633,4 @@ function getApplicableFields(input = {}) {
   return [...fields];
 }
 
-module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, parsePermitLossPeriods, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly };
+module.exports = { validateApplicantInput, getApplicableFields, requiresGDLHistory, requiresPermitProgress, parseApplicantDate: toDate, parsePermitLossPeriods, applyLossEvidence, hasIndependentExamOrder, hasSeparateReapplicationRetest, higherCredentialOrderOnly };

@@ -1,5 +1,11 @@
 # Missouri GDL Calculator RC1 development plan
 
+## Final Phase 2.5 policy reconciliation
+
+The owner resolved all ten remaining decisions on permit continuity, independent orders, the adjusted early graduation deadline and record lookbacks. See the [decision register](ELIGIBILITY_DECISIONS.md#final-phase-2-decisions) and [accuracy audit and fixture matrix](PHASE_2_ACCURACY_REPORT.md).
+
+The continuation branch remains separate from the public P06 checkpoint. Candidate acceptance requires the full regression and browser workflow, privacy review and separate owner authorization to publish. Phase 3 and production release remain separately gated.
+
 ## Handoff checkpoint
 Full RC7.2 unchanged; original 66 tests are baseline regression coverage. See audit report for 20 grouped findings and six unresolved policy questions. Baseline evidence includes 34,320 generated combinations and 179,712 independent arithmetic comparisons, not legal signoff. This import is not a new release or Phase 1 completion.
 
@@ -78,6 +84,21 @@ Four sections: applicant, credential, privilege, driving record; inline dependen
 - Run the three-zone regression, private checks, generated audit, reproducible build and Chromium checks. Verify HTTPS against the exact tested build and exercise the integrated P06 sequences against the live endpoint before continuing work on a separate branch.
 - All 205 automated regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. Branch CI verifies the reproducible artifact and the expanded Chromium journeys.
 - Preserve P04-11, the P04 restoration and resumption boundaries, P05-06, the P06 adjusted-deadline boundary, P07 and P08. Production acceptance and the major visual redesign remain separate.
+
+### P06 preview publication and P07 continuation
+
+- Published PR #4 from authorized source `dfb1c87501de1eb6994f6fd17a3ebe9e21c1efd2`. The public preview serves merge `e3027c47a9ad9de6a4e5cea4c7c9ceb9ef32e521` and returned HTTP 200. Both the deployed response and local artifact reconstruction matched SHA-256 `da8c0eda028a2acc54087fbbc9c460067305853b5fbf6bd2dcd80452b9b90b5a`. Live Chromium and Pages verification passed. [Main workflow](https://github.com/djhile/missouri-gdl-calculator/actions/runs/48680425681)
+- Preserved `rc1-preview-before-p06` at `36b7d7ae1392f5200521e43e74e6c23b63990a68`. Started P07 from the verified merge on `phase-2-5-p07-continuation`. This branch has separate publication scope.
+- P07 adds shared record normalization, scoped evidence errors, independent age-21 fallback, and a record guidance update. Missing-date fixtures now assert affected transaction review alongside independent permit outcomes. Keep P07-04, P07-07, P07-13 and the earlier unresolved boundaries open.
+- All 217 regressions passed locally in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. The continuation workflow verifies reproducibility, record edits, cancellation and shared presentation in Chromium.
+- Follow-up omitted GDL record questions once verified Full credential or renewal evidence, or projected reinstatement at age 21 or later, supports an independent transaction. All 218 regressions passed in the three zones and all seven private checks passed.
+
+### Phase 2.5 continuation — P08 licensing anniversary
+
+- Started from verified continuation head `3c5b793` on `phase-2-5-p07-continuation`, draft PR #5. Implemented the five owner-confirmed P08 decisions in one licensing anniversary helper shared by roadmap calculation, age display, questionnaire, validation and early graduation. The separate exam year and calendar-month functions retain their established behavior.
+- Added independently dated February 29, March 1, age-15, age-16, age-18, age-21 and century cases, along with P06 sequencing and shared browser boundary checks. Expanded the scenario audit with additional leap-birth dates.
+- All 228 automated regressions passed in America/Chicago, UTC and America/Los_Angeles. All seven private exact reapplication checks passed. Continuation CI checks the reproducible build, shared birthday displays and cross-view edits in Chromium.
+- Preserve P04-11, P04 restoration/resumption, P05-06, the adjusted P06 deadline, P07-04, P07-07 and P07-13. The authorized public preview remains the P06 merge.
 
 ## Phase 4 — independent verification
 Independently reviewed DOR fixtures, boundary/negative/mutation/combination tests, source-bundle parity, time-zone coverage, real browser interactions, policy signoff. Do not mistake test counts for legal approval.

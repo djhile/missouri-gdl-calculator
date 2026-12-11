@@ -37,17 +37,17 @@ test('ageAt counts a birthday only when the date has arrived', () => {
 
 test('reapplication scenario baseline: Intermediate follows six-month traffic lookback; age-21 full route is projected', () => {
   const result = buildRoadmap(baseInput({
-    dob: d('2006-06-21'),
+    dob: d('2006-06-23'),
     asof: d('2026-11-05'),
     credential: 'Nondriver ID',
-    credentialExpiry: d('2029-07-15'),
+    credentialExpiry: d('2029-07-17'),
     priorCredentialType: 'Intermediate License',
     priorLicenseExpiry: d('2029-10-05'),
-    trafficDate: d('2026-09-11')
+    trafficDate: d('2026-09-13')
   }));
-  assert.equal(iso(result.intermediate.date), '2027-03-12');
+  assert.equal(iso(result.intermediate.date), '2027-03-14');
   assert.equal(result.intermediate.state, 'future');
-  assert.equal(iso(result.full.date), '2027-06-21');
+  assert.equal(iso(result.full.date), '2027-06-23');
   assert.equal(result.full.state, 'future');
 });
 
@@ -97,7 +97,7 @@ test('baseline full-license calculation does not treat age 18 as clearing an act
 
 // Explicit owner-confirmed boundary: eligibility starts the day after the calendar anniversary.
 test('lookback eligibility adds exactly one calendar day, including month-end and leap-year cases', () => {
-  assert.equal(iso(lookbackEligibilityDate(d('2026-09-11'),6)), '2027-03-12');
+  assert.equal(iso(lookbackEligibilityDate(d('2026-09-13'),6)), '2027-03-14');
   assert.equal(iso(lookbackEligibilityDate(d('2026-11-02'),12)), '2027-11-03');
   assert.equal(iso(lookbackEligibilityDate(d('2024-02-29'),12)), '2025-03-01');
   assert.equal(iso(lookbackEligibilityDate(d('2026-08-31'),6)), '2027-03-01');

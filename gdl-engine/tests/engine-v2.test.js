@@ -18,20 +18,22 @@ test('v2 refuses to calculate when applicable required answers are missing', () 
 
 test('point-assessed traffic conviction applies the six-month and twelve-month lookbacks', () => {
   const result = buildEligibility(valid({
-    credentialExpiry: d('2027-05-01'), trafficHistory: 'Yes', trafficDate: d('2026-09-11')
+    credentialExpiry: d('2027-05-01'), trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: d('2026-09-13')
   }));
   assert.equal(result.canCalculate, true);
   assert.equal(result.calculationFacts.trafficPointLookbackApplied, true);
-  assert.equal(result.intermediate.date.toISOString().slice(0,10), '2027-03-12');
+  assert.equal(result.intermediate.date.toISOString().slice(0,10), '2027-03-14');
   assert.equal(result.full.dateISO, '2027-12-02'); // Jan 1 minus 30 days, after the traffic anniversary.
   assert.equal(result.full.graduation.prerequisite, 'intermediate_issuance');
 });
 
 test('point-assessed traffic conviction requires a date but no separate point confirmation', () => {
   const result = buildEligibility(valid({ trafficHistory: 'Yes' }));
-  assert.equal(result.canCalculate, false);
-  assert.ok(result.validation.errors.some(e => e.field === 'trafficDate'));
-  const complete = buildEligibility(valid({ trafficHistory: 'Yes', trafficDate: d('2026-09-11') }));
+  assert.equal(result.canCalculate, true);
+  assert.equal(result.permit.state, 'current');
+  assert.equal(result.intermediate.state, 'blocked');
+  assert.ok(result.validation.recordErrors.some(e => e.field === 'trafficDate'));
+  const complete = buildEligibility(valid({ trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: d('2026-09-13') }));
   assert.equal(complete.canCalculate, true);
 });
 
@@ -46,16 +48,16 @@ test('valid v2 result includes structured stages, provenance, and notices', () =
 
 test('v2 preserves reapplication scenario with DOR-confirmed points and age-21 full-license path', () => {
   const result = buildEligibility({
-    dob: d('2006-06-21'), asof: d('2026-12-08'),
-    credential: 'Nondriver ID', credentialIssue: d('2026-07-15'), credentialExpiry: d('2031-07-15'),
+    dob: d('2006-06-23'), asof: d('2026-12-08'),
+    credential: 'Nondriver ID', credentialIssue: d('2026-07-17'), credentialExpiry: d('2031-07-17'),
     priorHeld: 'Yes', priorCredentialType: 'Full License',
-    priorCredentialIssue: d('2025-07-10'), priorLicenseExpiry: d('2027-06-21'),
-    status: 'none', trafficHistory: 'Yes', trafficDate: d('2026-09-11'),
+    priorCredentialIssue: d('2025-07-11'), priorLicenseExpiry: d('2027-06-23'),
+    status: 'none', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: d('2026-09-13'),
     alcoholHistory: 'No'
   });
   assert.equal(result.canCalculate, true);
-  assert.equal(result.intermediate.date.toISOString().slice(0,10), '2027-03-12');
-  assert.equal(result.full.date.toISOString().slice(0,10), '2027-06-21');
+  assert.equal(result.intermediate.date.toISOString().slice(0,10), '2027-03-14');
+  assert.equal(result.full.date.toISOString().slice(0,10), '2027-06-23');
 });
 
 
@@ -87,11 +89,11 @@ test('v2 preserves nonchemical revocation reinstatement and alcohol lookback seq
 
 test('structured Intermediate checklist identifies the controlling point-lookback date', () => {
   const result = buildEligibility(valid({
-    credentialExpiry: d('2027-05-01'), trafficHistory: 'Yes', trafficDate: d('2026-09-11')
+    credentialExpiry: d('2027-05-01'), trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: d('2026-09-13')
   }));
   const traffic = result.intermediate.requirements.find(r => r.id === 'INTERMEDIATE-TRAFFIC-LOOKBACK');
   assert.equal(traffic.status, 'met');
-  assert.equal(traffic.dueDate.toISOString().slice(0,10), '2027-03-12');
+  assert.equal(traffic.dueDate.toISOString().slice(0,10), '2027-03-14');
   assert.equal(traffic.isControlling, true);
   assert.ok(traffic.sourceRuleIds.includes('GDL-INTERMEDIATE-TRAFFIC-6'));
 });
@@ -107,7 +109,7 @@ test('completed permit holding period and supervised hours are individually mark
 test('a future stage date can satisfy a lookback before that stage is reached', () => {
   const result = buildEligibility(valid({
     dob: d('2011-06-01'), credentialIssue: d('2026-06-01'),
-    trafficHistory: 'Yes', trafficDate: d('2026-06-01')
+    trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: d('2026-06-01')
   }));
   const traffic = result.intermediate.requirements.find(r => r.id === 'INTERMEDIATE-TRAFFIC-LOOKBACK');
   assert.equal(traffic.status, 'met');

@@ -1,5 +1,21 @@
 # Changelog
 
+## RC1 Phase 2.5 final policy reconciliation
+
+- Require qualifying permit reissuance when day 182 falls during ordinary expiration. Resume interrupted credit on actual restoration day for an existing permit or the day after mandatory new issuance.
+- Separate an independent DOR examination order, its disposition and accepted component dates from credential validity and mandatory reapplication. Preserve confirmed ordinary renewal and credential-return exemptions.
+- Allow qualified direct early graduation through the adjusted renewal deadline. Keep the five-business-day driving validity extension separate.
+- Use the latest qualifying alcohol action across one or more incidents, the DOR-recognized effective restricted-privilege date and the separate nonalcoholic Intermediate traffic gate.
+- Added independently calculated scenarios A–K and the [policy-to-test accuracy report](PHASE_2_ACCURACY_REPORT.md).
+
+## RC1 Phase 2.5 P08 continuation
+
+- Resolved P08. Use February 29 in leap years and March 1 in non-leap years for licensing age. Align displayed age, credential chronology, eligibility thresholds, questionnaire applicability and early graduation. Preserve ordinary date arithmetic and reported expiry.
+
+## RC1 Phase 2.5 P07 continuation
+
+- Implemented ten confirmed P07 decisions for applicable record events and controlling dates. Withhold unsupported issuance dates while preserving independent permit, renewal, return and age-21 outcomes. Added optional Intermediate classification evidence and updated the shared record guidance.
+
 ## RC1 Phase 2 development preview
 
 - Implemented the confirmed P06 early Full graduation paths, an explicit ordered prerequisite sequence, and review at the unresolved adjusted-deadline boundary. Kept independent renewal, disposition, and age-based options available.

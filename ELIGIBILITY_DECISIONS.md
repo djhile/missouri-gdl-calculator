@@ -49,7 +49,7 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 
 **P05-08 resolved by project-owner confirmation.** Require definitive answers for applicable credential validity and reapplication questions. Missing or conflicting information withholds the affected calculation and leaves independently established results available. A printed expiration date or an unanswered question does not establish validity or an active loss. Show neutral status when validity remains unconfirmed and direct applicants to DOR.
 
-**P05-06 scope confirmed by the project owner.** Independent DOR examination orders are in scope. Track each reported order's reason, transaction, credential, applicable components, and result evidence separately from credential validity and mandatory reapplication. Sections [302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) and [302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291) provide statutory context. They do not establish a blanket GDL reset in the calculator. Detailed transaction-specific treatment remains in review.
+**P05-06 scope confirmed by the project owner.** Independent DOR examination orders are in scope. Track each reported order's reason, transaction, credential, applicable components, and result evidence separately from credential validity and mandatory reapplication. Sections [302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) and [302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291) provide statutory context. They do not establish a blanket GDL reset in the calculator. The final transaction-specific decisions appear below.
 
 ## P06 resolved within the confirmed scope
 
@@ -68,15 +68,53 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 
 Nine operational decisions are project-owner confirmations. The early window includes the date 30 calendar days before age 18 and ends the day before the birthday. The following public sources provide statutory and administrative context. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [DOR GDL FAQs](https://dor.mo.gov/faq/driver-license/graduated-driver-license-law.html) · [DOR temporary credential guidance](https://dor.mo.gov/faq/driver-license/new-look.html) · [12 CSR 10-24.190](https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c10-24.pdf#page=10)
 
-## Pending DOR review
+## P07 substantially resolved by project-owner confirmation
 
-| Decision | Question to confirm |
+| Decision | Applied rule |
 |---|---|
-| P04-11 | Can a minor graduate directly if day 182 occurs during expiration and the permit has not been reissued? |
-| P04 restoration and resumption | Does reinstatement day count, and when does credit resume if a required new permit is issued later? Hold the traditional date only when the open boundary could change it. |
-| P05-06 | Transaction-specific treatment of independent orders, including when an order affects renewal, credential return, or new issuance. Evaluate only confirmed outcomes and retain review for the order's affected transaction. |
-| P06 adjusted-deadline boundary | Does direct graduation with an expired Intermediate extend beyond 184 literal calendar days when the adjusted working-day renewal deadline remains open? Preserve the separately supported age-18 path. |
-| P07 | Which alcohol event date controls each stage when the record contains multiple applicable events? |
-| P08 | Which non-leap-year eligibility date applies to a February 29 birthday? |
+| P07-01 | Use the established effective date of an applicable administrative alcohol suspension or revocation. Arrest, notice and hearing dates supply no substitute. |
+| P07-02 | Use the effective date of a qualifying chemical refusal revocation. Keep mandatory testing separate. |
+| P07-03 | Use the conviction date of a confirmed qualifying alcohol- or drug-impaired conviction. |
+| P07-05 | For independent qualifying contacts, use the most recent controlling date. Apply a single twelve-month lookback. |
+| P07-06 | Evaluate full reinstatement independently. Reinstatement adds no new alcohol lookback. |
+| P07-08 | Include confirmed qualifying drug-impaired convictions and implied-consent refusals. |
+| P07-09 | Include other alcohol-related offenses only with confirmed applicability. |
+| P07-10 | Exclude DOR-confirmed removed or inapplicable actions individually. Keep other established qualifying actions. |
+| P07-11 | A qualifying restricted privilege in lieu of suspension remains a contact. Use a DOR-confirmed date and review any current restriction separately. |
+| P07-12 | Use the latest established controlling alcohol date and overall point-assessed conviction date. Use a separately established nonalcoholic date when it applies to Intermediate issuance. |
+
+These operational decisions come from the project owner. Clearance is the day after the full calendar-month anniversary. Official references provide statutory and administrative context. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [§302.525](https://revisor.mo.gov/main/OneSection.aspx?section=302.525) · [§302.505](https://revisor.mo.gov/main/OneSection.aspx?section=302.505) · [§302.574](https://revisor.mo.gov/main/OneSection.aspx?section=302.574) · [§302.302](https://revisor.mo.gov/main/OneSection.aspx?section=302.302) · [DOR alcohol enforcement guidance](https://dor.mo.gov/driver-license/revocation-reinstatement/dwi.html)
+
+## P08 resolved by project-owner confirmation
+
+| Decision | Licensing anniversary for February 29 births |
+|---|---|
+| P08-01 | Minimum permit age follows the 15th licensing anniversary. A February 29, 2012 birth reaches age 15 on March 1, 2027. |
+| P08-02 | The 18th anniversary controls adult licensing and permit-stage exemptions. For that birth date, age 18 begins March 1, 2030. |
+| P08-03 | The early Full graduation window begins 30 calendar days before the confirmed 18th anniversary and ends the day before it. In the example it runs January 30 through February 28, 2030. |
+| P08-04 | The age-21 exemption starts on the 21st licensing anniversary. A February 29, 2008 birth reaches it on March 1, 2029. Independent licensing requirements still apply. |
+| P08-05 | Use February 29 in leap years and March 1 otherwise. Keep the recorded date of birth and ordinary birthday calculations. |
+
+The March 1 convention is the project owner's operational confirmation. Reported expiration, exam anniversary arithmetic, holding, extensions, deadlines and calendar-month lookbacks remain governed by their own rules. [§302.130](https://revisor.mo.gov/main/OneSection.aspx?section=302.130) · [§302.171](https://revisor.mo.gov/main/OneSection.aspx?section=302.171) · [§302.177](https://revisor.mo.gov/main/OneSection.aspx?section=302.177) · [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178)
+
+## Final Phase 2 decisions
+
+The project owner confirmed all ten decisions below. P01 through P08 are resolved within the confirmed project scope. The public sources in the rule catalog provide statutory, regulatory and published DOR context. The transaction details in this table are attributed to the owner's reconciliation.
+
+| Decision | Confirmed rule |
+|---|---|
+| P04-11 | Require a subsequent qualifying permit when day 182 falls during ordinary expiration. Preserve elapsed credit and the direct-graduation exception for holding completed before expiration. Projected issuance leaves the prerequisite outstanding. |
+| P04-R1 | Count the day an existing qualifying permit is actually restored. Exclude loss days before restoration and the union of overlapping losses. |
+| P04-R2 | After mandatory new permit issuance, resume on the following day. Preserve prior days and training. Exclude loss, the post-restoration issuance gap and the issuance day. |
+| P05-06A | Preserve ordinary renewal when DOR expressly confirms that transaction despite independent exams. Require DOR acceptance of all applicable components. |
+| P05-06B | Preserve credential return when DOR confirms returnability with independent exams after actual full reinstatement. Apply separate mandatory reapplication triggers when established. |
+| P05-06C | Preserve independently established validity while an order is pending. Apply effective DOR disposition and confirm status when a deadline passes without a known disposition. |
+| P06-11 | Allow direct early graduation through the adjusted renewal deadline, inclusive. Keep printed expiration, driving validity and examination thresholds separate. |
+| P07-04 | Use the latest applicable controlling date across independently qualifying actions, including actions arising from the same incident. |
+| P07-07 | Use nonalcoholic point-assessed convictions for Intermediate. Use all applicable point-assessed convictions for Full. Keep alcohol enforcement contacts separate. |
+| P07-13 | Use the DOR-recognized effective date of the qualifying administrative action when restricted privilege replaces ordinary suspension. Keep restricted privilege separate from full reinstatement. |
+
+Review remains for applicant-specific missing or conflicting evidence, an unclear controlling DOR disposition, and unconfirmed processing precedence where separate permit and Intermediate transactions could fall on the same day.
+
 
 See the [historical RC7.2 audit](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for the original questions. P05 still governs unresolved document and examination obligations after actual reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.

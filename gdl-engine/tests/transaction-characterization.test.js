@@ -64,6 +64,7 @@ test('earliest credential and earliest Full License are distinct after confirmed
     chemicalRefusal: 'No',
     restoreDate: '2027-01-05',
     trafficHistory: 'Yes',
+    trafficClassification: 'nonalcoholic',
     trafficDate: '2026-11-12'
   });
   assert.equal(result.canCalculate, true);

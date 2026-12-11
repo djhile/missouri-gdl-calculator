@@ -9,7 +9,7 @@ const base = {
   outstandingRetest: 'No', ordinaryRenewalConfirmed: 'Yes',
   trafficHistory: 'No', alcoholHistory: 'No'
 };
-const traffic = { trafficHistory: 'Yes', trafficDate: '2026-10-10' };
+const traffic = { trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-10-10' };
 const alcohol = { alcoholHistory: 'Yes', alcoholDate: '2026-09-20' };
 const suspension = { actualReinstatementDate: '2026-12-05', reinstatementFrom: 'suspension' };
 const chemical = { activeLoss: 'Yes', lossStatus: 'revoked', chemicalRefusal: 'Yes', restoreDate: '2026-12-09' };
@@ -103,18 +103,18 @@ test('P05: missing post-reinstatement examination or document facts stay in revi
 });
 
 test('P02: confirmed voluntary ID reapplication preserves the established permit history', () => {
-  const input = { ...id, dob: '2006-06-21', priorCredentialType: 'Full License',
-    priorCredentialIssue: '2025-07-10', priorLicenseExpiry: '2027-06-21',
-    nondriverIdDuringLoss: 'No', trafficHistory: 'Yes', trafficDate: '2026-09-11' };
+  const input = { ...id, dob: '2006-06-23', priorCredentialType: 'Full License',
+    priorCredentialIssue: '2025-07-11', priorLicenseExpiry: '2027-06-23',
+    nondriverIdDuringLoss: 'No', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-09-13' };
   const noHistory = calculate(input);
-  assert.equal(noHistory.intermediate.dateISO, '2027-03-12');
+  assert.equal(noHistory.intermediate.dateISO, '2027-03-14');
   assert.equal(noHistory.intermediate.requirements.some(item => item.id === 'INTERMEDIATE-PRIOR-PERMIT'), false);
   const result = calculate({ ...input, permitCompletion: 'Yes' });
   assert.equal(result.transactions.reapplication.surrenderNondriverId, true);
   assert.equal(result.permit.dateISO, '2026-12-08');
-  assert.equal(result.intermediate.dateISO, '2027-03-12');
+  assert.equal(result.intermediate.dateISO, '2027-03-14');
   assert.equal(result.intermediate.requirements.find(item => item.id === 'INTERMEDIATE-PRIOR-PERMIT').status, 'met');
-  assert.equal(result.full.dateISO, '2027-06-21');
+  assert.equal(result.full.dateISO, '2027-06-23');
 });
 
 test('privilege answers require applicable follow-ups and ignore obsolete loss details', () => {

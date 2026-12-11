@@ -11,7 +11,7 @@ const validBase = overrides => ({
   alcoholHistory: 'No',
   ...overrides
 });
-const codes = result => result.errors.map(error => `${error.field}:${error.code}`);
+const codes = result => [...result.errors, ...result.recordErrors].map(error => `${error.field}:${error.code}`);
 
 test('valid no-credential active applicant passes with non-applicable credential dates omitted', () => {
   const result = validateApplicantInput(validBase());
@@ -97,7 +97,7 @@ test('Nondriver ID with prior permit history also requires supervised-hour answe
 test('point-assessed traffic conviction requires only its most recent conviction date', () => {
   const missingDate = validateApplicantInput(validBase({ trafficHistory: 'Yes' }));
   assert.ok(codes(missingDate).includes('trafficDate:required'));
-  const complete = validateApplicantInput(validBase({ trafficHistory: 'Yes', trafficDate: '2026-06-01' }));
+  const complete = validateApplicantInput(validBase({ trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-06-01' }));
   assert.equal(complete.valid, true, JSON.stringify(complete.errors));
   assert.equal(complete.applicableFields.includes('trafficPointsAssessed'), false);
 });

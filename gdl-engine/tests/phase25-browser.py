@@ -1,4 +1,5 @@
 """Synthetic Phase 2.5 journeys using questionnaire controls and displayed results."""
+from datetime import datetime, timezone
 from pathlib import Path
 import os
 from playwright.sync_api import expect, sync_playwright
@@ -35,7 +36,8 @@ with sync_playwright() as playwright:
         page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
 
     def start(dob='2007-01-15', events=False, loss=None, restore='2026-12-09',
-              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-11'):
+              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-13',
+              alcohol='2026-09-21', record_details=None):
         page.locator('#resetBtn').click()
         fill('dob', dob)
         if not page.locator('#asof').is_visible():
@@ -44,12 +46,17 @@ with sync_playwright() as playwright:
         next_step()
         if page.locator('[data-step="record"]').is_visible():
             for field in ('trafficHistory', 'alcoholHistory'):
-                reported = events and (events != 'traffic' or field == 'trafficHistory')
+                reported = events is True or (events == 'traffic' and field == 'trafficHistory') or (
+                    events == 'alcohol' and field == 'alcoholHistory')
                 page.locator(f'[data-history="{field}"][data-value="{"Yes" if reported else "No"}"]').click()
-            if events:
+            if events is True or events == 'traffic':
                 fill('traffic', traffic)
-            if events and events != 'traffic':
-                fill('alcohol', '2026-09-21')
+            if events is True or events == 'alcohol':
+                fill('alcohol', alcohol)
+            if record_details:
+                record_details()
+            elif page.locator('#trafficClassification').is_visible():
+                select('trafficClassification', 'nonalcoholic')
             next_step()
         # The first answer is followed by the applicable controls on the same step.
         page.locator(f'[data-active-loss="{"Yes" if loss else "No"}"]').click()
@@ -126,6 +133,9 @@ with sync_playwright() as playwright:
         expect(page.locator('#eligibilityTimeline')).to_contain_text('Eligible to renew')
         expect(page.locator('#calendarEvents')).to_contain_text('Eligible to renew')
         printed('Renew ' + kind)
+        if kind == 'Full License':
+            expect(page.locator('[data-overview-edit="trafficHistory"]')).to_have_count(0)
+            expect(page.locator('[data-overview-edit="alcoholHistory"]')).to_have_count(0)
 
     for loss_type in ('suspended', 'revoked'):
         start(events=True, loss=loss_type, chemical=loss_type == 'revoked')
@@ -186,7 +196,7 @@ with sync_playwright() as playwright:
         select('outstandingRetest', 'No')
 
     start(events=True, loss='suspended')
-    credential('Nondriver ID', '2026-07-15', '2029-07-15', details=former_during_loss)
+    credential('Nondriver ID', '2026-07-17', '2029-07-17', details=former_during_loss)
     next_action('Recover Intermediate License')
     expect(page.locator('#dashboardExplanation')).to_contain_text('Surrender the Nondriver ID')
 
@@ -229,14 +239,14 @@ with sync_playwright() as playwright:
     def confirmed_prior_full():
         page.locator('#priorHeld + .simple-choice button').filter(has_text='Yes').click()
         select('priorCredentialType', 'Full License')
-        fill('priorCredentialIssue', '2025-07-10')
-        fill('priorLicenseExpiry', '2027-06-21')
+        fill('priorCredentialIssue', '2025-07-11')
+        fill('priorLicenseExpiry', '2027-06-23')
         expect(page.locator('#permitCompletion')).to_be_hidden()
 
-    start(dob='2006-06-21', events='traffic')
-    credential('Nondriver ID', '2026-07-15', '2029-07-15', details=confirmed_prior_full)
-    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
-    expect(page.locator('#fullMilestoneCard')).to_contain_text('June 21, 2027')
+    start(dob='2006-06-23', events='traffic')
+    credential('Nondriver ID', '2026-07-17', '2029-07-17', details=confirmed_prior_full)
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 14, 2027')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('June 23, 2027')
 
     start(dob='2008-02-01', events='traffic')
     credential('None')
@@ -244,12 +254,12 @@ with sync_playwright() as playwright:
     expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional supervised practice')
     intermediate_row = page.locator('#eligibilityTimeline .stage-event').filter(
         has=page.get_by_role('button', name='Intermediate License — view requirements', exact=True))
-    expect(intermediate_row.locator('time')).to_have_attribute('datetime', '2027-03-12')
+    expect(intermediate_row.locator('time')).to_have_attribute('datetime', '2027-03-14')
     expect(page.locator('#calendarEvents')).to_contain_text('Intermediate License')
-    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 14, 2027')
     intermediate_row.get_by_role('button').click()
     expect(page.get_by_text('Exempt — Age 18+', exact=True).first).to_be_visible()
-    printed('March 12, 2027')
+    printed('March 14, 2027')
     printed('Optional supervised practice')
 
     start(dob='2008-02-01', events=True)
@@ -329,8 +339,10 @@ with sync_playwright() as playwright:
     change_periods.click()
     editor.get_by_label('Loss start date').fill('2026-07-01')
     editor.get_by_role('button', name='Apply loss periods').click()
-    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 1, 2027')
-    printed('Confirm the first countable day')
+    # July 1–September 14 excludes 76 days. November 28–30 excludes
+    # three more. The uninterrupted November 30 date moves to February 17.
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('February 17, 2027')
+    printed('February 17, 2027')
 
     start(dob='2009-01-07')
     credential('Instruction Permit', '2026-06-09', '2027-06-09', details=lambda: (
@@ -349,6 +361,106 @@ with sync_playwright() as playwright:
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Optional Intermediate renewal')
     expect(page.locator('#overviewChips')).to_contain_text('Expired')
     printed('Separate renewal is unnecessary')
+
+    start(events='alcohol', alcohol='2026-08-15')
+    credential('None')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('August 16, 2027')
+    expect(page.locator('#eligibilityTimeline')).to_contain_text('August 16, 2027')
+    expect(page.locator('#calendarEvents')).to_contain_text('Full License')
+    printed('August 16, 2027')
+    page.locator('#applicantOverview > summary').click()
+    edit_alcohol = page.locator('[data-overview-edit="alcohol"]')
+    edit_alcohol.click()
+    page.locator('.overview-item.is-editing input').press('Escape')
+    expect(edit_alcohol).to_be_focused()
+    edit_alcohol.click()
+    page.locator('.overview-item.is-editing input').fill('2026-08-16')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('August 17, 2027')
+    assert page.locator('#alcohol').input_value() == '2026-08-16'
+    page.locator('[data-overview-edit="alcoholHistory"]').click()
+    page.locator('.overview-item.is-editing select').select_option('No')
+    assert page.locator('#alcohol').input_value() == ''
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('December 8, 2026')
+
+    def flag_intermediate_classification():
+        select('trafficClassification', 'alcohol_related')
+        select('nonalcoholicTrafficHistory', 'Yes')
+
+    start(events='traffic', record_details=flag_intermediate_classification)
+    credential('None')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Additional information required')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 14, 2027')
+    page.locator('#applicantOverview > summary').click()
+    page.locator('[data-overview-edit="nonalcoholicTrafficDate"]').click()
+    page.locator('.overview-item.is-editing input').fill('2026-06-01')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 14, 2027')
+
+    def pending_existing_order():
+        select('credentialValidity', 'valid')
+        select('outstandingRetest', 'No')
+        page.locator('#independentExamEvidence > summary').click()
+        select('examOrderScope', 'existing_credential')
+        select('examOrderDisposition', 'pending')
+        select('examOrderVision', 'Yes')
+        fill('examOrderDeadline', '2026-12-07')
+
+    start()
+    credential('Intermediate License', details=pending_existing_order)
+    valid_status('Valid')
+    expect(page.locator('#dashboardExplanation')).to_contain_text('Independent DOR examination order outstanding')
+    printed('Confirm the current disposition with Missouri DOR')
+    page.locator('#applicantOverview > summary').click()
+    edit_order = page.locator('[data-overview-edit="examOrderDisposition"]')
+    edit_order.click()
+    page.locator('.overview-item.is-editing select').press('Escape')
+    expect(edit_order).to_be_focused()
+    valid_status('Valid')
+
+    page.clock.set_fixed_time(datetime(2027, 1, 12, 18, tzinfo=timezone.utc))
+    start(dob='2009-02-10', asof='2027-01-11')
+    credential('Intermediate License', '2025-11-01', '2026-07-10', details=lambda: (
+        select('outstandingRetest', 'No'), select('ordinaryRenewalConfirmed', 'Yes')))
+    next_action('Graduate to Full License')
+    expect(page.locator('#overviewChips')).to_contain_text('Expired')
+    printed('January 11, 2027')
+
+    page.clock.set_fixed_time(datetime(2030, 12, 10, 18, tzinfo=timezone.utc))
+    start(dob='2012-02-29', asof='2030-01-29')
+    credential('Intermediate License', '2028-02-29', '2030-05-21', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    expect(page.locator('#overviewChips')).to_contain_text('Age17 years')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('January 30, 2030')
+    expect(page.locator('#eligibilityTimeline time[datetime="2030-01-30"]').first).to_be_visible()
+    expect(page.locator('#calendarGrid button[data-date="2030-01-30"]')).to_be_visible()
+    page.get_by_role('switch', name='Focus Mode').check()
+    expect(page.locator('#fullMilestoneCard')).to_be_visible()
+    printed('January 30, 2030')
+    printed('February 29, 2012')
+    page.get_by_role('switch', name='Focus Mode').uncheck()
+
+    start(dob='2012-02-29', asof='2030-02-28')
+    credential('Instruction Permit', '2029-03-01', '2030-05-21', details=lambda: (
+        select('credentialValidity', 'valid'), select('outstandingRetest', 'No')))
+    expect(page.locator('#overviewChips')).to_contain_text('Age17 years')
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="hours40"]')).to_be_visible()
+    page.locator('[data-overview-edit="dob"]').click()
+    page.locator('.overview-item.is-editing input').fill('2012-02-28')
+    expect(page.locator('#overviewChips')).to_contain_text('Age18 years')
+    expect(page.locator('[data-overview-edit="hours40"]')).to_have_count(0)
+
+    start(dob='2008-02-29', asof='2029-02-28', events='alcohol', alcohol='2028-11-02')
+    credential('None')
+    expect(page.locator('#overviewChips')).to_contain_text('Age20 years')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('March 1, 2029')
+    page.locator('#applicantOverview > summary').click()
+    expect(page.locator('[data-overview-edit="alcoholHistory"]')).to_be_visible()
+    page.locator('[data-overview-edit="asof"]').click()
+    page.locator('.overview-item.is-editing input').fill('2029-03-01')
+    expect(page.locator('#overviewChips')).to_contain_text('Age21 years')
+    expect(page.locator('[data-overview-edit="alcoholHistory"]')).to_have_count(0)
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('March 1, 2029')
 
     for width in (360, 768, 1280):
         page.set_viewport_size({'width': width, 'height': 844})
@@ -369,10 +481,11 @@ with sync_playwright() as playwright:
 
     assert not errors, errors
     assert requests == ([URL] if URL else []), requests
-    if URL:
+    if URL or os.environ.get('GDL_TEST_HTML'):
         policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute('content')
         assert "connect-src 'none'" in policy and "form-action 'none'" in policy
         assert len(policy.split("'sha256-")) == 3
+    if URL:
         assert page.evaluate('Object.keys(localStorage).every(key => key === "gdl-theme")')
         assert page.evaluate('sessionStorage.length') == 0
     print('PASS: Phase 2.5 visible renewal, return, reapplication, status and responsive journeys.')

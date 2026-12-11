@@ -1,15 +1,17 @@
-const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
+const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependentExamOrder,
+  hasSeparateReapplicationRetest, higherCredentialOrderOnly } = require('./input-validation');
 
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
   'priorLicenseExpiry', 'restoreDate', 'actualReinstatementDate', 'trafficDate',
-  'alcoholDate', 'permitDate', 'originalPermitIssue', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
-  'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate'
+  'alcoholDate', 'nonalcoholicTrafficDate', 'permitDate', 'originalPermitIssue', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
+  'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate', 'permitExpectedReissueDate'
 ];
 
 function normalizeApplicantInput(answers) {
   const input = applyLossEvidence(answers);
-  input.hasIndependentExamOrder = hasIndependentExamOrder(answers);
+  input.hasIndependentExamOrder = hasIndependentExamOrder(input);
+  input.hasSeparateReapplicationRetest = hasSeparateReapplicationRetest(input);
   input.higherCredentialOrderOnly = higherCredentialOrderOnly(answers);
   if (input.credential === 'None') {
     input.credentialIssue = null;
@@ -25,8 +27,15 @@ function normalizeApplicantInput(answers) {
   }
   if (input.status === 'none') input.restoreDate = null;
   if (input.status !== 'revoked') input.chemicalRefusal = '';
-  if (input.trafficHistory === 'No') input.trafficDate = null;
-  if (input.alcoholHistory === 'No') input.alcoholDate = null;
+  if (input.trafficHistory === 'No') {
+    input.trafficDate = null;
+    input.nonalcoholicTrafficDate = null;
+    input.trafficClassificationReview = '';
+  }
+  if (input.alcoholHistory === 'No') {
+    input.alcoholDate = null;
+    input.alcoholEvents = [];
+  }
   if (input.credential !== 'Instruction Permit' && input.priorCredentialType !== 'Instruction Permit' &&
       !['accepted', 'training_only'].includes(input.permitHistoryBasis)) {
     input.permitDate = null;
@@ -110,6 +119,7 @@ function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
       latestIssueDate: isoDate(holding.issue),
       originalQualifyingIssueDate: holding.review && holding.reason === 'missing_original' ? null : isoDate(holding.original),
       printedExpirationDate: isoDate(holding.expiry),
+      expectedQualifyingReissueDate: isoDate(input.permitExpectedReissueDate),
       outOfStateCreditAccepted: holding.accepted ? true : null,
       holdingCompleted: holding.completed,
       earliestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.earliestDate),
@@ -126,9 +136,15 @@ function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
     },
     examinations: {
       reportedOutstandingRetest: yesNo(input.outstandingRetest),
+      separateReapplicationRetest: input.hasSeparateReapplicationRetest,
       discretionaryOrderReported: input.hasIndependentExamOrder ? true : yesNo(input.independentExaminationOrder),
-      orders: (input.examinationOrders || []).map(({ transaction, credentialType, reason, components }) =>
-        ({ transaction, credentialType, reason: reason.trim(), components: [...new Set(components)] })),
+      orders: (input.examinationOrders || []).map(order => ({
+        transaction: order.transaction, credentialType: order.credentialType, reason: order.reason.trim(),
+        components: [...new Set(order.components)], transactionConfirmed: order.transactionConfirmed === true,
+        deadline: isoDate(order.deadline), disposition: order.disposition || null,
+        acceptedOn: isoDate(order.acceptedOn),
+        acceptedDates: Object.fromEntries(order.components.map(name => [name, isoDate(order.acceptedDates?.[name])]))
+      })),
       higherCredentialOrderOnly: input.higherCredentialOrderOnly,
       written: { completedDate: isoDate(input.writtenExamCompletedDate), retestOn: isoDate(input.writtenExamRetestOn) },
       skills: { completedDate: isoDate(input.skillsExamCompletedDate), retestOn: isoDate(input.skillsExamRetestOn) }
