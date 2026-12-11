@@ -8,7 +8,7 @@ const base = {
   credentialExpiry: '2027-01-08', ordinaryRenewalConfirmed: 'Yes', outstandingRetest: 'No',
   trafficHistory: 'No', alcoholHistory: 'No'
 };
-const traffic = { trafficHistory: 'Yes', trafficDate: '2026-10-10' };
+const traffic = { trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-10-10' };
 const alcohol = { alcoholHistory: 'Yes', alcoholDate: '2026-09-20' };
 
 function calculate(overrides) {
@@ -112,16 +112,16 @@ test('P01: Intermediate renewal does not clear Full graduation lookbacks', () =>
 
 test('P01: confirmed Nondriver ID reapplication retains the synthetic regression milestones', () => {
   const { result, renewal } = calculate({
-    dob: '2006-06-21', credential: 'Nondriver ID', credentialIssue: '2026-07-15',
-    credentialExpiry: '2029-07-15', priorHeld: 'Yes', priorCredentialType: 'Full License',
-    priorCredentialIssue: '2025-07-10', priorLicenseExpiry: '2027-06-21',
-    permitCompletion: 'Yes', trafficHistory: 'Yes', trafficDate: '2026-09-11'
+    dob: '2006-06-23', credential: 'Nondriver ID', credentialIssue: '2026-07-17',
+    credentialExpiry: '2029-07-17', priorHeld: 'Yes', priorCredentialType: 'Full License',
+    priorCredentialIssue: '2025-07-11', priorLicenseExpiry: '2027-06-23',
+    permitCompletion: 'Yes', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-09-13'
   });
   assert.equal(renewal.state, 'review');
   assert.equal(renewal.dateISO, null);
   assert.equal(result.calculationFacts.retestingRequired, true);
   assert.equal(result.permit.dateISO, '2026-12-08');
   assert.equal(result.intermediate.state, 'future');
-  assert.equal(result.intermediate.dateISO, '2027-03-12');
-  assert.equal(result.full.dateISO, '2027-06-21');
+  assert.equal(result.intermediate.dateISO, '2027-03-14');
+  assert.equal(result.full.dateISO, '2027-06-23');
 });

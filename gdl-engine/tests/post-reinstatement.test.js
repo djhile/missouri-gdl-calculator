@@ -9,7 +9,7 @@ const base = {
   reinstatementFrom: 'nonchemical_revocation', permitCompletion: 'Yes',
   trafficHistory: 'No', alcoholHistory: 'No'
 };
-const record = { trafficHistory: 'Yes', trafficDate: '2026-09-09' };
+const record = { trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-09-09' };
 
 function calculate(overrides = {}) {
   const result = buildEligibility({ ...base, ...overrides });

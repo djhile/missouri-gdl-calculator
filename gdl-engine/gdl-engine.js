@@ -163,19 +163,21 @@ function permitLossBounds(input, revocation, original) {
   if (input.permitActualLossStart && actual > original) {
     periods.push({ startDate: input.permitActualLossStart, restorationDate: actual,
       reissueRequired: revocation.restored ? "Yes" : "No",
-      permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : null });
+      permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : input.permitExpectedReissueDate });
   }
   if (input.permitActiveLossStart && ["suspended", "revoked"].includes(input.status)) {
     periods.push({ startDate: input.permitActiveLossStart, restorationDate: input.restoreDate,
+      permitReissueDate: input.permitExpectedReissueDate,
       reissueRequired: revocation.active ? "Yes" : input.status === "revoked" && !input.chemicalRefusal ? "" : "No" });
   }
-  const intervals = periods.map(({ startDate, restorationDate, reissueRequired, permitReissueDate, type }) => ({
-    startDate,
-    earliestResume: restorationDate,
-    // These are bounds, not a choice of restoration or resumption rule.
-    latestResume: permitReissueDate ? addDays(permitReissueDate, 1)
-      : restorationDate && (reissueRequired === "No" || (!reissueRequired && type === "suspension")) ? addDays(restorationDate, 1) : null
-  })).sort((left, right) => left.startDate - right.startDate);
+  const intervals = periods.map(({ startDate, restorationDate, reissueRequired, permitReissueDate, type }) => {
+    // Restoration of the existing permit resumes credit on that day.
+    // Mandatory issuance resumes credit the day after issue. A missing
+    // issuance date leaves the upper bound open, even after reinstatement.
+    const resumed = reissueRequired === "Yes" && permitReissueDate ? addDays(permitReissueDate, 1)
+      : reissueRequired === "No" || (!reissueRequired && type === "suspension") ? restorationDate : null;
+    return { startDate, earliestResume: resumed || restorationDate, latestResume: resumed };
+  }).sort((left, right) => left.startDate - right.startDate);
   return {
     earliestDate: qualifyingHoldingDate(original, intervals, "earliestResume"),
     latestDate: qualifyingHoldingDate(original, intervals, "latestResume")
@@ -205,11 +207,13 @@ function permitHoldingEvidence(input, base, age15, stageCompleted, revocation) {
   const concurrentCreditUnconfirmed = input.credential === "Nondriver ID" && input.concurrentPermitValid !== "Yes" &&
     original && earliestDate && input.credentialIssue >= original && input.credentialIssue < earliestDate && (!expiry || input.credentialIssue <= expiry);
   const invalidDocument = input.credential === "Instruction Permit" && input.credentialValidity === "invalid" || concurrentCreditUnconfirmed;
-  const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !original || expiryGap || lossUnresolved || invalidDocument);
-  return { original, issue, expiry, date: exactDate, earliestDate, latestDate, accepted, hasHistory, review,
+  const reissueRequired = !stageCompleted && expiryGap;
+  const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !original || lossUnresolved || invalidDocument);
+  return { original, issue, expiry, date: exactDate, earliestDate, latestDate, accepted, hasHistory, review, reissueRequired,
     reason: input.permitEvidenceReview || !original ? "missing_original" : lossUnresolved ? "privilege_interruption"
-      : expiryGap ? "expiration_without_reissue" : invalidDocument ? "document_status" : interrupted && !exactDate ? "restoration_boundary" : null,
-    completed: stageCompleted || (!review && !!original && !!latestDate && latestDate <= input.asof) };
+      : expiryGap ? "expiration_requires_reissue" : invalidDocument ? "document_status" : interrupted && !exactDate ? "missing_resumption_evidence" : null,
+    completed: stageCompleted || (!review && !reissueRequired && !input.permitExpectedReissueDate &&
+      !!original && !!latestDate && latestDate <= input.asof) };
 }
 
 function buildRoadmap(input) {
@@ -266,8 +270,8 @@ function buildRoadmap(input) {
         ["suspension", "chemical_refusal"].includes(input.reinstatementFrom)));
   const nondriverLicenseReapplication = credential === "Nondriver ID" && !lossRelatedId &&
     ["Intermediate License", "Full License"].includes(priorCredentialType);
-  const reportedRetest = input.outstandingRetest === "Yes" && !input.hasIndependentExamOrder &&
-    input.independentExaminationOrder !== "Yes";
+  const reportedRetest = input.hasSeparateReapplicationRetest ??
+    (input.outstandingRetest === "Yes" && input.independentExaminationOrder !== "Yes");
   const retestingRequired = nonChemicalRevocation || historicalReapplication ||
     expiredBeyond184 || nondriverLicenseReapplication || reportedRetest;
   const reapplicationRequired = retestingRequired || input.reapplicationRequired === "Yes";
@@ -300,7 +304,9 @@ function buildRoadmap(input) {
   const adultIntermediateGate = maxDate(age18, intermediateRecordGate);
   const permitHolding = permitHoldingEvidence(input, base, age15, permitStageCompleted, revocation);
   const traditionalFloor = maxDate(age16, intermediateRecordGate);
-  const traditionalGate = maxDate(traditionalFloor, permitStageCompleted ? null : permitHolding.earliestDate);
+  const expectedPermit = input.permitExpectedReissueDate;
+  const traditionalGate = maxDate(traditionalFloor, permitStageCompleted ? null : permitHolding.earliestDate,
+    permitHolding.reissueRequired ? expectedPermit : null);
   const boundaryControls = !permitStageCompleted && (!permitHolding.latestDate ||
     permitHolding.latestDate > traditionalGate);
   // Training answers establish completion, not a date at which unfinished
@@ -311,6 +317,7 @@ function buildRoadmap(input) {
     traditionalIntermediate = { state: "review", date: null };
   } else if (!noReinstatementDate && traditionalGate < age18) {
     traditionalIntermediate = permitHolding.review || boundaryControls ? { state: "review", date: null }
+      : permitHolding.reissueRequired && !expectedPermit ? { state: "conditional", date: null }
       : !permitStageCompleted && !hoursKnownComplete
       ? { state: "conditional", date: null } : { state: "supported", date: traditionalGate };
   }
@@ -388,7 +395,12 @@ function buildRoadmap(input) {
       intermediate = futureOrNow("Intermediate License", traditionalIntermediate.date,
         "Earliest traditional issuance date after the applicable age, permit holding, training, traffic and alcohol requirements.");
       intermediate.issuancePath = "traditional";
-      if (permitHolding.expiry && (traditionalIntermediate.date > permitHolding.expiry ||
+      if (permitHolding.reissueRequired || expectedPermit) {
+        intermediate.permitReissueRequired = true;
+        intermediate.state = "conditional";
+        intermediate.reason = "Obtain the required qualifying permit before Intermediate issuance. The projection preserves applicable holding credit. Confirm the timing of the two transactions with Missouri DOR.";
+      }
+      if (!intermediate.permitReissueRequired && permitHolding.expiry && (traditionalIntermediate.date > permitHolding.expiry ||
           (input.intendedCredential === "Intermediate License" && input.intendedIssuanceDate > permitHolding.expiry))) {
         intermediate.directPermitGraduation = true;
         const application = maxDate(traditionalIntermediate.date,

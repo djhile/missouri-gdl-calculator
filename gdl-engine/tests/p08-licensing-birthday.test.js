@@ -91,7 +91,7 @@ test('P08 preserves ordered P06 issuance, return and reapplication in the correc
 
 test('P08 prospective adult Intermediate begins March 1 without changing traffic clearance', t => {
   use2030Clock(t);
-  const history = { trafficHistory: 'Yes', trafficDate: '2029-08-01', nonalcoholicTrafficDate: '2029-08-01' };
+  const history = { trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2029-08-01', nonalcoholicTrafficDate: '2029-08-01' };
   const before = calculate('2030-02-28', history);
   assert.equal(before.calculationFacts.ageAtCalculationBase, 17);
   assert.equal(isoDate(before.baseline.intTraffic), '2030-02-02');
@@ -103,7 +103,7 @@ test('P08 prospective adult Intermediate begins March 1 without changing traffic
 
 test('P08 age-21 exemption begins March 1 while later reinstatement still controls', t => {
   use2030Clock(t);
-  const history = { dob: '2008-02-29', trafficHistory: 'Yes', trafficDate: '2028-10-30',
+  const history = { dob: '2008-02-29', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2028-10-30',
     alcoholHistory: 'Yes', alcoholDate: '2028-11-02' };
   const before = calculate('2029-02-28', history);
   assert.equal(before.calculationFacts.ageAtCalculationBase, 20);

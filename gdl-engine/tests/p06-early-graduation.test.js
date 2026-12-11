@@ -57,18 +57,18 @@ test('P06 direct graduation from expired ordinarily renewable Intermediate inclu
   assert.equal(calculate({ credentialExpiry: '2026-12-04', ordinaryRenewalConfirmed: 'No' }).full.dateISO, '2027-01-07');
 });
 
-test('P06 adjusted renewal day stays in review while age 18 remains supported', () => {
+test('P06 direct graduation is available on the inclusive adjusted renewal day', () => {
   const result = calculate({ dob: '2008-12-30', asof: '2026-11-30', credentialIssue: '2025-11-01',
     credentialExpiry: '2026-05-29', ordinaryRenewalConfirmed: 'Yes' });
   // May 29 + 184 days is Sunday, November 29. P01 allows working-day renewal November 30.
   assert.equal(result.transactions.ordinaryRenewal.state, 'eligible');
-  assert.equal(result.transactions.earlyGraduation.state, 'review');
-  assert.equal(result.full.dateISO, '2026-12-30');
+  assert.equal(result.transactions.earlyGraduation.state, 'eligible');
+  assert.equal(result.full.dateISO, '2026-11-30');
 });
 
 test('P06 a later record gate can make prospective reapplication necessary if the license stays expired', () => {
   const result = calculate({ credentialIssue: '2025-11-01', credentialExpiry: '2026-06-07',
-    ordinaryRenewalConfirmed: 'Yes', trafficHistory: 'Yes', trafficDate: '2025-12-09' });
+    ordinaryRenewalConfirmed: 'Yes', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2025-12-09' });
   // Renewal is available Dec 8. Without renewal, retesting starts Dec 9.
   // Full traffic clears Dec 10, so the new Intermediate can precede Full.
   assert.equal(result.presentation.next.nextLabel, 'Renew Intermediate License');
@@ -108,7 +108,7 @@ test('P06 actual and projected Intermediate return remain distinct from issuance
   assert.equal(projected.full.sequence[0].status, 'pending');
   assert.equal(projected.applicantStatus.primary, 'Suspended');
   const blocked = calculate({ actualReinstatementDate: '2026-12-08', reinstatementFrom: 'suspension',
-    credentialValidity: 'withheld', trafficHistory: 'Yes', trafficDate: '2026-10-01' });
+    credentialValidity: 'withheld', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-10-01' });
   assert.equal(blocked.transactions.credentialReturn.dateISO, '2026-12-08');
   assert.equal(blocked.full.dateISO, '2027-10-02');
 });
@@ -128,11 +128,11 @@ test('P06 revocation and expired-beyond-deadline reapplication require actual is
 });
 
 test('P06 later traffic and alcohol clearance can control graduation independently of issuance', () => {
-  const result = calculate({ ...learner, trafficHistory: 'Yes', trafficDate: '2025-12-12',
+  const result = calculate({ ...learner, trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2025-12-12',
     alcoholHistory: 'Yes', alcoholDate: '2025-12-15' });
   assert.equal(result.intermediate.dateISO, '2026-12-16'); // alcohol anniversary plus one
   assert.equal(result.full.dateISO, '2026-12-16');
-  const traffic = calculate({ ...learner, trafficHistory: 'Yes', trafficDate: '2025-12-19' });
+  const traffic = calculate({ ...learner, trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2025-12-19' });
   assert.equal(traffic.intermediate.dateISO, '2026-12-08');
   assert.equal(traffic.full.dateISO, '2026-12-20');
 });

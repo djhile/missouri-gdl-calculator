@@ -1,5 +1,6 @@
 const { addDays, retestDeadline } = require('./gdl-engine');
-const { isoDate, examinationOrderAffects } = require('./applicant-facts');
+const { isoDate } = require('./applicant-facts');
+const { transactionExamGate } = require('./examination-results');
 const { parseApplicantDate } = require('./input-validation');
 
 const renewableLicenses = new Set(['Intermediate License', 'Full License']);
@@ -21,8 +22,7 @@ function evaluateOrdinaryRenewal(facts, nonChemicalRevocation) {
   };
 
   // A record-specific retest remains controlling even inside the date window.
-  if (nonChemicalRevocation ||
-      (examinations.reportedOutstandingRetest === true && examinations.discretionaryOrderReported !== true)) {
+  if (nonChemicalRevocation || examinations.separateReapplicationRetest) {
     return { ...candidate, state: 'reapplication_required', dateISO: null,
       reason: nonChemicalRevocation ? 'nonchemical_revocation_retest' : 'outstanding_retest',
       sourceRuleIds: nonChemicalRevocation
@@ -37,24 +37,25 @@ function evaluateOrdinaryRenewal(facts, nonChemicalRevocation) {
     return { ...candidate, state: 'blocked', dateISO: null, reason: 'active_loss',
       sourceRuleIds: [...timingRuleIds, 'GDL-NO-RENEWAL-DURING-ACTIVE-LOSS'] };
   }
-  if (examinationOrderAffects(examinations, 'ordinary_renewal', license.type)) {
-    return { ...candidate, state: 'review', dateISO: null, reason: 'discretionary_examination_order' };
-  }
   if (license !== credential || credential.invalidatedByRevocation || ['invalid', 'withheld'].includes(credential.reportedValidity)) {
     return { ...candidate, state: 'review', dateISO: null, reason: 'credential_or_privilege_requires_review' };
   }
   if (facts.asOfDate > deadline) {
     return { ...candidate, state: 'reapplication_required', dateISO: null, reason: 'renewal_deadline_passed' };
   }
+  const exam = transactionExamGate(examinations, 'ordinary_renewal', license.type);
+  if (exam?.reason) return { ...candidate, state: 'review', dateISO: null, reason: exam.reason };
   // The confirmation is specific to this license and ordinary renewal. A
   // printed expiration, elapsed suspension, or report of no retest cannot
   // independently establish whether DOR will renew, return, or reissue it.
-  if (credential.ordinaryRenewalConfirmed !== true || examinations.reportedOutstandingRetest !== false) {
+  if ((!exam?.dateISO && credential.ordinaryRenewalConfirmed !== true) ||
+      examinations.reportedOutstandingRetest !== false) {
     return { ...candidate, state: 'review', dateISO: null, reason: 'renewal_or_retest_status_unconfirmed' };
   }
   return {
     ...candidate, state: facts.asOfDate < opens ? 'future' : 'eligible',
-    dateISO: facts.asOfDate < opens ? opens : facts.asOfDate,
+    dateISO: [opens, facts.asOfDate, exam?.dateISO].filter(Boolean).sort().at(-1),
+    independentExaminationsAcceptedOn: exam?.dateISO,
     gdlLookbacks: 'not_applicable',
     sourceRuleIds: [...timingRuleIds, 'GDL-ORDINARY-RENEWAL-LOOKBACK-EXEMPTION']
   };

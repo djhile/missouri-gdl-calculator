@@ -1,15 +1,17 @@
-const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependentExamOrder, higherCredentialOrderOnly } = require('./input-validation');
+const { parseApplicantDate, requiresGDLHistory, applyLossEvidence, hasIndependentExamOrder,
+  hasSeparateReapplicationRetest, higherCredentialOrderOnly } = require('./input-validation');
 
 const dateFields = [
   'dob', 'asof', 'credentialIssue', 'credentialExpiry', 'priorCredentialIssue',
   'priorLicenseExpiry', 'restoreDate', 'actualReinstatementDate', 'trafficDate',
   'alcoholDate', 'nonalcoholicTrafficDate', 'permitDate', 'originalPermitIssue', 'writtenExamCompletedDate', 'skillsExamCompletedDate',
-  'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate'
+  'writtenExamRetestOn', 'skillsExamRetestOn', 'intendedIssuanceDate', 'permitExpectedReissueDate'
 ];
 
 function normalizeApplicantInput(answers) {
   const input = applyLossEvidence(answers);
   input.hasIndependentExamOrder = hasIndependentExamOrder(answers);
+  input.hasSeparateReapplicationRetest = hasSeparateReapplicationRetest(input);
   input.higherCredentialOrderOnly = higherCredentialOrderOnly(answers);
   if (input.credential === 'None') {
     input.credentialIssue = null;
@@ -117,6 +119,7 @@ function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
       latestIssueDate: isoDate(holding.issue),
       originalQualifyingIssueDate: holding.review && holding.reason === 'missing_original' ? null : isoDate(holding.original),
       printedExpirationDate: isoDate(holding.expiry),
+      expectedQualifyingReissueDate: isoDate(input.permitExpectedReissueDate),
       outOfStateCreditAccepted: holding.accepted ? true : null,
       holdingCompleted: holding.completed,
       earliestPossibleHoldingCompletion: holding.review ? null : isoDate(holding.earliestDate),
@@ -133,9 +136,14 @@ function buildApplicantFacts(input, effectiveExpiration, revocation, holding) {
     },
     examinations: {
       reportedOutstandingRetest: yesNo(input.outstandingRetest),
+      separateReapplicationRetest: input.hasSeparateReapplicationRetest,
       discretionaryOrderReported: input.hasIndependentExamOrder ? true : yesNo(input.independentExaminationOrder),
-      orders: (input.examinationOrders || []).map(({ transaction, credentialType, reason, components }) =>
-        ({ transaction, credentialType, reason: reason.trim(), components: [...new Set(components)] })),
+      orders: (input.examinationOrders || []).map(order => ({
+        transaction: order.transaction, credentialType: order.credentialType, reason: order.reason.trim(),
+        components: [...new Set(order.components)], transactionConfirmed: order.transactionConfirmed === true,
+        deadline: isoDate(order.deadline), disposition: order.disposition || null,
+        acceptedDates: Object.fromEntries(order.components.map(name => [name, isoDate(order.acceptedDates?.[name])]))
+      })),
       higherCredentialOrderOnly: input.higherCredentialOrderOnly,
       written: { completedDate: isoDate(input.writtenExamCompletedDate), retestOn: isoDate(input.writtenExamRetestOn) },
       skills: { completedDate: isoDate(input.skillsExamCompletedDate), retestOn: isoDate(input.skillsExamRetestOn) }

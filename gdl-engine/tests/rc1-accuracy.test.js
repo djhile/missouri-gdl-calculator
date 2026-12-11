@@ -4,11 +4,11 @@ const { buildEligibility } = require('../gdl-engine-v2');
 const { validateApplicantInput } = require('../input-validation');
 
 const base = {
-  dob: '2006-06-21', asof: '2026-12-08', credential: 'None', status: 'none',
+  dob: '2006-06-23', asof: '2026-12-08', credential: 'None', status: 'none',
   trafficHistory: 'No', alcoholHistory: 'No'
 };
 const full = {
-  credential: 'Full License', credentialIssue: '2025-07-10', credentialExpiry: '2026-06-05'
+  credential: 'Full License', credentialIssue: '2025-07-11', credentialExpiry: '2026-06-05'
 };
 const intermediate = {
   credential: 'Intermediate License', credentialIssue: '2024-07-03', credentialExpiry: '2026-12-05'
@@ -59,10 +59,10 @@ test('A05/A12: chronology rejects impossible issue dates and future record event
   const cases = [
     [{ ...full, credentialIssue: '2006-06-13' }, 'credentialIssue', 'before_birth'],
     [{ ...intermediate, credentialIssue: '2022-06-13' }, 'credentialIssue', 'before_minimum_age'],
-    [{ credential: 'Nondriver ID', credentialIssue: '2026-07-15', credentialExpiry: '2029-07-15',
-      priorHeld: 'Yes', priorCredentialType: 'Full License', priorCredentialIssue: '2026-07-16',
-      priorLicenseExpiry: '2027-06-21' }, 'priorCredentialIssue', 'after_nondriver_id'],
-    [{ status: 'suspended', restoreDate: '2027-01-01', trafficHistory: 'Yes', trafficDate: '2026-12-09' },
+    [{ credential: 'Nondriver ID', credentialIssue: '2026-07-17', credentialExpiry: '2029-07-17',
+      priorHeld: 'Yes', priorCredentialType: 'Full License', priorCredentialIssue: '2026-07-18',
+      priorLicenseExpiry: '2027-06-23' }, 'priorCredentialIssue', 'after_nondriver_id'],
+    [{ status: 'suspended', restoreDate: '2027-01-01', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-12-09' },
       'trafficDate', 'future_event_date']
   ];
   for (const [input, field, code] of cases) {
@@ -79,9 +79,9 @@ test('A07: a projected reinstatement today does not authorize issuance today', (
 });
 
 test('A08/A19: a held Full License has no new lookbacks or fabricated earlier dates', () => {
-  const result = calculate({ ...full, credentialExpiry: '2027-06-21', trafficHistory: 'Yes', trafficDate: '2026-09-11' });
+  const result = calculate({ ...full, credentialExpiry: '2027-06-23', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-09-13' });
   assert.equal(result.full.state, 'current');
-  assert.equal(result.full.dateISO, '2025-07-10');
+  assert.equal(result.full.dateISO, '2025-07-11');
   assert.equal(result.permit.dateISO, null);
   assert.equal(result.intermediate.dateISO, null);
   assert.equal(result.next, null);
@@ -90,7 +90,7 @@ test('A08/A19: a held Full License has no new lookbacks or fabricated earlier da
 
 test('A14: the fall DST transition does not add a day to a lookback countdown', () => {
   // Nov 1, 2025 + 12 months + 1 calendar day = Nov 2, 2026.
-  const result = calculate({ asof: '2026-10-31', trafficHistory: 'Yes', trafficDate: '2025-11-01' });
+  const result = calculate({ asof: '2026-10-31', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2025-11-01' });
   const gate = result.full.requirements.find(requirement => requirement.id === 'FULL-TRAFFIC-LOOKBACK');
   assert.equal(result.full.dateISO, '2026-11-02');
   assert.equal(gate.remaining, 2);
@@ -105,7 +105,7 @@ test('A11: an expired Intermediate cannot supply the pre-18 graduation window', 
 });
 
 test('A12: an older reported event is explained and does not hold up issuance', () => {
-  const result = calculate({ trafficHistory: 'Yes', trafficDate: '2025-12-01' });
+  const result = calculate({ trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2025-12-01' });
   assert.equal(result.full.state, 'eligible');
   assert.ok(result.notices.some(notice => notice.includes('outside the current 12-month')));
   assert.equal(result.full.requirements.find(requirement => requirement.id === 'FULL-TRAFFIC-LOOKBACK').isControlling, false);

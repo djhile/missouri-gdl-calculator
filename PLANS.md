@@ -1,5 +1,11 @@
 # Missouri GDL Calculator RC1 development plan
 
+## Final Phase 2.5 policy reconciliation
+
+The owner resolved all ten remaining decisions on permit continuity, independent orders, the adjusted early graduation deadline and record lookbacks. See the [decision register](ELIGIBILITY_DECISIONS.md#final-phase-2-decisions) and [accuracy audit and fixture matrix](PHASE_2_ACCURACY_REPORT.md).
+
+The continuation branch remains separate from the public P06 checkpoint. Candidate acceptance requires the full regression and browser workflow, privacy review and separate owner authorization to publish. Phase 3 and production release remain separately gated.
+
 ## Handoff checkpoint
 Full RC7.2 unchanged; original 66 tests are baseline regression coverage. See audit report for 20 grouped findings and six unresolved policy questions. Baseline evidence includes 34,320 generated combinations and 179,712 independent arithmetic comparisons, not legal signoff. This import is not a new release or Phase 1 completion.
 

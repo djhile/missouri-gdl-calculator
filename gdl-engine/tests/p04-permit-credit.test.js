@@ -41,7 +41,7 @@ test('P04: a completed holding period allows direct Intermediate issuance with a
 
 test('P04: no presumed direct graduation when holding completes during expiration without reissuance', () => {
   const result = calculate({ credentialExpiry: '2026-12-01' });
-  assert.equal(result.baseline.traditionalIntermediate.state, 'review');
+  assert.equal(result.baseline.traditionalIntermediate.state, 'conditional');
   assert.equal(result.intermediate.dateISO, '2027-03-01');
   assert.equal(result.full.dateISO, '2027-03-01');
 });

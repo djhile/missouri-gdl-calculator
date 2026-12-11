@@ -36,7 +36,7 @@ with sync_playwright() as playwright:
         page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
 
     def start(dob='2007-01-15', events=False, loss=None, restore='2026-12-09',
-              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-11',
+              chemical=False, actual=None, overlap=False, asof='2026-12-08', traffic='2026-09-13',
               alcohol='2026-09-21', record_details=None):
         page.locator('#resetBtn').click()
         fill('dob', dob)
@@ -55,6 +55,8 @@ with sync_playwright() as playwright:
                 fill('alcohol', alcohol)
             if record_details:
                 record_details()
+            elif page.locator('#trafficClassification').is_visible():
+                select('trafficClassification', 'nonalcoholic')
             next_step()
         # The first answer is followed by the applicable controls on the same step.
         page.locator(f'[data-active-loss="{"Yes" if loss else "No"}"]').click()
@@ -194,7 +196,7 @@ with sync_playwright() as playwright:
         select('outstandingRetest', 'No')
 
     start(events=True, loss='suspended')
-    credential('Nondriver ID', '2026-07-15', '2029-07-15', details=former_during_loss)
+    credential('Nondriver ID', '2026-07-17', '2029-07-17', details=former_during_loss)
     next_action('Recover Intermediate License')
     expect(page.locator('#dashboardExplanation')).to_contain_text('Surrender the Nondriver ID')
 
@@ -237,14 +239,14 @@ with sync_playwright() as playwright:
     def confirmed_prior_full():
         page.locator('#priorHeld + .simple-choice button').filter(has_text='Yes').click()
         select('priorCredentialType', 'Full License')
-        fill('priorCredentialIssue', '2025-07-10')
-        fill('priorLicenseExpiry', '2027-06-21')
+        fill('priorCredentialIssue', '2025-07-11')
+        fill('priorLicenseExpiry', '2027-06-23')
         expect(page.locator('#permitCompletion')).to_be_hidden()
 
-    start(dob='2006-06-21', events='traffic')
-    credential('Nondriver ID', '2026-07-15', '2029-07-15', details=confirmed_prior_full)
-    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
-    expect(page.locator('#fullMilestoneCard')).to_contain_text('June 21, 2027')
+    start(dob='2006-06-23', events='traffic')
+    credential('Nondriver ID', '2026-07-17', '2029-07-17', details=confirmed_prior_full)
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 14, 2027')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('June 23, 2027')
 
     start(dob='2008-02-01', events='traffic')
     credential('None')
@@ -252,12 +254,12 @@ with sync_playwright() as playwright:
     expect(page.locator('#eligibilityTimeline')).to_contain_text('Optional supervised practice')
     intermediate_row = page.locator('#eligibilityTimeline .stage-event').filter(
         has=page.get_by_role('button', name='Intermediate License — view requirements', exact=True))
-    expect(intermediate_row.locator('time')).to_have_attribute('datetime', '2027-03-12')
+    expect(intermediate_row.locator('time')).to_have_attribute('datetime', '2027-03-14')
     expect(page.locator('#calendarEvents')).to_contain_text('Intermediate License')
-    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 12, 2027')
+    expect(page.locator('#intermediateMilestoneCard')).to_contain_text('March 14, 2027')
     intermediate_row.get_by_role('button').click()
     expect(page.get_by_text('Exempt — Age 18+', exact=True).first).to_be_visible()
-    printed('March 12, 2027')
+    printed('March 14, 2027')
     printed('Optional supervised practice')
 
     start(dob='2008-02-01', events=True)
@@ -379,18 +381,47 @@ with sync_playwright() as playwright:
     expect(page.locator('#fullMilestoneCard')).to_contain_text('December 8, 2026')
 
     def flag_intermediate_classification():
-        page.get_by_text('When an Intermediate traffic classification needs confirmation', exact=True).click()
-        select('trafficClassificationReview', 'Yes')
+        select('trafficClassification', 'alcohol_related')
+        select('nonalcoholicTrafficHistory', 'Yes')
 
     start(events='traffic', record_details=flag_intermediate_classification)
     credential('None')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('Additional information required')
-    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 12, 2027')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 14, 2027')
     page.locator('#applicantOverview > summary').click()
     page.locator('[data-overview-edit="nonalcoholicTrafficDate"]').click()
     page.locator('.overview-item.is-editing input').fill('2026-06-01')
     expect(page.locator('#intermediateMilestoneCard')).to_contain_text('December 8, 2026')
-    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 12, 2027')
+    expect(page.locator('#fullMilestoneCard')).to_contain_text('September 14, 2027')
+
+    def pending_existing_order():
+        select('credentialValidity', 'valid')
+        select('outstandingRetest', 'No')
+        page.locator('#independentExamEvidence > summary').click()
+        select('examOrderScope', 'existing_credential')
+        select('examOrderDisposition', 'pending')
+        select('examOrderVision', 'Yes')
+        fill('examOrderDeadline', '2026-12-07')
+
+    start()
+    credential('Intermediate License', details=pending_existing_order)
+    valid_status('Valid')
+    expect(page.locator('#dashboardExplanation')).to_contain_text('Independent DOR examination order outstanding')
+    printed('Confirm the current disposition with Missouri DOR')
+    page.locator('#applicantOverview > summary').click()
+    edit_order = page.locator('[data-overview-edit="examOrderDisposition"]')
+    edit_order.click()
+    page.locator('.overview-item.is-editing select').press('Escape')
+    expect(edit_order).to_be_focused()
+    valid_status('Valid')
+
+    page.clock.set_fixed_time(datetime(2027, 1, 12, 18, tzinfo=timezone.utc))
+    start(dob='2009-02-10', asof='2027-01-11')
+    credential('Intermediate License', '2025-11-01', '2026-07-10', details=lambda: (
+        select('outstandingRetest', 'No'), select('ordinaryRenewalConfirmed', 'Yes')))
+    next_action('Graduate to Full License')
+    expect(page.locator('#overviewChips')).to_contain_text('Expired')
+    printed('January 11, 2027')
 
     page.clock.set_fixed_time(datetime(2030, 12, 10, 18, tzinfo=timezone.utc))
     start(dob='2012-02-29', asof='2030-01-29')

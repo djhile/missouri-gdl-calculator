@@ -97,7 +97,7 @@ test('Nondriver ID with prior permit history also requires supervised-hour answe
 test('point-assessed traffic conviction requires only its most recent conviction date', () => {
   const missingDate = validateApplicantInput(validBase({ trafficHistory: 'Yes' }));
   assert.ok(codes(missingDate).includes('trafficDate:required'));
-  const complete = validateApplicantInput(validBase({ trafficHistory: 'Yes', trafficDate: '2026-06-01' }));
+  const complete = validateApplicantInput(validBase({ trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-06-01' }));
   assert.equal(complete.valid, true, JSON.stringify(complete.errors));
   assert.equal(complete.applicableFields.includes('trafficPointsAssessed'), false);
 });

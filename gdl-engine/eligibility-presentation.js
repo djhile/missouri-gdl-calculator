@@ -25,6 +25,11 @@ function transactionMilestone(stage, candidate, facts) {
     status: 'pending', explanation: 'Surrender is required before the license can be returned or renewed.'
   });
   const date = parseApplicantDate(candidate.dateISO);
+  if (candidate.independentExaminationsAcceptedOn) requirements.push({
+    id: 'TRANSACTION-ORDER-ACCEPTED', title: 'Independent examination requirements accepted', status: 'met',
+    explanation: 'The DOR order for this transaction was satisfied.',
+    dueDate: parseApplicantDate(candidate.independentExaminationsAcceptedOn)
+  });
   const timing = conditional ? 'Complete the applicable conditions before you can'
     : candidate.state === 'future' ? 'When the renewal window opens, you can' : 'You can';
   return {
@@ -38,8 +43,10 @@ function transactionMilestone(stage, candidate, facts) {
   };
 }
 
-function reviewMilestone(stage) {
-  const reason = 'Confirm with Missouri DOR whether this credential can be returned or renewed and whether a new application or exams are required.';
+function reviewMilestone(stage, candidate) {
+  const reason = candidate.reason === 'independent_examinations_outstanding'
+    ? 'Confirm the required components and complete the independent examination order before this transaction.'
+    : 'Confirm with Missouri DOR whether this credential can be returned or renewed and whether a new application or exams are required.';
   return { ...stage, dateISO: null, date: null, controllingDate: null, examAssessment: null,
     state: 'blocked', actionLabel: 'Additional information required',
     reason, requirements: [{ id: 'TRANSACTION-REVIEW', title: 'Confirm the licensing transaction', status: 'review', explanation: reason }] };
@@ -68,9 +75,9 @@ function buildPresentation(stages, transactions, facts, applicantStatus) {
       additional.push(action);
     }
     const expired = facts.credential?.effectiveExpirationDate < facts.asOfDate;
-    if (stage.state !== 'current' && stage.state !== 'blocked' && !transactions.reapplication &&
-        related.some(candidate => candidate.state === 'review' &&
-          (candidate.type === 'credential_return' || expired))) return reviewMilestone(stage);
+    const review = related.find(candidate => candidate.state === 'review' &&
+      (candidate.type === 'credential_return' || expired));
+    if (stage.state !== 'current' && !transactions.reapplication && review) return reviewMilestone(stage, review);
     const issuanceLabel = stage.directPermitGraduation || stage.graduation ? 'Graduate to' : transactions.reapplication ? 'Reapply for'
       : stage.baselineName === 'Full License' && holdsIntermediate ? 'Graduate to'
         : 'Apply for';

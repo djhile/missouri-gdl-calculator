@@ -112,6 +112,11 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
     const ageAtBase=compareDate(stageDate || base,minAge)>=0;
     add('INTERMEDIATE-MINIMUM-AGE','Minimum age / applicable age pathway',ageAtBase?'met':'pending',ageAtBase?'The applicant has reached the standard age-16 threshold.':'The applicant has not yet reached age 16. For ages 18–20, the separate DOR-confirmed administrative pathway is recognized by the calculator.',{actual:isoDate(base),required:isoDate(minAge),dueDate:minAge,isControlling:compareDate(stageDate || base, minAge)===0,sourceRuleIds:['GDL-INTERMEDIATE-AGE-16','GDL-INTERMEDIATE-AGE-18-20',birthdayRule]});
     if (priorPermitCompleted) add('INTERMEDIATE-PRIOR-PERMIT','Previously completed permit stage','met','Completed permit history carries forward; the permit holding period is not restarted.',{sourceRuleIds:['GDL-PERMIT-HISTORY-CARRIES']});
+    if (holding.reissueRequired && raw.traditionalIntermediate) {
+      add('INTERMEDIATE-QUALIFYING-PERMIT-REISSUE', 'Qualifying permit reissuance for the traditional pathway', 'pending',
+        'Obtain a qualifying permit before traditional Intermediate issuance. Established holding credit carries forward.',
+        { dueDate: input.permitExpectedReissueDate, sourceRuleIds: ['GDL-P04-PERMIT-CONTINUITY'] });
+    }
     if (raw.intermediate.issuancePath === 'adult') {
       for (const [id, title] of [['INTERMEDIATE-PERMIT-ISSUANCE', 'Prior Instruction Permit issuance'],
         ['INTERMEDIATE-182-DAY-HOLD', '182-day permit holding period'],
@@ -132,8 +137,7 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
         const explanations = {
           missing_original: 'Confirm the original qualifying permit date and applicable permit evidence.',
           privilege_interruption: 'Confirm how the suspension or revocation affects incomplete holding credit.',
-          restoration_boundary: 'Qualifying days already earned carry forward. Confirm the first countable day after reinstatement or required permit reissuance for an earlier traditional date.',
-          expiration_without_reissue: 'Confirm whether direct graduation is allowed when holding would finish after expiration and the permit has not been reissued.',
+          missing_resumption_evidence: 'Qualifying days already earned carry forward. Confirm the applicable restoration or required permit issuance date with Missouri DOR.',
           document_status: 'Confirm the status of the previous permit and which holding credit can be used.'
         };
         add('INTERMEDIATE-TRADITIONAL-HISTORY', 'Earlier traditional Intermediate pathway', 'review',
@@ -257,6 +261,9 @@ function buildEligibility(input = {}) {
   const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
     transactionAwareEarlyGraduation: true,
     permitActiveLossStart: null, permitActualLossStart: null, permitLossPeriods: [], ...lossInput,
+    permitExpectedReissueDate: validation.applicableFields.includes('permitExpectedReissueDate') &&
+      !validation.permitErrors.some(error => error.field === 'permitExpectedReissueDate')
+      ? input.permitExpectedReissueDate : null,
     permitEvidenceReview: validation.permitErrors.some(error => !lossFields.includes(error.field)),
     permitLossEvidenceReview: validation.permitErrors.some(error => lossFields.includes(error.field)),
     permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate),
@@ -275,6 +282,7 @@ function buildEligibility(input = {}) {
   const applicantFacts = buildApplicantFacts(calculationInput, raw.validThrough, raw.revocation, raw.permitHolding);
   applicantFacts.record = {
     overallPointAssessedConvictionDate: isoDate(record.traffic),
+    nonalcoholicPointAssessedConvictionDate: isoDate(record.intermediateTraffic),
     reportedNonalcoholicConvictionDate: input.nonalcoholicTrafficDate && !record.intermediateTrafficReview ? isoDate(record.intermediateTraffic) : null,
     alcoholControllingDate: record.alcoholReview ? null : isoDate(record.alcohol),
     latestConfirmedAlcoholDate: isoDate(record.alcohol),
@@ -417,6 +425,14 @@ function buildEligibility(input = {}) {
     'This is an informational projection, not a determination of driving privilege or a guarantee of issuance.',
     'Missouri DOR records, applicable law, testing, and license-office review control actual eligibility.'
   ];
+  for (const order of transactions.independentExaminationReview?.orders || []) {
+    if (order.disposition === 'pending') {
+      notices.push('Independent DOR examination order outstanding.' +
+        (order.deadline ? ` Reported deadline ${order.deadline}.` : '') +
+        (order.deadline && order.deadline < applicantFacts.asOfDate
+          ? ' Confirm the current disposition with Missouri DOR.' : ''));
+    }
+  }
 
 
   for (const [event, label] of [[record.traffic, 'traffic conviction'], [!record.alcoholReview && record.alcohol, 'alcohol-related event']]) {

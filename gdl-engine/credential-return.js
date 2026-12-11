@@ -1,5 +1,6 @@
 const { effectiveCredentialExpiry, retestDeadline } = require('./gdl-engine');
-const { isoDate, examinationOrderAffects } = require('./applicant-facts');
+const { isoDate } = require('./applicant-facts');
+const { transactionExamGate } = require('./examination-results');
 const { parseApplicantDate } = require('./input-validation');
 
 const driverLicenses = new Set(['Intermediate License', 'Full License']);
@@ -37,25 +38,28 @@ function evaluateCredentialReturn(facts, raw) {
     return { ...result, state: 'review', reason: 'confirm_credential_and_retest_status' };
   }
   if (transactionDate > validThrough) {
-    if (credential.ordinaryRenewalConfirmed !== true || examinationOrderAffects(examinations, 'ordinary_renewal', license.type)) {
+    const renewalExam = transactionExamGate(examinations, 'ordinary_renewal', license.type);
+    if ((!renewalExam?.dateISO && credential.ordinaryRenewalConfirmed !== true) || renewalExam?.reason) {
       return { ...result, state: 'review', reason: 'confirm_post_reinstatement_renewal' };
     }
     return { ...result, state: 'not_applicable', reason: 'credential_expired',
       renewalAfterReinstatement: {
         type: 'ordinary_renewal', credentialType: license.type, deadline,
         state: activeLoss ? 'conditional' : surrenderNondriverId ? 'conditional' : 'eligible',
-        dateISO: transactionDate, surrenderNondriverId, gdlLookbacks: 'not_applicable',
+        dateISO: [transactionDate, renewalExam?.dateISO].filter(Boolean).sort().at(-1),
+        independentExaminationsAcceptedOn: renewalExam?.dateISO,
+        surrenderNondriverId, gdlLookbacks: 'not_applicable',
         sourceRuleIds: [...result.sourceRuleIds, 'GDL-ORDINARY-RENEWAL-LOOKBACK-EXEMPTION']
       } };
   }
-  if (examinationOrderAffects(examinations, 'credential_return', license.type)) {
-    return { ...result, state: 'review', reason: 'discretionary_examination_order' };
-  }
+  const exam = transactionExamGate(examinations, 'credential_return', license.type);
+  if (exam?.reason) return { ...result, state: 'review', reason: exam.reason };
   if (!['valid', 'withheld'].includes(credential.reportedValidity)) {
     return { ...result, state: 'review', reason: 'confirm_document_returnability' };
   }
   return { ...result, state: activeLoss || surrenderNondriverId ? 'conditional' : 'eligible',
-    dateISO: transactionDate, gdlLookbacks: 'not_applicable' };
+    dateISO: [transactionDate, exam?.dateISO].filter(Boolean).sort().at(-1),
+    independentExaminationsAcceptedOn: exam?.dateISO, gdlLookbacks: 'not_applicable' };
 }
 
 module.exports = { evaluateCredentialReturn };

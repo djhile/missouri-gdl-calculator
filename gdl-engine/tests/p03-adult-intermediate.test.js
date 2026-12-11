@@ -5,7 +5,7 @@ const { buildEligibility, getApplicableFields } = require('../gdl-engine-v2');
 const base = {
   dob: '2007-02-01', asof: '2026-12-08', credential: 'None',
   activeLoss: 'No', restorationReported: 'No', alcoholHistory: 'No',
-  trafficHistory: 'Yes', trafficDate: '2026-07-10'
+  trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-07-10'
 };
 const priorFull = {
   credential: 'Full License', credentialIssue: '2025-05-10', credentialExpiry: '2028-02-01',
@@ -123,8 +123,8 @@ test('P04 permit continuity review holds the traditional date while the P03 date
     { activeLoss: 'Yes', lossStatus: 'suspended', restoreDate: '2027-01-05' }]) {
     const result = calculate({ ...minor, ...evidence });
     assert.equal(result.intermediate.dateISO, '2027-02-01');
-    assert.equal(result.baseline.traditionalIntermediate.state, 'review');
-    assert.ok(result.intermediate.requirements.some(item => item.id === 'INTERMEDIATE-TRADITIONAL-HISTORY' && item.status === 'review'));
+    assert.equal(result.baseline.traditionalIntermediate.state, evidence.credentialExpiry ? 'conditional' : 'review');
+    assert.ok(result.intermediate.requirements.some(item => item.id === (evidence.credentialExpiry ? 'INTERMEDIATE-QUALIFYING-PERMIT-REISSUE' : 'INTERMEDIATE-TRADITIONAL-HISTORY')));
   }
 });
 

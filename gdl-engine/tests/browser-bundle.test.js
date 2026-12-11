@@ -19,17 +19,17 @@ test('browser bundle exposes the structured engine and calculates reapplication 
   assert.equal(typeof engine.buildEligibility, 'function');
   const date = value => new Date(`${value}T00:00:00`);
   const result = engine.buildEligibility({
-    dob: date('2006-06-21'), asof: date('2026-11-05'),
+    dob: date('2006-06-23'), asof: date('2026-11-05'),
     credential: 'Nondriver ID', status: 'none',
-    credentialIssue: date('2026-07-15'), credentialExpiry: date('2029-07-15'),
+    credentialIssue: date('2026-07-17'), credentialExpiry: date('2029-07-17'),
     priorHeld: 'Yes', priorCredentialType: 'Intermediate License',
     priorCredentialIssue: date('2024-06-14'), priorLicenseExpiry: date('2029-10-05'),
-    trafficHistory: 'Yes', trafficDate: date('2026-09-11'),
+    trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: date('2026-09-13'),
     alcoholHistory: 'No', hours40: 'Yes', night10: 'Yes'
   });
   assert.equal(result.canCalculate, true);
-  assert.equal(result.intermediate.dateISO, '2027-03-12');
-  assert.equal(result.full.dateISO, '2027-06-21');
+  assert.equal(result.intermediate.dateISO, '2027-03-14');
+  assert.equal(result.full.dateISO, '2027-06-23');
   assert.ok(result.baseline);
 });
 
@@ -37,14 +37,14 @@ test('browser bundle withholds affected issuance when an applicable traffic date
   const engine = loadBrowserEngine();
   const date = value => new Date(`${value}T00:00:00`);
   const result = engine.buildEligibility({
-    dob: date('2006-06-21'), asof: date('2026-11-05'),
+    dob: date('2006-06-23'), asof: date('2026-11-05'),
     credential: 'None', status: 'none',
-    trafficHistory: 'Yes', trafficDate: null, alcoholHistory: 'No'
+    trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: null, alcoholHistory: 'No'
   });
   assert.equal(result.canCalculate, true);
   assert.equal(result.intermediate.state, 'blocked');
   assert.ok(result.permit.dateISO);
-  assert.equal(result.full.dateISO, '2027-06-21');
+  assert.equal(result.full.dateISO, '2027-06-23');
   assert.ok(result.validation.recordErrors.some(error => error.field === 'trafficDate'));
 });
 
@@ -67,7 +67,7 @@ test('Node and browser agree on post-restoration issuance and examination timing
     dob: '2007-01-15', asof: '2026-12-08', activeLoss: 'No', credential: 'Full License',
     credentialIssue: '2025-02-01', credentialExpiry: '2028-01-15', credentialValidity: 'valid',
     actualReinstatementDate: '2026-12-01', reinstatementFrom: 'nonchemical_revocation',
-    permitCompletion: 'Yes', trafficHistory: 'Yes', trafficDate: '2026-09-09', alcoholHistory: 'No',
+    permitCompletion: 'Yes', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-09-09', alcoholHistory: 'No',
     writtenExamCompletedDate: '2026-08-01', skillsExamCompletedDate: '2026-10-01'
   };
   const browser = loadBrowserEngine().buildEligibility(input);
@@ -110,7 +110,7 @@ test('browser and Node share scoped credential validation and independent order 
 
 test('P03 prospective ages, exemptions and recommendation match in source and bundle', () => {
   const input = { dob: '2009-04-01', asof: '2026-12-08', credential: 'None', activeLoss: 'No',
-    trafficHistory: 'Yes', trafficDate: '2026-09-04', alcoholHistory: 'No' };
+    trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-09-04', alcoholHistory: 'No' };
   const node = buildEligibility(input);
   const browser = loadBrowserEngine().buildEligibility(input);
   assert.equal(node.intermediate.dateISO, '2027-04-01');
@@ -142,7 +142,7 @@ test('P04 privilege-loss interval union and material restoration boundary match 
     trafficHistory: 'No', alcoholHistory: 'No', hours40: 'Yes', night10: 'Yes', permitCreditInterruption: 'Yes',
     permitLossPeriods: [{ type: 'suspension', startDate: '2026-08-31', restorationDate: '2026-09-15' },
       { type: 'revocation', startDate: '2026-09-10', restorationDate: '2026-09-20', reissueRequired: 'No' }] };
-  for (const candidate of [input, { ...input, trafficHistory: 'Yes', trafficDate: '2026-07-02' }]) {
+  for (const candidate of [input, { ...input, trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-07-02' }]) {
     const node = buildEligibility(candidate);
     const bundled = browser.buildEligibility(candidate);
     assert.equal(node.applicantFacts.permitHistory.earliestPossibleHoldingCompletion, '2026-12-20');
@@ -171,7 +171,7 @@ test('P06 same-day prerequisites and direct transfer agree in source and browser
 
 test('P07 confirmed and unresolved record evidence match in source and browser', () => {
   const base = { dob: '2007-01-15', asof: '2026-12-08', status: 'none', credential: 'None',
-    alcoholHistory: 'Yes', trafficHistory: 'Yes', trafficDate: '2026-07-01' };
+    alcoholHistory: 'Yes', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-07-01' };
   const browser = loadBrowserEngine();
   for (const input of [
     { ...base, alcoholEvents: [{ type: 'administrative_suspension', disposition: 'applicable', effectiveDate: '2026-08-15' }] },

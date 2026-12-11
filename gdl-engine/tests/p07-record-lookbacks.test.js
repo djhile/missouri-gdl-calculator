@@ -46,17 +46,17 @@ test('P07 separate contacts use the most recent applicable date once', () => {
   assert.equal(result.full.dateISO, '2027-10-16');
 });
 
-test('P07 same-incident actions require a confirmed controlling date when material', () => {
+test('P07 same-incident qualifying actions use the latest applicable controlling date', () => {
   const actions = [
     event('administrative_suspension', { incidentId: 'synthetic-1', effectiveDate: '2026-09-16' }),
     event('alcohol_conviction', { incidentId: 'synthetic-1', convictionDate: '2026-11-10' })
   ];
   const unresolved = calculate({ alcoholEvents: actions });
-  assert.equal(unresolved.calculationFacts.alcoholEventDate, null);
-  assert.equal(unresolved.transactions.recordReview.full, true);
-  assert.equal(unresolved.full.dateISO, '2028-01-15');
+  assert.equal(unresolved.calculationFacts.alcoholEventDate, '2026-11-10');
+  assert.equal(unresolved.transactions.recordReview.full, false);
+  assert.equal(unresolved.full.dateISO, '2027-11-11');
   assert.ok(unresolved.permit.dateISO);
-  assert.equal(calculate({ alcoholEvents: actions, alcoholDate: '2026-09-16' }).full.dateISO, '2027-09-17');
+  assert.equal(calculate({ alcoholEvents: actions, alcoholDate: '2026-09-16' }).full.dateISO, '2027-11-11');
   assert.equal(calculate({ alcoholEvents: actions, alcoholDate: '2026-11-10' }).full.dateISO, '2027-11-11');
   const later = calculate({ alcoholEvents: actions, activeLoss: 'Yes', lossStatus: 'suspended', restoreDate: '2027-12-15' });
   assert.equal(later.full.dateISO, '2027-12-15');

@@ -6,7 +6,7 @@ const base = {
   dob: '2007-01-15', asof: '2026-12-08', activeLoss: 'No',
   credential: 'Intermediate License', credentialIssue: '2025-02-01',
   credentialExpiry: '2026-10-08', outstandingRetest: 'No',
-  ordinaryRenewalConfirmed: 'Yes', trafficHistory: 'Yes', trafficDate: '2026-09-11',
+  ordinaryRenewalConfirmed: 'Yes', trafficHistory: 'Yes', trafficClassification: 'nonalcoholic', trafficDate: '2026-09-13',
   alcoholHistory: 'No'
 };
 
@@ -18,7 +18,7 @@ test('ordinary renewal is the next action while Full graduation keeps its lookba
   assert.equal(intermediate.controllingDate.getTime(), intermediate.date.getTime());
   assert.equal(intermediate.examAssessment, null);
   assert.equal(intermediate.requirements[0].status, 'not_applicable');
-  assert.equal(earliestFull.dateISO, '2027-09-12');
+  assert.equal(earliestFull.dateISO, '2027-09-14');
   assert.equal(earliestFull.requirements.some(item => item.id === 'FULL-TRAFFIC-LOOKBACK'), true);
 });
 
@@ -44,7 +44,7 @@ test('an unresolved return does not reuse a contradictory legacy issuance milest
   assert.equal(result.presentation.intermediate.state, 'blocked');
   assert.equal(result.presentation.intermediate.dateISO, null);
   assert.equal(result.presentation.intermediate.controllingDate, null);
-  assert.equal(result.presentation.earliestFull.dateISO, '2027-09-12');
+  assert.equal(result.presentation.earliestFull.dateISO, '2027-09-14');
 });
 
 test('an expired Intermediate renewal does not label a separate adult Full application as graduation', () => {
@@ -76,8 +76,8 @@ test('a held valid credential and its renewal action retain distinct dates', () 
 });
 
 test('a confirmed concurrent permit is presented as held alongside a Nondriver ID', () => {
-  const result = buildEligibility({ ...base, credential: 'Nondriver ID', credentialIssue: '2026-07-15',
-    credentialExpiry: '2029-07-15', priorHeld: 'Yes', priorCredentialType: 'Instruction Permit',
+  const result = buildEligibility({ ...base, credential: 'Nondriver ID', credentialIssue: '2026-07-17',
+    credentialExpiry: '2029-07-17', priorHeld: 'Yes', priorCredentialType: 'Instruction Permit',
     priorCredentialIssue: '2025-02-01', priorLicenseExpiry: '2027-01-15', concurrentPermitValid: 'Yes',
     hours40: 'Yes', night10: 'Yes' });
   assert.equal(result.applicantStatus.primary, 'Valid');

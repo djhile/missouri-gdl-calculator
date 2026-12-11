@@ -38,9 +38,11 @@ function evaluateEarlyGraduation(input, raw, facts, transactions) {
 
   if (license?.type === 'Intermediate License') {
     const printed = parseApplicantDate(license.printedExpirationDate);
+    const renewalDeadline = retestDeadline(printed);
     const effective = parseApplicantDate(recovery?.validThrough || credential.effectiveExpirationDate);
     const recoveryDate = actionable.has(recovery?.state) ? parseApplicantDate(recovery.dateISO) : null;
-    if (examinationOrderAffects(examinations, 'existing_credential', 'Intermediate License') && !raw.reapplicationRequired) {
+    if (examinationOrderAffects(examinations, 'existing_credential', 'Intermediate License') &&
+        raw.intermediate.state !== 'current' && !raw.reapplicationRequired) {
       return review('Confirm how the independent examination order affects the Intermediate License used for early graduation.');
     }
     if (raw.intermediate.state === 'current' && floor <= effective) {
@@ -48,32 +50,34 @@ function evaluateEarlyGraduation(input, raw, facts, transactions) {
         floor > printed ? 'The Intermediate remains valid under its five-business-day extension on this date.'
           : 'An issued valid Intermediate, including a valid temporary license, qualifies for the early graduation window.');
     }
-    if (recoveryDate && floor <= effective) {
+    if (recoveryDate && maxDate(floor, recoveryDate) <= effective) {
       const date = maxDate(floor, recoveryDate);
       return candidate('intermediate_return', date, 'Recover the valid Intermediate after full reinstatement before graduating.',
         [reinstate(), step('return_intermediate', 'Recover Intermediate License', recoveryDate)], 'credential_return');
     }
     if (floor > effective && renewal?.credentialType === 'Intermediate License' && actionable.has(renewal.state)) {
-      if (floor <= addDays(printed, 184)) {
+      const graduationDate = maxDate(floor, parseApplicantDate(renewal.dateISO));
+      if (graduationDate <= renewalDeadline) {
         const steps = recovery?.renewalAfterReinstatement ? [reinstate()] : [];
         if (renewal.surrenderNondriverId) steps.push(step('surrender_id', 'Surrender the Nondriver ID', floor));
-        return candidate('renewable_expired_intermediate', floor,
+        return candidate('renewable_expired_intermediate', graduationDate,
           'Graduate directly with the ordinarily renewable expired Intermediate. Separate renewal is unnecessary. The expired license cannot be used for driving.',
           steps, null, renewal.state === 'conditional');
       }
-      if (floor <= retestDeadline(printed)) {
-        return review('Confirm whether direct early graduation is allowed after 184 literal days during the adjusted renewal deadline.');
-      }
       // This path is conditional on leaving the expired license unrenewed.
       // P01 still supplies an independent ordinary renewal option before then.
-      retestAfter = addDays(retestDeadline(printed), 1);
+      retestAfter = addDays(renewalDeadline, 1);
     }
+    if (raw.expiredBeyond184 && raw.base > renewalDeadline) retestAfter = addDays(renewalDeadline, 1);
     if (!raw.reapplicationRequired && !retestAfter && raw.intermediate.state !== 'current') {
       return review('Confirm whether the Intermediate License is valid, returnable or ordinarily renewable for early graduation.');
     }
   }
 
   const intermediate = raw.intermediate;
+  if (intermediate.permitReissueRequired && intermediate.date <= input.permitExpectedReissueDate) {
+    return review('Confirm the timing of required permit reissuance and Intermediate issuance before early graduation.');
+  }
   const confirmedReapplication = retestAfter || raw.expiredBeyond184 || raw.nonChemicalRevocation || raw.revocation.restored;
   if (raw.reapplicationRequired && !confirmedReapplication) {
     return review('Confirm whether the independently required retesting or reapplication supports early graduation.');

@@ -49,7 +49,7 @@ The ordinary examination validity period is one year under [12 CSR 10-24.190(4)]
 
 **P05-08 resolved by project-owner confirmation.** Require definitive answers for applicable credential validity and reapplication questions. Missing or conflicting information withholds the affected calculation and leaves independently established results available. A printed expiration date or an unanswered question does not establish validity or an active loss. Show neutral status when validity remains unconfirmed and direct applicants to DOR.
 
-**P05-06 scope confirmed by the project owner.** Independent DOR examination orders are in scope. Track each reported order's reason, transaction, credential, applicable components, and result evidence separately from credential validity and mandatory reapplication. Sections [302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) and [302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291) provide statutory context. They do not establish a blanket GDL reset in the calculator. Detailed transaction-specific treatment remains in review.
+**P05-06 scope confirmed by the project owner.** Independent DOR examination orders are in scope. Track each reported order's reason, transaction, credential, applicable components, and result evidence separately from credential validity and mandatory reapplication. Sections [302.173](https://revisor.mo.gov/main/OneSection.aspx?section=302.173) and [302.291](https://revisor.mo.gov/main/OneSection.aspx?section=302.291) provide statutory context. They do not establish a blanket GDL reset in the calculator. The final transaction-specific decisions appear below.
 
 ## P06 resolved within the confirmed scope
 
@@ -97,16 +97,24 @@ These operational decisions come from the project owner. Clearance is the day af
 
 The March 1 convention is the project owner's operational confirmation. Reported expiration, exam anniversary arithmetic, holding, extensions, deadlines and calendar-month lookbacks remain governed by their own rules. [§302.130](https://revisor.mo.gov/main/OneSection.aspx?section=302.130) · [§302.171](https://revisor.mo.gov/main/OneSection.aspx?section=302.171) · [§302.177](https://revisor.mo.gov/main/OneSection.aspx?section=302.177) · [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178)
 
-## Pending DOR review
+## Final Phase 2 decisions
 
-| Decision | Question to confirm |
+The project owner confirmed all ten decisions below. P01 through P08 are resolved within the confirmed project scope. The public sources in the rule catalog provide statutory, regulatory and published DOR context. The transaction details in this table are attributed to the owner's reconciliation.
+
+| Decision | Confirmed rule |
 |---|---|
-| P04-11 | Can a minor graduate directly if day 182 occurs during expiration and the permit has not been reissued? |
-| P04 restoration and resumption | Does reinstatement day count, and when does credit resume if a required new permit is issued later? Hold the traditional date only when the open boundary could change it. |
-| P05-06 | Transaction-specific treatment of independent orders, including when an order affects renewal, credential return, or new issuance. Evaluate only confirmed outcomes and retain review for the order's affected transaction. |
-| P06 adjusted-deadline boundary | Does direct graduation with an expired Intermediate extend beyond 184 literal calendar days when the adjusted working-day renewal deadline remains open? Preserve the separately supported age-18 path. |
-| P07-04 | Which date controls when one incident produces qualifying administrative and criminal actions? Accept a DOR-confirmed controlling date. |
-| P07-07 | How should an unresolved alcohol-related versus nonalcoholic classification affect the Intermediate traffic gate? Preserve separately established nonalcoholic dates and established Full results. |
-| P07-13 | Which date controls a qualifying action with restricted privilege when an ordinary suspension never takes effect? Accept a DOR-confirmed controlling date. |
+| P04-11 | Require a subsequent qualifying permit when day 182 falls during ordinary expiration. Preserve elapsed credit and the direct-graduation exception for holding completed before expiration. Projected issuance leaves the prerequisite outstanding. |
+| P04-R1 | Count the day an existing qualifying permit is actually restored. Exclude loss days before restoration and the union of overlapping losses. |
+| P04-R2 | After mandatory new permit issuance, resume on the following day. Preserve prior days and training. Exclude loss, the post-restoration issuance gap and the issuance day. |
+| P05-06A | Preserve ordinary renewal when DOR expressly confirms that transaction despite independent exams. Require DOR acceptance of all applicable components. |
+| P05-06B | Preserve credential return when DOR confirms returnability with independent exams after actual full reinstatement. Apply separate mandatory reapplication triggers when established. |
+| P05-06C | Preserve independently established validity while an order is pending. Apply effective DOR disposition and confirm status when a deadline passes without a known disposition. |
+| P06-11 | Allow direct early graduation through the adjusted renewal deadline, inclusive. Keep printed expiration, driving validity and examination thresholds separate. |
+| P07-04 | Use the latest applicable controlling date across independently qualifying actions, including actions arising from the same incident. |
+| P07-07 | Use nonalcoholic point-assessed convictions for Intermediate. Use all applicable point-assessed convictions for Full. Keep alcohol enforcement contacts separate. |
+| P07-13 | Use the DOR-recognized effective date of the qualifying administrative action when restricted privilege replaces ordinary suspension. Keep restricted privilege separate from full reinstatement. |
+
+Review remains for applicant-specific missing or conflicting evidence, an unclear controlling DOR disposition, and unconfirmed processing precedence where separate permit and Intermediate transactions could fall on the same day.
+
 
 See the [historical RC7.2 audit](Missouri_GDL_RC72_Accuracy_and_UX_Audit.md#3-policy-questions-to-settle-do-not-reinterpret-established-rules) for the original questions. P05 still governs unresolved document and examination obligations after actual reinstatement. The holiday implementation follows §9.010, including Monday when the statutory holiday falls on Sunday. Office-specific closures, Saturday-Friday office observance, and exceptional proclamations require confirmation before being treated as legal holidays.
