@@ -45,6 +45,16 @@ test('Final B: 90 earned days, 55 days excluded, restoration June 1 counts towar
     permitLossPeriods: [loss('suspension', '2026-06-01')], asof: '2026-08-30' });
   assert.equal(result.intermediate.dateISO, '2026-08-31');
   assert.equal(result.applicantFacts.permitHistory.latestPossibleHoldingCompletion, '2026-08-31');
+  const expected = buildEligibility({ ...baseline, ...permit, credentialIssue: '2026-06-01',
+    activeLoss: 'Yes', lossStatus: 'suspended', permitCreditInterruption: 'Yes',
+    asof: '2026-12-08', restoreDate: '2026-12-08', permitActiveLossStart: '2026-11-30' });
+  assert.equal(expected.applicantFacts.permitHistory.latestPossibleHoldingCompletion, '2026-12-08');
+  assert.equal(expected.applicantFacts.permitHistory.holdingCompleted, false);
+  const withheld = buildEligibility({ ...baseline, ...permit, credentialValidity: 'withheld',
+    permitCreditInterruption: 'Yes', actualReinstatementDate: '2026-06-01',
+    reinstatementFrom: 'suspension', permitActualLossStart: '2026-04-07', asof: '2026-08-31' });
+  assert.equal(withheld.applicantFacts.permitHistory.latestPossibleHoldingCompletion, null);
+  assert.equal(withheld.applicantFacts.permitHistory.holdingCompleted, false);
 });
 
 test('Final C: mandatory issuance July 1 resumes July 2; overlapping and same-day variants', t => {

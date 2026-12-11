@@ -167,8 +167,10 @@ function permitLossBounds(input, revocation, original) {
   const periods = [...(input.permitLossPeriods || [])];
   const actual = input.actualReinstatementDate;
   if (input.permitActualLossStart && actual > original) {
+    const restoredPermit = (input.credential === "Instruction Permit" && input.credentialValidity === "valid") ||
+      (input.priorCredentialType === "Instruction Permit" && input.concurrentPermitValid === "Yes");
     periods.push({ startDate: input.permitActualLossStart, restorationDate: actual,
-      reissueRequired: revocation.restored ? "Yes" : "No",
+      reissueRequired: revocation.restored ? "Yes" : restoredPermit ? "No" : "",
       permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : input.permitExpectedReissueDate });
   }
   if (input.permitActiveLossStart && ["suspended", "revoked"].includes(input.status)) {
@@ -215,10 +217,13 @@ function permitHoldingEvidence(input, base, age15, stageCompleted, revocation) {
   const invalidDocument = input.credential === "Instruction Permit" && input.credentialValidity === "invalid" || concurrentCreditUnconfirmed;
   const reissueRequired = !stageCompleted && expiryGap;
   const review = !stageCompleted && hasHistory && (input.permitEvidenceReview || !original || lossUnresolved || invalidDocument);
+  const completionDependsOnProjectedRestoration = latestDate && ["suspended", "revoked"].includes(input.status) &&
+    input.permitActiveLossStart && latestDate >= input.permitActiveLossStart;
   return { original, issue, expiry, date: exactDate, earliestDate, latestDate, accepted, hasHistory, review, reissueRequired,
     reason: input.permitEvidenceReview || !original ? "missing_original" : lossUnresolved ? "privilege_interruption"
       : expiryGap ? "expiration_requires_reissue" : invalidDocument ? "document_status" : interrupted && !exactDate ? "missing_resumption_evidence" : null,
     completed: stageCompleted || (!review && !reissueRequired && !input.permitExpectedReissueDate &&
+      !completionDependsOnProjectedRestoration &&
       !!original && !!latestDate && latestDate <= input.asof) };
 }
 

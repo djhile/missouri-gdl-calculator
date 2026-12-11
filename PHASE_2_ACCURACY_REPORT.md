@@ -4,7 +4,7 @@
 
 The [final decision register](ELIGIBILITY_DECISIONS.md#final-phase-2-decisions) records the ten closing owner confirmations. The [rule catalog](gdl-engine/rule-catalog.js) labels statutes, regulations, published DOR guidance and owner confirmations separately. Missouri law distinguishes nonalcoholic traffic for Intermediate from all applicable point-assessed traffic for Full. Published DOR guidance describes the 182-day permit period and the day-after-issuance start. [§302.178](https://revisor.mo.gov/main/OneSection.aspx?section=302.178) · [DOR graduated driver license guidance](https://dor.mo.gov/driver-license/issuance/graduated-driver-license/details.html)
 
-The [final independent regression fixtures](gdl-engine/tests/final-phase2-policy.test.js) cover eleven labeled scenarios and 25 evaluated variants, including overlapping losses, reversed event order, evidence removal and the day after the renewal deadline. Fixtures compute expected dates from the stated calendar boundaries and check actual transaction, status or prerequisite as applicable. Legacy assertions remain in the suite. Assertions that encoded an open question now verify the confirmed outcome. The generated audit exercises combined inputs and compares the source and browser implementations. That check measures consistency and does not establish legal accuracy.
+The [final independent regression fixtures](gdl-engine/tests/final-phase2-policy.test.js) cover eleven labeled scenarios and 27 evaluated variants, including overlapping losses, reversed event order, evidence removal and the day after the renewal deadline. Fixtures compute expected dates from the stated calendar boundaries and check actual transaction, status or prerequisite as applicable. Legacy assertions remain in the suite. Assertions that encoded an open question now verify the confirmed outcome. The generated audit exercises combined inputs and compares the source and browser implementations. That check measures consistency and does not establish legal accuracy.
 
 ## Policy-to-regression traceability
 
@@ -43,3 +43,13 @@ The [final independent regression fixtures](gdl-engine/tests/final-phase2-policy
 - The 44,400-scenario matrix produced zero source/browser calculation or presentation mismatches, exceptions, dates before the transaction base, or controlling issuance lookbacks on current credentials.
 - The embedded browser source matched the generated bundle. The standalone HTML and browser bundle reproduced byte for byte. The draft branch CI runs full deployment build reproducibility and Chromium acceptance against the generated artifact.
 - The public HTTPS preview returned the existing P06 build marker and matching SHA-256 `da8c0eda028a2acc54087fbbc9c460067305853b5fbf6bd2dcd80452b9b90b5a`.
+
+The historical RC7.2 probe set still reports 11 flags. Its original lead-up inputs and expectations serve as historical characterization:
+
+| Probes | Current evidence or expected behavior |
+|---|---|
+| P03–P06, P28 | An expressly confirmed ordinary renewal or return requires additional evidence beyond printed dates and projected restoration. The current renewal and return suites exercise both confirmed and incomplete cases. |
+| P13 | An older conviction is valid historical evidence. The current result explains that it is outside the current lookback. |
+| P19, P27, P30 | Actual reinstatement and credential invalidation, original permit issuance, and concurrent permit status are now distinct inputs. The old probes omit the controlling evidence. |
+| P22 | Incomplete holding at expiration requires reissuance. A separate adult timeline can remain available while the earlier pathway is conditional. Final A tests the current requirement. |
+| P29 | Retesting depends on the actual transaction and deadline rather than the projected Full date alone. P06 tests the conditional reapplication path when the expired license stays unrenewed. |
