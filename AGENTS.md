@@ -42,6 +42,8 @@ Develop the full, independent Missouri GDL Calculator with accuracy first. The R
 
 ## Phase 3A development boundary
 
+The owner separately authorized UX01 R01–R07 on the development branch. Use the [UX01 projection contract](UX01_ACCEPTANCE.md#authoritative-contract) for simplified intake. Retain full-evidence behavior and the protected Phase 2.5 publication.
+
 The owner approved D01–D10 for the functional design preview on `phase-3-design`. Preserve the Phase 2.5 engine at `rc1-phase2-5-final` and use the checked-in synthetic utilities for owner testing. Keep application data local and keep browser captures out of Git and Actions artifacts. Publication, production release and detailed component refinement require separate authorization. [Phase 3A implementation and acceptance guide](PHASE_3A_FUNCTIONAL_PREVIEW.md)
 
 ## Confirmed Phase 2 policies

@@ -1,5 +1,9 @@
 # Missouri GDL Calculator RC1 development plan
 
+## UX01 authorized development
+
+The owner approved R01–R07 and separately authorized implementation. The four-screen intake and conditional projection contract are developed under draft PR #6. The [UX01 acceptance guide](UX01_ACCEPTANCE.md) records input handling, the protected public checkpoint and the local review procedure.
+
 ## Phase 3A functional design preview
 
 The owner authorized a Modern Missouri functional preview on `phase-3-design` from `rc1-phase2-5-final`. The work covers the mobile-first questionnaire and live summary, atomic Applicant Overview, optional calendar, semantic milestone cards, printing and structured complex intake. Keep the verified Phase 2.5 deployment separate while the owner tests the functional design. [Phase 3A implementation and input traceability](PHASE_3A_FUNCTIONAL_PREVIEW.md)

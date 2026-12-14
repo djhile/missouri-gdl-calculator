@@ -1,5 +1,10 @@
 # Changelog
 
+## UX01 simplified development questionnaire
+
+- Reordered intake to date of birth, recent credential, privilege and history, and the combined driving record. Added age-eligible credential choices and immediate relevant follow-ups.
+- Moved routine training and exams into conditional projections and kept advanced order evidence internal. Preserved the full-evidence calculation path.
+
 ## RC1 Phase 3A functional design preview
 
 - Added an owner-facing catalog of 22 selectable synthetic scenarios with normalized evidence, expected results and authoritative outcomes.

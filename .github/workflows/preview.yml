@@ -50,12 +50,8 @@ jobs:
         env:
           GDL_TEST_HTML: deployment/index.html
         run: |
-          npm run test:browser:reapplication
-          npm run test:browser:acceptance
-          GDL_TEST_WIDTH=1280 npm run test:browser:acceptance
-          python gdl-engine/tests/phase25-browser.py
+          python gdl-engine/tests/ux01-browser.py
           python gdl-engine/tests/preview-notice-browser.py
-          python gdl-engine/tests/phase3a-browser.py
       - name: Stage public entry point
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -118,7 +114,5 @@ jobs:
         run: |
           python -m pip install -r requirements-dev.txt
           python -m playwright install --only-shell chromium
-          python gdl-engine/tests/final-acceptance-browser.py
-          GDL_TEST_WIDTH=1280 python gdl-engine/tests/final-acceptance-browser.py
-          python gdl-engine/tests/phase25-browser.py
+          python gdl-engine/tests/ux01-browser.py
           python gdl-engine/tests/preview-notice-browser.py

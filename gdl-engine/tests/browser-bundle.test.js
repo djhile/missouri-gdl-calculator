@@ -81,7 +81,7 @@ test('live HTML renders structured checklists and does not add a separate points
   const html = fs.readFileSync(path.join(__dirname,'..','..','Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html'), 'utf8');
   assert.match(html, /Have you received a Point Assessed Traffic Conviction in the past 12 months\?/);
   assert.match(html, /Have you had an Alcohol Related Contact or Enforcement within the last 12 months\?/);
-  assert.match(html, /contact Missouri DOR to confirm your driving record/);
+  assert.match(html, /confirm your driving record and controlling dates with Missouri DOR/);
   assert.match(html, /trafficAnswer\.appendChild\(\$\(\"trafficDateWrap\"\)\)/);
   assert.match(html, /alcoholAnswer\.appendChild\(\$\(\"alcoholDateWrap\"\)\)/);
   assert.doesNotMatch(html, /data-step=\"recordDates\"/);

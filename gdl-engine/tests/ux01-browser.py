@@ -1,0 +1,134 @@
+"""Exercise the public UX01 screens and conditional projections using synthetic facts."""
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from playwright.sync_api import expect, sync_playwright
+
+root = Path(__file__).resolve().parents[2]
+html = root / os.environ.get("GDL_TEST_HTML", "Missouri_GDL_Eligibility_Calculator_Progressive_ID_Cards.html")
+url = os.environ.get("GDL_TEST_URL") or "http://ux01.test/"
+captures = os.environ.get("GDL_UX01_SCREENSHOTS")
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
+    for width in (390, 1280):
+        page = browser.new_page(viewport={"width": width, "height": 900}, timezone_id="America/Chicago")
+        page.clock.set_fixed_time(datetime(2026, 12, 14, 18, tzinfo=timezone.utc))
+        errors, requests = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: requests.append(request.url))
+        if not os.environ.get("GDL_TEST_URL"):
+            page.route(url, lambda route: route.fulfill(
+                body=html.read_text(encoding="utf-8"), content_type="text/html; charset=utf-8"))
+        page.goto(url)
+
+        def active(name):
+            expect(page.locator(f'[data-step="{name}"]')).to_have_class("question-step active")
+
+        def advance():
+            page.locator("#questionNext").click()
+
+        def choice(field, value):
+            page.locator(f'[data-select="{field}"][data-value="{value}"]').click()
+
+        def capture(name):
+            if captures:
+                output = Path(captures)
+                output.mkdir(parents=True, exist_ok=True)
+                page.evaluate("window.scrollTo(0, 0)")
+                page.screenshot(path=output / f"ux01-{name}-{width}.png", full_page=True)
+
+        active("dob")
+        expect(page.locator("#questionBack")).to_be_hidden()
+        expect(page.locator("#asof")).to_be_hidden()
+        capture("initial")
+        page.locator("#dob").fill("2010-01-06")
+        advance()
+        active("credential")
+        expect(page.locator('[data-select="credential"][data-value="Full License"]')).to_be_hidden()
+        choice("credential", "Instruction Permit")
+        page.locator("#credentialIssue").fill("2026-01-06")
+        page.locator("#credentialExpiry").fill("2027-01-06")
+        page.locator("#permitHistoryBasis").select_option("first")
+        capture("credential")
+        advance()
+        active("status")
+        choice("privilegeStatus", "none")
+        page.locator("#restorationReported").select_option("No")
+        page.locator("#credentialValidity").select_option("valid")
+        page.locator("#outstandingRetest").select_option("No")
+        advance()
+        active("record")
+        expect(page.locator("#questionSkip")).to_be_hidden()
+        page.locator('[data-history="trafficHistory"][data-value="No"]').click()
+        page.locator('[data-history="alcoholHistory"][data-value="No"]').click()
+        advance()
+        expect(page.locator("#applicantOverview")).to_have_attribute("open", "")
+        expect(page.locator("#intermediateMilestoneCard")).to_contain_text("December 14, 2026")
+        assert page.evaluate("window.__gdlStructuredResult.intermediate.state") == "conditional"
+        assert page.evaluate("window.__gdlStructuredResult.applicantFacts.permitHistory.supervisedHoursComplete") is None
+        expect(page.locator('[data-overview-edit="hours40"], [data-overview-edit="examinationOrders"]')).to_have_count(0)
+        assert "December 14, 2026" in page.evaluate("buildPrintRecap().textContent")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        capture("projection")
+
+        page.locator("#resetBtn").click()
+        page.locator("#dob").fill("2004-12-14")
+        advance()
+        active("credential")
+        expect(page.locator('[data-select="credential"][data-value="Full License — 21 & Over"]')).to_be_visible()
+        choice("credential", "None")
+        advance()
+        active("status")
+        expect(page.locator("#questionNext")).to_contain_text("Finish")
+        expect(page.locator("#questionSkip")).to_be_hidden()
+        page.locator("#resetBtn").click()
+        page.locator("#dob").fill("2007-02-15")
+        advance()
+        choice("credential", "None")
+        advance()
+        choice("privilegeStatus", "none")
+        page.locator("#restorationReported").select_option("No")
+        advance()
+        active("record")
+        page.locator('[data-history="trafficHistory"][data-value="Yes"]').click()
+        page.locator("#traffic").fill("2026-09-04")
+        page.locator("#trafficClassification").select_option("alcohol_related")
+        page.locator("#nonalcoholicTrafficHistory").select_option("No")
+        page.locator("#trafficIsAlcoholContact").select_option("Yes")
+        expect(page.locator("#carriedAlcoholDate")).to_contain_text("September 4, 2026")
+        page.locator('[data-history="alcoholHistory"][data-value="No"]').click()
+        capture("record")
+        advance()
+        expect(page.locator("#fullMilestoneCard")).to_contain_text("September 5, 2027")
+        assert page.evaluate("readApplicantInput().alcoholHistory") == "Yes"
+        page.locator('#overviewGrid [data-overview-edit="privilegeStatus"]').click()
+        overview = page.locator('.overview-item.is-editing select')
+        overview.select_option("revoked")
+        page.keyboard.press("Escape")
+        assert page.evaluate("readApplicantInput().activeLoss") == "No"
+        page.locator("#resetBtn").click()
+        page.locator("#dob").fill("2007-02-15")
+        advance()
+        choice("credential", "None")
+        advance()
+        choice("privilegeStatus", "suspended")
+        page.locator("#restoreDate").fill("2027-01-05")
+        capture("suspension")
+        choice("privilegeStatus", "none")
+        page.locator("#restorationReported").select_option("Yes")
+        page.locator("#reinstatementFrom").select_option("suspension")
+        page.locator("#actualReinstatementDate").fill("2026-12-10")
+        capture("history")
+        page.locator("#questionSkip").click()
+        expect(page.locator("#applicantOverview")).to_have_attribute("open", "")
+        assert page.evaluate("readApplicantInput().actualReinstatementDate") == "2026-12-10"
+        if os.environ.get("GDL_TEST_HTML"):
+            policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+            assert "connect-src 'none'" in policy and len(policy.split("'sha256-")) == 3
+        assert not errors, errors
+        assert requests == [url], requests
+        assert page.evaluate('Object.keys(localStorage).every(key => key === "gdl-theme") && sessionStorage.length === 0')
+        page.close()
+    browser.close()
+    print("PASS: UX01 public screen order, age filtering, shared Overview and conditional permit projection.")

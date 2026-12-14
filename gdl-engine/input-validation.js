@@ -21,6 +21,13 @@ const PRIOR_CREDENTIALS = new Set(['Instruction Permit', 'Intermediate License',
 const DOCUMENT_VALIDITY = ['valid', 'invalid', 'withheld'];
 const EXAM_TRANSACTIONS = ['ordinary_renewal', 'existing_credential', 'credential_return', 'issuance', 'reapplication'];
 
+function priorCredentialApplies(input) {
+  if (input.credential === 'Nondriver ID') return true;
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  return input.projectionMode === true && input.credential === 'Full License' &&
+    Boolean(dob && asof && asof < licensingAnniversary(dob, 18));
+}
+
 function transactionQuestionFields(input) {
   const fields = [];
   if (!input.functionalIntake) return fields;
@@ -497,13 +504,19 @@ function validateApplicantInput(input = {}) {
     requireDate('credentialExpiry', 'Enter the expiration date printed on the most recent credential.');
     const expiry = dateOnly(input.credentialExpiry);
     checkIssueAge('credentialIssue', issue, input.credential);
+    if (dob && issue && input.credential === 'Full License' && input.fullLicenseBand) {
+      const over21 = issue >= licensingAnniversary(dob, 21);
+      if (over21 !== (input.fullLicenseBand === '21+')) {
+        add('credentialIssue', 'credential_age_band', 'Check the Full License type and the age on its issue date.');
+      }
+    }
     if (issue && asof && issue > asof) add('credentialIssue', 'future_issue_date', 'The most recent credential issue date cannot be after the calculation date.');
     if (issue && expiry && expiry < issue) add('credentialExpiry', 'date_order', 'Credential expiration cannot be earlier than its issue date.');
   }
 
   // Nondriver ID is not a privilege status. Ask about prior driver credentials
   // only on this path, and require all dates if a prior credential is reported.
-  if (input.credential === 'Nondriver ID') {
+  if (priorCredentialApplies(input)) {
     requireValue('priorHeld', 'Indicate whether the applicant previously held an instruction permit or driver license.');
     if (hasValue(input.priorHeld) && !YES_NO.has(input.priorHeld)) {
       add('priorHeld', 'invalid_choice', 'Choose Yes or No.');
@@ -569,8 +582,10 @@ function validateApplicantInput(input = {}) {
   if (permitProgressApplies) {
     if (hasValue(input.hours40) && !YES_NO.has(input.hours40)) add('hours40', 'invalid_choice', 'Choose Yes or No for completion of 40 supervised hours.');
     if (hasValue(input.night10) && !YES_NO.has(input.night10)) add('night10', 'invalid_choice', 'Choose Yes or No for completion of 10 nighttime hours.');
-    requireValue('hours40', 'Answer whether the required 40 supervised driving hours are complete.');
-    requireValue('night10', 'Answer whether the required 10 nighttime driving hours are complete.');
+    if (input.projectionMode !== true) {
+      requireValue('hours40', 'Answer whether the required 40 supervised driving hours are complete.');
+      requireValue('night10', 'Answer whether the required 10 nighttime driving hours are complete.');
+    }
   }
 
   return {
@@ -596,7 +611,7 @@ function getApplicableFields(input = {}) {
     fields.add('credentialIssue');
     fields.add('credentialExpiry');
   }
-  if (input.credential === 'Nondriver ID') {
+  if (priorCredentialApplies(input)) {
     fields.add('priorHeld');
     if (input.priorHeld === 'Yes') {
       fields.add('priorCredentialType');
@@ -626,7 +641,7 @@ function getApplicableFields(input = {}) {
   }
   if (requiresGDLHistory(input) && input.alcoholHistory === 'Yes') fields.add('alcoholDate');
   const permitProgressApplies = requiresPermitProgress(input);
-  if (permitProgressApplies) {
+  if (permitProgressApplies && input.projectionMode !== true) {
     fields.add('hours40');
     fields.add('night10');
   }

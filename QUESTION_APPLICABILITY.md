@@ -1,5 +1,7 @@
 # Questionnaire applicability
 
+[UX01 public, derived and deferred evidence classification](UX01_ACCEPTANCE.md#evidence-classification) supersedes the direct-public-entry decisions below where the new specification changes them.
+
 [Phase 3A visible evidence and verification matrix](PHASE_3A_FUNCTIONAL_PREVIEW.md#visible-input-traceability)
 
 | Controlling fact | When needed and source | Result and validation | Reconfirm when |
