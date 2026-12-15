@@ -557,7 +557,7 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
     <div id="activeLossGroup" class="choice-row" role="group" aria-label="Is your driving privilege currently suspended or revoked?">
 
 
-    </div><div class="help">If you have a Limited or Restricted Driving Privilege, report the underlying loss until full reinstatement. Report an RDP issued in place of suspension under Suspended.</div></div>
+    </div><div class="help">Limited or restricted driving permission does not establish full reinstatement. Check your Missouri DOR record for the action that applies.</div></div>
     <div id="lossTypeWrap">
     <select id="privilegeStatus" hidden aria-label="Current driving privilege status"><option value="">Select status</option><option value="none">No active loss</option><option value="suspended">Suspended</option><option value="revoked">Revoked</option></select>
     <div class="choice-row" role="group" aria-label="Current driving privilege status"><button type="button" class="choice-btn" data-select="privilegeStatus" data-value="none" aria-pressed="false">No</button>
@@ -565,11 +565,11 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
     <button type="button" class="choice-btn bad" data-select="privilegeStatus" data-value="revoked" aria-pressed="false">Revoked</button></div></div>
     <div id="chemicalWrap" class="hidden"><label for="chemicalRefusal">Is this a Chemical Refusal Revocation? <span class="required">*</span></label><select id="chemicalRefusal"><option value="">Choose…</option><option value="Yes">Yes — Chemical Refusal Revocation</option><option value="No">No — other Revocation</option></select><div class="help">Use the classification shown on the official notice or driving record.</div></div>
     <div id="suspensionRecordTypeWrap" class="hidden"><label for="suspensionRecordType">What action does your DOR record show?</label><select id="suspensionRecordType"><option value="">Select if confirmed</option><option value="suspension">Suspension</option><option value="restricted_in_lieu">Restricted privilege issued in place of suspension</option></select><div class="help">This distinction can affect return of a credential and qualifying permit holding.</div></div>
-    <div id="restoreDateWrap" class="hidden"><label for="currentLossStart">Current loss effective start date</label><input id="currentLossStart" type="date"><label for="restoreDate">Reinstatement eligibility date <span class="required">*</span></label><input id="restoreDate" type="date" required><div class="help">Use the projected date. Missouri DOR must confirm actual full reinstatement.</div></div>
+    <div id="restoreDateWrap" class="hidden"><label for="currentLossStart">Current loss effective start date <span class="required">(required)</span></label><input id="currentLossStart" type="date" required><label for="restoreDate">Reinstatement eligibility date <span class="required">(required)</span></label><input id="restoreDate" type="date" required><div class="help">Use the projected date. Missouri DOR must confirm actual full reinstatement.</div></div>
   </div>
   <div class="grid">
     <div id="restorationReportedWrap" class="hidden"><label for="restorationReported">Have you ever previously been suspended or revoked?</label><select id="restorationReported"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
-    <div id="actualReinstatementDateWrap" class="hidden"><label for="actualReinstatementDate">Actual full reinstatement date</label><input id="actualReinstatementDate" type="date"></div>
+    <div id="actualReinstatementDateWrap" class="hidden"><label for="actualReinstatementDate">Actual full reinstatement date <span class="required">(required)</span></label><input id="actualReinstatementDate" type="date" required></div>
     <div id="previousPermitReissueWrap" class="hidden"><label for="previousPermitReissue">Qualifying replacement permit issue date, if confirmed</label><input id="previousPermitReissue" type="date"></div>
     <div id="reinstatementFromWrap" class="hidden"><label for="reinstatementFrom">Previous action</label><select id="reinstatementFrom"><option value="">Select an answer</option><option value="suspension">Suspension</option><option value="revocation">Revocation</option></select><label for="previousLossStart">Previous loss effective start date</label><input id="previousLossStart" type="date"><div id="previousChemicalWrap" class="hidden"><label for="previousChemical">Was this a Chemical Refusal Revocation?</label><select id="previousChemical"><option value="">Select an answer</option><option>Yes</option><option>No</option></select></div></div>
     <div id="independentNonchemicalRevocationWrap" class="hidden"><label for="independentNonchemicalRevocation">Does a separate revocation still require you to reapply?</label><select id="independentNonchemicalRevocation"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
@@ -1753,7 +1753,9 @@ function initializeProgressiveExperience() {
   let standardExpanded = false;
   const advanced = $("asof").closest("details");
   const choiceIds = ["credential", "privilegeStatus", "restorationReported", "chemicalRefusal",
-    "previousChemical", "priorHeld", "otherLosses", "trafficHistory", "alcoholHistory"];
+    "previousChemical", "priorHeld", "otherLosses", "trafficHistory", "alcoholHistory", "trafficIsAlcoholContact"];
+  const buttonBacked = new Set(["credential", "privilegeStatus", "trafficHistory", "alcoholHistory",
+    "chemicalRefusal", "priorHeld", "trafficIsAlcoholContact"]);
   const guidedOnlyStates = new Map(choiceIds.map(id => {
     const control = $(id);
     return [id, {hidden:control.hidden, visuallyHidden:control.classList.contains("visually-hidden-control")}];
@@ -1761,12 +1763,25 @@ function initializeProgressiveExperience() {
   const headings = [...stepsRoot.querySelectorAll(".question-step > h2")];
   const guidedHeadings = headings.map(heading => heading.textContent);
   const entryHeadings = {dob:"Applicant", credential:"Credential", status:"Driving privilege", record:"Driving history"};
+  const compactLabels = {
+    restorationReported:"Previous suspension or revocation?",
+    otherLosses:"Additional loss periods?",
+    chemicalRefusal:"Chemical refusal revocation?",
+    previousChemical:"Chemical refusal revocation?",
+    trafficHistory:"Point-assessed conviction in the past 12 months?",
+    nonalcoholicTrafficHistory:"Separate nonalcoholic conviction?",
+    outOfStateHeld:"Previously licensed or permitted in another state?"
+  };
+  const quickLabels = Object.entries(compactLabels).map(([id, shortText]) => {
+    const label = $(id).labels[0];
+    return {label, originalText:label.firstChild.textContent, shortText};
+  });
   for (const id of choiceIds) {
     const control = $(id);
     let previous;
     control.addEventListener("focus", () => { previous = control.value; });
     control.addEventListener("change", () => {
-      if (!quick.open || !["credential", "privilegeStatus", "trafficHistory", "alcoholHistory", "chemicalRefusal", "priorHeld"].includes(id)) return;
+      if (!quick.open || !buttonBacked.has(id)) return;
       const value = control.value;
       if (id === "credential") window.__credentialAnswered = Boolean(value);
       if (id === "privilegeStatus") window.__privilegeAnswered = Boolean(value);
@@ -1786,7 +1801,10 @@ function initializeProgressiveExperience() {
     if (focus) $("eligibilityDashboard").before(quick);
     else standardPosition.after(quick);
     quick.open = focus || standardExpanded;
-    if (quick.open) $("quickFields").append(advanced, stepsRoot);
+    if (quick.open) {
+      $("quickFields").append(stepsRoot);
+      $("dob-start").append(advanced);
+    }
     else {
       $("formCard").append(advanced);
       guidedPosition.after(stepsRoot);
@@ -1809,6 +1827,9 @@ function initializeProgressiveExperience() {
     headings.forEach((heading,index) => {
       heading.textContent = quick.open ? entryHeadings[heading.parentElement.dataset.step] : guidedHeadings[index];
     });
+    for (const {label, originalText, shortText} of quickLabels) {
+      label.firstChild.textContent = quick.open ? shortText + " " : originalText;
+    }
   }
   quick.addEventListener("toggle", () => {
     if (!$("liteModeToggle").checked) standardExpanded = quick.open;
@@ -1822,6 +1843,9 @@ function initializeProgressiveExperience() {
     .observe(flow, { attributes:true, attributeFilter:["class"] });
   overview.hidden = true;
   const stepMap = Object.fromEntries(Array.from(stepsRoot.querySelectorAll("[data-step]")).map(el=>[el.dataset.step,el]));
+  // Put each conditional group after the choice that reveals it.
+  $("lossTypeWrap").after($("restoreDateWrap"), $("chemicalWrap"));
+  $("reinstatementFromWrap").after($("actualReinstatementDateWrap"), $("previousPermitReissueWrap"));
   stepsRoot.append(stepMap.dob, stepMap.credential, stepMap.status, stepMap.record);
   const move = (id, step) => { const node=$(id); if(node) stepMap[step].appendChild(node); };
   // Move original input groups into the step that asks for them.
@@ -2577,7 +2601,7 @@ window.addEventListener("DOMContentLoaded", () => {
   ["dob","credential","credentialIssue","credentialExpiry",...transactionEvidenceFields,"priorHeld","priorCredentialType","priorCredentialIssue","priorLicenseExpiry","privilegeStatus","chemicalRefusal","restoreDate","hours40","night10","traffic","alcohol"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",()=>{updateConditionalFields();scheduleAutoCalculation();if(window.__updateApplicantOverview)window.__updateApplicantOverview();});});
   /* Replace short binary selects with compact, accessible button choices while
      retaining the original select as the single source of truth for calculations. */
-  ["hours40","night10","chemicalRefusal","priorHeld","restorationReported","previousChemical","otherLosses"].forEach(id=>{
+  ["hours40","night10","chemicalRefusal","priorHeld","restorationReported","previousChemical","otherLosses","trafficIsAlcoholContact"].forEach(id=>{
     const select=$(id); if(!select) return;
     const opts=Array.from(select.options).filter(o=>o.value);
     if(opts.length!==2) return;

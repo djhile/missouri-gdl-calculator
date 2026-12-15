@@ -4,6 +4,8 @@
 
 Standard Mode puts the applicant information strip above the primary workspace and places Quick Entry below it. Focus Mode promotes Quick Entry next to Live Eligibility Summary. Both presentations move the existing controls and keep a single calculation input. Applicant Overview retains its existing targeted edit and cancellation flow.
 
+Quick Entry uses compact labels, native selects and the same applicable dates as Guided. The advanced calculation date follows date of birth. Guided uses Yes and No buttons for the enforcement-contact follow-up. The browser accepts Tab from the Quick Entry credential selection to its newly revealed issue date.
+
 Current loss records carry an effective start and a projected reinstatement date. Previous periods carry an effective start and an actual reinstatement date. Initial periods carry forward into Driving History. Additional periods use stable editor identifiers and share the authoritative `drivingLossPeriods` adapter. The engine checks duplicates and chronology and routes periods into the existing transaction and permit-holding calculations. Chemical refusal uses the reported effective start for alcohol evidence. Credential validity and exceptional transaction evidence can still require confirmation.
 
 ### R2 acceptance checklist
