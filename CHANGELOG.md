@@ -2,6 +2,8 @@
 
 ## UX01 owner-directed layout restoration
 
+- Applied the supplied desktop concept to the live calculator. Added a compact applicant strip, side-by-side questionnaire and summary cards, a compact Quick Entry grid and a three-card milestone row.
+- Kept Guided visible while the compact Quick Entry grid is expanded in Standard Mode. Focus Mode and the all-fields control open the full shared workspace.
 - Ordered conditional fields after their controlling choices. Added guided Yes and No buttons for the alcohol enforcement-contact follow-up and kept native selects in Quick Entry.
 - Shortened Quick Entry labels, placed the optional calculation date after date of birth, and clarified the distinction between restricted permission and full reinstatement.
 - Restored the guided and professional entry distinction from MOGDL-Main. Guided questions use choice buttons. Quick Entry uses native selectors and date fields with the same underlying answers.

@@ -53,6 +53,28 @@ with sync_playwright() as playwright:
         capture("credential")
         advance()
         active("status")
+        if width >= 820:
+            page.locator("#quickEntry > summary").press("Enter")
+            expect(page.locator("#quickPreview-credential")).to_have_value("Instruction Permit")
+            expect(page.locator("#quickPreview-credentialIssue")).to_have_value("2026-01-06")
+            page.locator("#quickPreview-credentialExpiry").fill("2027-01-07")
+            page.locator("#quickPreview-credentialExpiry").press("Tab")
+            expect(page.locator("#credentialExpiry")).to_have_value("2027-01-07")
+            page.locator("#quickPreview-credentialExpiry").fill("2027-01-06")
+            page.locator("#quickPreview-credentialExpiry").press("Tab")
+            expect(page.locator("#questionFlow")).to_be_visible()
+            expect(page.locator("#activeLossAnswer")).to_be_hidden()
+            expect(page.locator("#privilegeStatus")).to_be_hidden()
+            expect(page.locator("#dashCurrentCredential")).to_have_text("Instruction Permit")
+            assert page.evaluate("""() => {
+                const bounds = id => document.getElementById(id).getBoundingClientRect();
+                return Math.abs(bounds('questionFlow').top - bounds('eligibilityDashboard').top) < 2
+                    && bounds('questionFlow').right < bounds('eligibilityDashboard').left
+                    && bounds('quickEntry').top >= bounds('questionFlow').bottom
+                    && Math.abs(bounds('permitMilestoneCard').top - bounds('intermediateMilestoneCard').top) < 2;
+            }""")
+            capture("desktop-concept")
+            page.locator("#quickEntry > summary").press("Enter")
         choice("privilegeStatus", "none")
         page.locator('[data-answer-field="restorationReported"][data-value="No"]').click()
         page.locator("#credentialValidity").select_option("valid")
@@ -75,6 +97,7 @@ with sync_playwright() as playwright:
 
         page.locator("#resetBtn").click()
         page.locator("#quickEntry > summary").press("Enter")
+        page.locator("#quickAllFields").click()
         page.locator("#dob").fill("2010-01-06")
         page.locator("#credential").select_option("Instruction Permit")
         page.locator("#credential").press("Tab")
@@ -148,6 +171,7 @@ with sync_playwright() as playwright:
         quick = page.locator("#quickEntry")
         expect(quick).not_to_have_attribute("open", "")
         quick.locator(":scope > summary").press("Enter")
+        page.locator("#quickAllFields").click()
         expect(quick.locator("#dob")).to_be_visible()
         assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(el=>el.id)).size === document.querySelectorAll('[id]').length")
         expect(quick.locator("#lossHistorySummary")).to_contain_text("December 10, 2026")

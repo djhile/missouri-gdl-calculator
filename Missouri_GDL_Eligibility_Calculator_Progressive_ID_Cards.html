@@ -426,6 +426,62 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
   #printRecap .print-evidence li { margin-bottom: 1mm; overflow-wrap: anywhere; break-inside: avoid; }
 }
 #questionSkip { background: none !important; border: 0; color: var(--primary) !important; box-shadow: none; text-decoration: underline; grid-column: 1 / -1; order: 3; justify-self: center; }
+
+/* The approved desktop concept uses one quiet work surface with compact cards. */
+html:not([data-theme=dark]) { --bg:#f0f4f6; --surface:#fff; }
+.site-nav { max-width:1160px; min-height:48px; margin:12px auto 0; padding:4px 14px; border-radius:9px; box-shadow:none; }
+.site-nav .brand-mark, .phase3-intro.hero { display:none; }
+.page-intro { margin:12px 0 15px; }
+.page-intro h1 { font-size:clamp(1.45rem,3vw,2rem); }
+html:not([data-theme=dark]) .page-intro h1 { color:#143957; }
+.applicant-strip { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin-bottom:12px; }
+.applicant-strip h2, .question-flow-head h2, .dashboard-heading h2 { font-size:.95rem; color:var(--ink); margin:0; }
+.applicant-strip .overview-chips { margin:6px 0 0; }
+.overview-chip { padding:3px 8px; }
+.intake-layout { gap:10px; margin-bottom:12px; }
+.intake-layout > :is(.question-flow,.eligibility-dashboard,.applicant-overview) {
+  border-radius:12px; padding:13px; box-shadow:none; background:var(--surface); margin:0;
+}
+.question-progress-track { margin:9px 0 12px; height:4px; }
+.question-step h2 { font-size:1.03rem; }
+.question-step[data-step="status"] :is(.section-intro,#privilegeSection > h3,#privilegeSection > p) { display:none; }
+#privilegeSection select[hidden], #activeLossGroup { display:none!important; }
+#privilegeSection > .grid:first-of-type > :is(div:first-child,#lossTypeWrap) { grid-column:1 / -1; }
+#privilegeSection > .grid:first-of-type > div:first-child { order:2; }
+#lossTypeWrap .choice-btn { font-size:.83rem; white-space:normal; }
+.question-nav { margin-top:12px; }
+.question-nav :is(#questionBack,#questionNext) { flex:1; }
+.question-nav #questionBack { background:var(--surface)!important; color:var(--ink)!important; border:1px solid var(--line); box-shadow:none; }
+.dashboard-heading { padding-bottom:8px; border-bottom:1px solid var(--line); }
+.dashboard-metrics { grid-template-columns:minmax(0,1fr); gap:8px; margin:10px 0; }
+.dashboard-metrics .dash-metric { border:0; padding:0; background:transparent; }
+.dashboard-metrics .dash-metric strong { font-size:.95rem; }
+#quickEntry { border-radius:12px; padding:0 12px 8px; box-shadow:none; margin-bottom:12px; }
+#quickEntry > summary { min-height:44px; display:flex; align-items:center; gap:8px; padding:6px 0; list-style:none; }
+#quickEntry > summary::after { content:"⌄"; margin-left:auto; }
+#quickEntry[open] > summary::after { content:"⌃"; }
+#quickEntry > summary::-webkit-details-marker { display:none; }
+.quick-preview-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.quick-preview-grid > div { min-width:0; }
+.quick-preview-grid :is(input,select) { min-width:0; min-height:36px; margin-top:3px; padding:5px 7px; }
+#quickPreview p { margin:0 0 7px; }
+#quickAllFields { margin-top:8px; }
+#roadmapBoard { background:transparent; border:0; box-shadow:none; padding:0; margin-top:12px; }
+#milestoneDetailDock .milestone-id-card { min-height:100px; border-radius:10px; padding:10px; }
+#milestoneDetailDock .id-avatar { display:none; }
+#milestoneDetailDock .id-card-top { margin-bottom:7px; }
+#milestoneDetailDock .id-card-check { width:22px; height:22px; flex-basis:22px; font-size:.8rem; }
+@media(min-width:740px) {
+  .intake-layout { grid-template-columns:minmax(0,3fr) minmax(0,2fr); align-items:stretch; }
+  #milestoneDetailDock { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  #milestoneDetailDock .milestone-detail-layout { display:contents; }
+  #milestoneDetailDock .milestone-id-card { grid-row:1; height:100%; }
+  #milestoneDetailDock .milestone-detail-panel { grid-column:1 / -1; grid-row:2; }
+}
+@media(max-width:739px) {
+  .site-nav { margin:6px 10px 0; }
+  .quick-preview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 </style>
 </head>
 <body>
@@ -450,7 +506,10 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
 </div>
 <!-- One-question-at-a-time flow. Existing form fields are relocated into these
      panels during initialization so the calculation engine retains its original IDs. -->
-<div id="overviewChips" class="overview-chips" role="region" aria-label="Applicant information" aria-live="polite"></div>
+<section class="applicant-strip" aria-labelledby="applicantStripHeading">
+  <h2 id="applicantStripHeading">Applicant Overview</h2>
+  <div id="overviewChips" class="overview-chips" aria-live="polite"></div>
+</section>
 <div class="intake-layout">
 <section class="question-flow" id="questionFlow" aria-live="polite" aria-label="Applicant questions">
   <div class="question-flow-head"><div><h2 id="questionFlowTitle">Let's get started.</h2></div><span class="question-progress" id="questionProgress">Step 1</span></div>
@@ -469,13 +528,25 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
 <!-- Live dashboard uses engine output only for personalized dates. No eligibility rules live here. -->
 <section class="eligibility-dashboard" id="eligibilityDashboard" aria-labelledby="dashboardHeading">
   <div class="dashboard-heading"><div><h2 id="dashboardHeading">Live eligibility summary</h2><p id="dashboardHint">Complete applicable questions to unlock personalized dates.</p></div><span id="dashboardState" class="dashboard-state">Awaiting answers</span></div>
-  <div class="dashboard-metrics" aria-live="polite"><div class="dash-metric"><span>Licensing transaction</span><strong id="dashCredential">—</strong></div><div class="dash-metric"><span>Projected eligibility</span><strong id="dashDate">—</strong></div></div>
+  <div class="dashboard-metrics" aria-live="polite">
+    <div class="dash-metric"><span>Current credential</span><strong id="dashCurrentCredential">Pending answers</strong></div>
+    <div class="dash-metric"><span>Next credential</span><strong id="dashCredential">Pending answers</strong></div>
+    <div class="dash-metric"><span>Earliest projected date</span><strong id="dashDate">Pending answers</strong></div>
+  </div>
   <dl class="summary-facts" id="summaryFacts" aria-live="polite"></dl>
   <p id="dashboardError" class="calculation-error" role="alert" hidden></p>
   <p id="dashboardExplanation" class="dashboard-explanation" hidden></p>
   <nav class="dashboard-links" aria-label="Calculator sections"><a href="#applicantOverview" id="jumpApplicant">Edit applicant information</a><a href="#roadmapBoard">View credential requirements ↓</a></nav></section>
 </div>
-<details class="card no-print" id="quickEntry"><summary>Quick Entry</summary><div id="quickFields"></div></details>
+<details class="card no-print" id="quickEntry">
+  <summary><span aria-hidden="true">⌨</span> Quick Entry</summary>
+  <div id="quickPreview">
+    <p class="help">Enter applicant information directly.</p>
+    <div class="quick-preview-grid" id="quickPreviewFields"></div>
+    <button type="button" class="light" id="quickAllFields">Open all Quick Entry fields</button>
+  </div>
+  <div id="quickFields"></div>
+</details>
 <details class="applicant-overview" id="applicantOverview">
   <summary><div class="overview-summary"><span class="overview-title">Applicant Overview</span></div></summary>
   <div class="overview-content"><p class="help" id="overviewHint">Select a pencil to edit. Required follow-ups are highlighted automatically.</p><button type="button" class="light no-print question-secondary-action" id="reopenQuestionFlow"><span class="btn-icon" aria-hidden="true">☷</span> Back to Questions</button><div class="overview-grid" id="overviewGrid"></div></div>
@@ -1340,6 +1411,7 @@ function updateConditionalFields() {
   /* The examination checklist appears only on the Revocation path.
      Chemical Refusal Revocation has distinct legal requirements and is not auto-classified. */
   updateRevocationNote();
+  window.__syncQuickPreview?.();
 }
 
 /* Validate required and logically consistent dates before any estimate is made.
@@ -1751,6 +1823,7 @@ function initializeProgressiveExperience() {
   quick.before(standardPosition);
   flow.after(overview);
   let standardExpanded = false;
+  let allFields = false;
   const advanced = $("asof").closest("details");
   const choiceIds = ["credential", "privilegeStatus", "restorationReported", "chemicalRefusal",
     "previousChemical", "priorHeld", "otherLosses", "trafficHistory", "alcoholHistory", "trafficIsAlcoholContact"];
@@ -1796,12 +1869,61 @@ function initializeProgressiveExperience() {
   $("credential").options[0].textContent = "Never issued a credential";
   $("credential").add(new Option("Select a credential", ""), 0);
   $("privilegeStatus").options[1].textContent = "No";
+  // The compact workspace uses projections of the existing controls. Each
+  // change goes through the same setters and dependent-field validation.
+  const previewControls = [
+    ["dob","Date of birth"], ["credential","Most recent credential"],
+    ["credentialValidity","Credential status"], ["originalPermitIssue","Original issue date"],
+    ["credentialIssue","Latest issue date"], ["credentialExpiry","Expiration date"]
+  ].map(([id, caption]) => {
+    const source = $(id);
+    const input = source.cloneNode(true);
+    const wrap = document.createElement("div");
+    const label = document.createElement("label");
+    input.id = "quickPreview-" + id;
+    input.hidden = false;
+    input.classList.remove("visually-hidden-control");
+    input.removeAttribute("aria-hidden");
+    input.removeAttribute("tabindex");
+    label.htmlFor = input.id;
+    label.textContent = caption;
+    wrap.append(label, input);
+    $("quickPreviewFields").append(wrap);
+    input.addEventListener("change", () => {
+      if (id === "credential") window.__credentialAnswered = Boolean(input.value);
+      setApplicantAnswer(id, input.value);
+      source.dispatchEvent(new Event("change", {bubbles:true}));
+      updateConditionalFields();
+      scheduleAutoCalculation();
+      window.__updateApplicantOverview?.();
+    });
+    return {id, source, input, wrap};
+  });
+  window.__syncQuickPreview = () => {
+    const fields = applicantEvidenceFields(readApplicantInput());
+    const hasCredential = window.__credentialAnswered && $("credential").value !== "None" && Boolean($("credential").value);
+    const hasPermit = $("credential").value === "Instruction Permit";
+    const basis = $("permitHistoryBasis").value;
+    for (const {id, source, input, wrap} of previewControls) {
+      const value = id === "credential" && !window.__credentialAnswered ? "" :
+        id === "originalPermitIssue" && basis === "first" ? $("credentialIssue").value : source.value;
+      if (source instanceof HTMLSelectElement) {
+        [...source.options].forEach((option, index) => { input.options[index].hidden = option.hidden; });
+      }
+      if (input.value !== value) input.value = value;
+      wrap.hidden = id === "credential" ? !$("dob").value : id === "dob" ? false :
+        id === "originalPermitIssue" ? !hasPermit : !hasCredential;
+      input.disabled = id === "credentialValidity" ? !fields.includes(id) :
+        id === "originalPermitIssue" ? !fields.includes(id) : false;
+    }
+  };
   function syncWorkspace() {
     const focus = $("liteModeToggle").checked;
+    const direct = focus || (quick.open && allFields);
     if (focus) $("eligibilityDashboard").before(quick);
     else standardPosition.after(quick);
     quick.open = focus || standardExpanded;
-    if (quick.open) {
+    if (direct) {
       $("quickFields").append(stepsRoot);
       $("dob-start").append(advanced);
     }
@@ -1809,12 +1931,13 @@ function initializeProgressiveExperience() {
       $("formCard").append(advanced);
       guidedPosition.after(stepsRoot);
     }
-    flow.classList.toggle("direct-entry", quick.open);
+    flow.classList.toggle("direct-entry", direct);
+    $("quickPreview").hidden = direct;
     for (const id of choiceIds) {
       const control = $(id), state = guidedOnlyStates.get(id);
-      control.hidden = !quick.open && state.hidden;
-      control.classList.toggle("visually-hidden-control", !quick.open && state.visuallyHidden);
-      if (quick.open || !state.visuallyHidden) {
+      control.hidden = !direct && state.hidden;
+      control.classList.toggle("visually-hidden-control", !direct && state.visuallyHidden);
+      if (direct || !state.visuallyHidden) {
         control.removeAttribute("aria-hidden");
         control.removeAttribute("tabindex");
       } else {
@@ -1822,17 +1945,24 @@ function initializeProgressiveExperience() {
         control.tabIndex = -1;
       }
     }
-    if (quick.open && !window.__credentialAnswered) $("credential").value = "";
-    if (quick.open && !window.__privilegeAnswered) $("privilegeStatus").value = "";
+    if (direct && !window.__credentialAnswered) $("credential").value = "";
+    if (direct && !window.__privilegeAnswered) $("privilegeStatus").value = "";
     headings.forEach((heading,index) => {
-      heading.textContent = quick.open ? entryHeadings[heading.parentElement.dataset.step] : guidedHeadings[index];
+      heading.textContent = direct ? entryHeadings[heading.parentElement.dataset.step] : guidedHeadings[index];
     });
     for (const {label, originalText, shortText} of quickLabels) {
-      label.firstChild.textContent = quick.open ? shortText + " " : originalText;
+      label.firstChild.textContent = direct ? shortText + " " : originalText;
     }
+    window.__syncQuickPreview();
   }
+  $("quickAllFields").addEventListener("click", () => {
+    allFields = true;
+    syncWorkspace();
+    $("dob").focus();
+  });
   quick.addEventListener("toggle", () => {
     if (!$("liteModeToggle").checked) standardExpanded = quick.open;
+    if (!quick.open && !$("liteModeToggle").checked) allFields = false;
     syncWorkspace();
   });
   quick.querySelector("summary").addEventListener("click", event => {
@@ -1928,8 +2058,7 @@ function initializeProgressiveExperience() {
     $("questionBack").innerHTML = '<span class="btn-icon" aria-hidden="true">←</span> Back';
     $("questionSkip").textContent = "Skip questions";
     stepMap.record.classList.toggle("irrelevant-record", !gdlHistoryRequired() && !lossHistoryApplicable());
-    const names={dob:"About you",record:"Driving History",status:"Driving privilege",credential:"Credential history",credentialDates:"Credential history",permit:"Additional requirements"};
-    $("questionFlowTitle").textContent=names[activeSteps[current]]||"Applicant questions";
+    $("questionFlowTitle").textContent="Guided Questionnaire";
     updateOverview();
     if(moveFocus){const heading=stepsRoot.querySelector(".question-step.active h2");if(heading){heading.tabIndex=-1;heading.focus();}}
   }
@@ -2294,6 +2423,7 @@ function initializeProgressiveExperience() {
     flow.classList.remove("hidden");
     overview.open=false;
     standardExpanded=false;
+    allFields=false;
     syncWorkspace();
     renderStep();
   };
@@ -2431,8 +2561,11 @@ function renderEligibilityDashboard(result){
   const asof=D($("asof").value)||today(), dob=D($("dob").value);
   const held = result?.full.state === "current" ? result.full : null;
   const next=result?.next, nextDate=next?.dateISO|| (next?.date?iso(next.date):null);
-  $("dashCredential").textContent=next?.nextLabel || next?.name || held?.name || "—";
-  $("dashDate").textContent=nextDate?fmt(D(nextDate)):"—";
+  const selected = $("credential");
+  $("dashCurrentCredential").textContent = window.__credentialAnswered
+    ? selected.selectedOptions[0]?.textContent || "Pending answers" : "Pending answers";
+  $("dashCredential").textContent=next?.baselineName || next?.name || held?.name || (result ? "See credential requirements" : "Pending answers");
+  $("dashDate").textContent=nextDate?fmt(D(nextDate)):(result ? "Review required" : "Pending answers");
   $("dashboardState").textContent=result?(nextDate ? "Projection available" : held ? "Highest credential already held" : "Review required"):"Awaiting answers";
   $("dashboardHint").textContent=result?.applicantStatus.primary === "Eligible" ? "No active loss was reported. Each licensing action has separate requirements." : result ? "Based on your reported information. Dates remain conditional on applicable requirements." : "Complete applicable questions to unlock personalized dates.";
   const summary = $("summaryFacts");
