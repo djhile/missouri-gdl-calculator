@@ -2,6 +2,8 @@
 
 ## UX01 authorized development
 
+The owner directed the design back to the last MOGDL-Main dialogue, which identified `b0987f9` as its starting UX01 checkpoint. The corrective branch history preserves the later dated privilege model and reapplies the approved interaction design. Owner review covers guided choice buttons, direct keyboard entry, and expanded Quick Entry in Focus Mode.
+
 The UX01-R2 recovery restored `b0987f9` and preserved the interrupted changes in a local recovery reference. R2 continues the approved work on `phase-3-design` under draft PR #6. The [R2 acceptance record](UX01_ACCEPTANCE.md#ux01-r2) tracks the implementation, known limitations, and manual review.
 
 The owner approved R01–R07 and separately authorized implementation. The four-screen intake and conditional projection contract are developed under draft PR #6. The [UX01 acceptance guide](UX01_ACCEPTANCE.md) records input handling, the protected public checkpoint and the local review procedure.

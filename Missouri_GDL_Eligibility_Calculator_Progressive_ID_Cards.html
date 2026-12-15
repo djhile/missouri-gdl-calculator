@@ -353,6 +353,13 @@ html[data-theme=dark] .development-preview-notice a { color: inherit !important;
 #quickEntry summary { cursor:pointer; padding:10px; font-weight:700; }
 #quickFields #questionSteps { display:grid; gap:16px; }
 #quickFields .question-step { display:block; min-width:0; min-height:0; }
+#quickFields :is(.credential-picker, .simple-choice, #lossTypeWrap .choice-row, .section-intro) { display:none; }
+#quickFields .question-step > h2 { font-size:1.05rem; margin-bottom:8px; }
+#quickFields .record-answer-grid { grid-template-columns:minmax(0,1fr); }
+#quickFields .record-answer { padding:0; border:0; background:transparent; }
+#quickFields select { min-width:0; }
+#quickFields .question-step { padding:12px; border:1px solid var(--line); border-radius:10px; }
+.lite-mode :is(.page-intro, .dashboard-planning) { display:none!important; }
 #quickFields .irrelevant-record, #questionFlow.direct-entry, #applicantOverview[hidden],
 .lite-mode #applicantOverview { display:none!important; }
 #overviewChips:not(:empty) { margin-bottom:12px; }
@@ -563,6 +570,7 @@ html[data-theme=dark] .milestone-detail-layout .milestone-id-card {
   <div class="grid">
     <div id="restorationReportedWrap" class="hidden"><label for="restorationReported">Have you ever previously been suspended or revoked?</label><select id="restorationReported"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
     <div id="actualReinstatementDateWrap" class="hidden"><label for="actualReinstatementDate">Actual full reinstatement date</label><input id="actualReinstatementDate" type="date"></div>
+    <div id="previousPermitReissueWrap" class="hidden"><label for="previousPermitReissue">Qualifying replacement permit issue date, if confirmed</label><input id="previousPermitReissue" type="date"></div>
     <div id="reinstatementFromWrap" class="hidden"><label for="reinstatementFrom">Previous action</label><select id="reinstatementFrom"><option value="">Select an answer</option><option value="suspension">Suspension</option><option value="revocation">Revocation</option></select><label for="previousLossStart">Previous loss effective start date</label><input id="previousLossStart" type="date"><div id="previousChemicalWrap" class="hidden"><label for="previousChemical">Was this a Chemical Refusal Revocation?</label><select id="previousChemical"><option value="">Select an answer</option><option>Yes</option><option>No</option></select></div></div>
     <div id="independentNonchemicalRevocationWrap" class="hidden"><label for="independentNonchemicalRevocation">Does a separate revocation still require you to reapply?</label><select id="independentNonchemicalRevocation"><option value="">Select an answer</option><option>Yes</option><option>No</option></select><div class="help">Confirm this with Missouri DOR if your record is unclear.</div></div>
   </div>
@@ -797,7 +805,7 @@ function invalidateDependentAnswers(id) {
   const trafficEvidence = ["trafficClassification", "trafficIsAlcoholContact", "nonalcoholicTrafficHistory", "nonalcoholicTrafficDate"];
   const record = ["trafficHistory", "alcoholHistory", "traffic", "alcohol", "alcoholEvents", ...trafficEvidence];
   const privilege = ["restoreDate", "currentLossStart", "chemicalRefusal", "suspensionRecordType", "qualifyingAlcoholActionDate"];
-  const history = ["actualReinstatementDate", "previousLossStart", "previousChemical", "reinstatementFrom"];
+  const history = ["actualReinstatementDate", "previousLossStart", "previousChemical", "previousPermitReissue", "reinstatementFrom"];
   const activeEvidence = $("actualReinstatementDate").value ? evidence.filter(id => !["outstandingRetest", "reapplicationRequired"].includes(id)) : evidence;
   const exams = ["writtenExamCompletedDate", "skillsExamCompletedDate", "writtenExamRetestOn", "skillsExamRetestOn", "intendedCredential", "intendedIssuanceDate"];
   const dependencies = {
@@ -1160,15 +1168,30 @@ function syncComplexEvidence(id, force = false) {
   if (!force && source.dataset.renderedValue === source.value) return;
   source.dataset.renderedValue = source.value;
   delete host.dataset.unsaved;
-  host.replaceChildren(evidenceListEditor(id, source.value, value => {
+  const notice = document.createElement("p");
+  notice.className = "help";
+  notice.setAttribute("role", "status");
+  const cancel = () => {
+    syncComplexEvidence(id, true);
+    host.querySelector("button").focus();
+  };
+  const editor = evidenceListEditor(id, source.value, value => {
     setApplicantAnswer(id, value);
     syncComplexEvidence(id, true);
     source.dispatchEvent(new Event("change", { bubbles: true }));
     host.querySelector("button").focus();
-  }, () => {
-    syncComplexEvidence(id, true);
-    host.querySelector("button").focus();
-  }, () => { host.dataset.unsaved = "true"; }));
+  }, cancel, () => {
+    if (host.dataset.unsaved) return;
+    host.dataset.unsaved = "true";
+    notice.textContent = "Unapplied edits. Results still use the last applied entries.";
+  });
+  editor.addEventListener("keydown", event => {
+    if (event.key === "Escape" && host.dataset.unsaved) {
+      event.preventDefault();
+      cancel();
+    }
+  });
+  host.replaceChildren(notice, editor);
 }
 
 function applicantEvidenceFields(input) {
@@ -1207,6 +1230,11 @@ function applicantEvidenceFields(input) {
 }
 
 function updateConditionalFields() {
+  for (const button of document.querySelectorAll('[data-select="credential"], [data-select="privilegeStatus"]')) {
+    const field = button.dataset.select;
+    const answered = field === "credential" ? window.__credentialAnswered : window.__privilegeAnswered;
+    button.setAttribute("aria-pressed", String(Boolean(answered && $(field).value === button.dataset.value)));
+  }
   for (const button of document.querySelectorAll("[data-history], .simple-choice [data-answer-field]")) {
     const field = button.dataset.history || button.dataset.answerField;
     button.setAttribute("aria-pressed", String($(field).value === button.dataset.value));
@@ -1232,7 +1260,7 @@ function updateConditionalFields() {
     button.hidden = !choices.includes(button.dataset.value);
     button.classList.toggle("hidden", button.hidden);
   }
-  for (const option of $("credential").options) option.hidden = !choices.includes(option.value);
+  for (const option of $("credential").options) option.hidden = Boolean(option.value) && !choices.includes(option.value);
   setVisible("alcoholEventsWrap", false);
 
   setVisible("credentialDatesSection", starterComplete && credential !== "None");
@@ -1256,6 +1284,9 @@ function updateConditionalFields() {
   const applicable = applicantEvidenceFields(readApplicantInput());
   for (const id of transactionEvidenceFields) setVisible(id + "Wrap", applicable.includes(id));
   setVisible("previousChemicalWrap", $("reinstatementFrom").value === "revocation");
+  setVisible("previousPermitReissueWrap", $("restorationReported").value === "Yes" &&
+    $("reinstatementFrom").value === "revocation" && $("previousChemical").value === "No" &&
+    (credential === "Instruction Permit" || (credential === "Nondriver ID" && $("priorCredentialType").value === "Instruction Permit")));
   setVisible("otherLossesWrap", lossHistoryApplicable());
   document.querySelector("#recordQuestionBlock .record-answer-grid").classList.toggle("hidden", !gdlHistoryRequired());
   $("lossHistorySummary").textContent = readApplicantInput().drivingLossPeriods.filter(row => row.startDate && row.restorationDate)
@@ -1353,7 +1384,10 @@ function readApplicantInput() {
   if (input.restorationReported === "Yes") input.drivingLossPeriods.push({
     id: "first-previous", type: input.reinstatementFrom, startDate: value("previousLossStart"),
     restorationDate: input.actualReinstatementDate,
-    chemicalRefusal: input.reinstatementFrom === "revocation" ? value("previousChemical") : ""
+    chemicalRefusal: input.reinstatementFrom === "revocation" ? value("previousChemical") : "",
+    permitReissueDate: input.reinstatementFrom === "revocation" && value("previousChemical") === "No" &&
+      (input.credential === "Instruction Permit" || (input.credential === "Nondriver ID" && input.priorCredentialType === "Instruction Permit"))
+      ? value("previousPermitReissue") : ""
   });
   if (lossHistoryApplicable() && value("otherLosses") === "Yes") input.drivingLossPeriods.push(...readLossRows(value("additionalLosses")));
   const carried = establishedAlcoholDate(input.drivingLossPeriods);
@@ -1718,6 +1752,35 @@ function initializeProgressiveExperience() {
   flow.after(overview);
   let standardExpanded = false;
   const advanced = $("asof").closest("details");
+  const choiceIds = ["credential", "privilegeStatus", "restorationReported", "chemicalRefusal",
+    "previousChemical", "priorHeld", "otherLosses", "trafficHistory", "alcoholHistory"];
+  const guidedOnlyStates = new Map(choiceIds.map(id => {
+    const control = $(id);
+    return [id, {hidden:control.hidden, visuallyHidden:control.classList.contains("visually-hidden-control")}];
+  }));
+  const headings = [...stepsRoot.querySelectorAll(".question-step > h2")];
+  const guidedHeadings = headings.map(heading => heading.textContent);
+  const entryHeadings = {dob:"Applicant", credential:"Credential", status:"Driving privilege", record:"Driving history"};
+  for (const id of choiceIds) {
+    const control = $(id);
+    let previous;
+    control.addEventListener("focus", () => { previous = control.value; });
+    control.addEventListener("change", () => {
+      if (!quick.open || !["credential", "privilegeStatus", "trafficHistory", "alcoholHistory", "chemicalRefusal", "priorHeld"].includes(id)) return;
+      const value = control.value;
+      if (id === "credential") window.__credentialAnswered = Boolean(value);
+      if (id === "privilegeStatus") window.__privilegeAnswered = Boolean(value);
+      control.value = previous ?? "";
+      setApplicantAnswer(id, value);
+      previous = value;
+      updateConditionalFields();
+      scheduleAutoCalculation();
+      window.__updateApplicantOverview?.();
+    }, {capture:true});
+  }
+  $("credential").options[0].textContent = "Never issued a credential";
+  $("credential").add(new Option("Select a credential", ""), 0);
+  $("privilegeStatus").options[1].textContent = "No";
   function syncWorkspace() {
     const focus = $("liteModeToggle").checked;
     if (focus) $("eligibilityDashboard").before(quick);
@@ -1729,6 +1792,23 @@ function initializeProgressiveExperience() {
       guidedPosition.after(stepsRoot);
     }
     flow.classList.toggle("direct-entry", quick.open);
+    for (const id of choiceIds) {
+      const control = $(id), state = guidedOnlyStates.get(id);
+      control.hidden = !quick.open && state.hidden;
+      control.classList.toggle("visually-hidden-control", !quick.open && state.visuallyHidden);
+      if (quick.open || !state.visuallyHidden) {
+        control.removeAttribute("aria-hidden");
+        control.removeAttribute("tabindex");
+      } else {
+        control.setAttribute("aria-hidden", "true");
+        control.tabIndex = -1;
+      }
+    }
+    if (quick.open && !window.__credentialAnswered) $("credential").value = "";
+    if (quick.open && !window.__privilegeAnswered) $("privilegeStatus").value = "";
+    headings.forEach((heading,index) => {
+      heading.textContent = quick.open ? entryHeadings[heading.parentElement.dataset.step] : guidedHeadings[index];
+    });
   }
   quick.addEventListener("toggle", () => {
     if (!$("liteModeToggle").checked) standardExpanded = quick.open;
@@ -1740,7 +1820,7 @@ function initializeProgressiveExperience() {
   $("liteModeToggle").addEventListener("change", syncWorkspace);
   new MutationObserver(() => { overview.hidden = !flow.classList.contains("hidden"); })
     .observe(flow, { attributes:true, attributeFilter:["class"] });
-    overview.hidden = true;
+  overview.hidden = true;
   const stepMap = Object.fromEntries(Array.from(stepsRoot.querySelectorAll("[data-step]")).map(el=>[el.dataset.step,el]));
   stepsRoot.append(stepMap.dob, stepMap.credential, stepMap.status, stepMap.record);
   const move = (id, step) => { const node=$(id); if(node) stepMap[step].appendChild(node); };
@@ -2182,7 +2262,17 @@ function initializeProgressiveExperience() {
     syncWorkspace();
     renderStep(); $("questionFlow").scrollIntoView({behavior:"smooth",block:"start"});
   });
-  window.__resetProgressiveWizard=()=>{overviewDraft=null;overviewEditingId=null;current=0;activeSteps=buildSteps();$("questionFlow").classList.remove("hidden");$("applicantOverview").open=false;renderStep();};
+  window.__resetProgressiveWizard=()=>{
+    overviewDraft=null;
+    overviewEditingId=null;
+    current=0;
+    activeSteps=buildSteps();
+    flow.classList.remove("hidden");
+    overview.open=false;
+    standardExpanded=false;
+    syncWorkspace();
+    renderStep();
+  };
   // Start with the first question; keep the roadmap cards visible above/below it.
   $("questionFlow").classList.remove("hidden"); $("applicantOverview").classList.remove("hidden"); $("applicantOverview").open=false;
   renderStep();
@@ -2479,7 +2569,7 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
   dateIds.forEach(id => { const el=$(id); if(el && el.type==="date") { const wrap=document.createElement("div"); wrap.className="date-field"; el.parentNode.insertBefore(wrap,el); wrap.appendChild(el); el.addEventListener("input",()=>{if(id==="dob" || id==="asof"){updateConditionalFields();renderAgePreview();if(window.__updateApplicantOverview)window.__updateApplicantOverview();} scheduleAutoCalculation();}); el.addEventListener("change",()=>{updateConditionalFields();renderAgePreview();window.__updateApplicantOverview?.();scheduleAutoCalculation();}); }});
-  for (const id of ["currentLossStart", "previousLossStart", "previousChemical", "otherLosses"]) $(id).addEventListener("change", () => {
+  for (const id of ["currentLossStart", "previousLossStart", "previousChemical", "previousPermitReissue", "otherLosses"]) $(id).addEventListener("change", () => {
     updateConditionalFields();
     scheduleAutoCalculation();
     window.__updateApplicantOverview?.();
@@ -2487,7 +2577,7 @@ window.addEventListener("DOMContentLoaded", () => {
   ["dob","credential","credentialIssue","credentialExpiry",...transactionEvidenceFields,"priorHeld","priorCredentialType","priorCredentialIssue","priorLicenseExpiry","privilegeStatus","chemicalRefusal","restoreDate","hours40","night10","traffic","alcohol"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",()=>{updateConditionalFields();scheduleAutoCalculation();if(window.__updateApplicantOverview)window.__updateApplicantOverview();});});
   /* Replace short binary selects with compact, accessible button choices while
      retaining the original select as the single source of truth for calculations. */
-  ["hours40","night10","chemicalRefusal","priorHeld"].forEach(id=>{
+  ["hours40","night10","chemicalRefusal","priorHeld","restorationReported","previousChemical","otherLosses"].forEach(id=>{
     const select=$(id); if(!select) return;
     const opts=Array.from(select.options).filter(o=>o.value);
     if(opts.length!==2) return;

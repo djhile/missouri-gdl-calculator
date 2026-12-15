@@ -1,5 +1,10 @@
 # Changelog
 
+## UX01 owner-directed layout restoration
+
+- Restored the guided and professional entry distinction from MOGDL-Main. Guided questions use choice buttons. Quick Entry uses native selectors and date fields with the same underlying answers.
+- Trimmed Focus Mode around Quick Entry, Live Eligibility Summary and the credential milestones. Made unapplied history edits explicit and cancelable with Escape.
+
 ## UX01-R2 development
 
 - Added in-place Quick Entry and moved it beside Live Eligibility Summary in Focus Mode. The questionnaire and Quick Entry reuse the same controls and applicant evidence.
