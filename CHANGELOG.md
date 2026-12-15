@@ -1,5 +1,34 @@
 # Changelog
 
+## UX01 owner-directed layout restoration
+
+- Applied the supplied desktop concept to the live calculator. Added a compact applicant strip, side-by-side questionnaire and summary cards, a compact Quick Entry grid and a three-card milestone row.
+- Kept Guided visible while the compact Quick Entry grid is expanded in Standard Mode. Focus Mode and the all-fields control open the full shared workspace.
+- Ordered conditional fields after their controlling choices. Added guided Yes and No buttons for the alcohol enforcement-contact follow-up and kept native selects in Quick Entry.
+- Shortened Quick Entry labels, placed the optional calculation date after date of birth, and clarified the distinction between restricted permission and full reinstatement.
+- Restored the guided and professional entry distinction from MOGDL-Main. Guided questions use choice buttons. Quick Entry uses native selectors and date fields with the same underlying answers.
+- Trimmed Focus Mode around Quick Entry, Live Eligibility Summary and the credential milestones. Made unapplied history edits explicit and cancelable with Escape.
+
+## UX01-R2 development
+
+- Added in-place Quick Entry and moved it beside Live Eligibility Summary in Focus Mode. The questionnaire and Quick Entry reuse the same controls and applicant evidence.
+- Added current and previous effective dates, automatic carry-forward into Driving History, and repeatable historical periods. The authoritative engine validates chronology and duplicates, keeps projected reinstatement separate, and counts overlapping permit interruptions once.
+- Added regression coverage for historical overlap, later qualifying issuance, and an earlier standard revocation followed by chemical refusal. Owner acceptance remains pending.
+
+## UX01 simplified development questionnaire
+
+- Reordered intake to date of birth, recent credential, privilege and history, and the combined driving record. Added age-eligible credential choices and immediate relevant follow-ups.
+- Moved routine training and exams into conditional projections and kept advanced order evidence internal. Preserved the full-evidence calculation path.
+
+## RC1 Phase 3A functional design preview
+
+- Added an owner-facing catalog of 22 selectable synthetic scenarios with normalized evidence, expected results and authoritative outcomes.
+- Made historical permit interruption entry discoverable without a current loss. Added a holding-credit summary, preserved official resources in Focus Mode and verified complex reports on Letter and A4.
+
+- Added Modern Missouri styling, a compact desktop wizard and summary, grouped Applicant Overview, semantic milestone states and an expandable calendar.
+- Added multiple independent examination orders, DOR acceptance dates by component, and structured alcohol actions to the visible intake.
+- Kept partial Overview changes separate from committed eligibility, with full restoration on cancellation. Expanded the printable evidence and added a synthetic browser acceptance utility.
+
 ## RC1 Phase 2.5 final policy reconciliation
 
 - Require qualifying permit reissuance when day 182 falls during ordinary expiration. Resume interrupted credit on actual restoration day for an existing permit or the day after mandatory new issuance.

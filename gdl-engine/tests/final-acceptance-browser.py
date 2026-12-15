@@ -19,6 +19,7 @@ with sync_playwright() as p:
     else:
         page.set_content(HTML.read_text(encoding='utf-8'),wait_until='domcontentloaded')
     def click(s): page.locator(s).click()
+    click('#optionalCalendar > summary')
     def loss(value): click(f'[data-active-loss="{value}"]')
     def next_step(): click('#questionNext')
     def answer(field,value): click(f'[data-history="{field}"][data-value="{value}"]')
@@ -43,19 +44,19 @@ with sync_playwright() as p:
     assert page.locator('#eligibilityTimeline .stage-event time[datetime="2027-11-03"]').count()==1
     assert page.locator('button[data-date="2027-10-01"]').count()==1
     expect(page.locator('#overviewChips')).to_contain_text('Revoked')
-    page.locator('#applicantOverview > summary').click();page.get_by_role('button',name='Edit Currently suspended or revoked?',exact=True).click();edit=page.locator('.overview-item.is-editing select');assert edit.is_visible();assert edit.bounding_box()['x']>=0;edit.select_option('No')
-    expect(page.locator('#dashboardState')).to_have_text('Review required')
-    assert page.evaluate('window.__gdlStructuredResult.baseline.nonChemicalRevocation') is False
+    page.get_by_role('button',name='Edit Currently suspended or revoked?',exact=True).click();edit=page.locator('.overview-item.is-editing select');assert edit.is_visible();assert edit.bounding_box()['x']>=0;edit.select_option('No')
+    expect(page.locator('#dashboardState')).to_have_text('Projection available')
+    assert page.evaluate('window.__gdlStructuredResult.baseline.nonChemicalRevocation') is True
     assert page.locator('#restoreDate').input_value()==''
     assert page.locator('#chemicalRefusal').input_value()==''
-    expect(page.locator('#overviewChips')).to_contain_text('Not determined')
+    expect(page.locator('#overviewChips')).to_contain_text('Revoked')
     page.get_by_role('combobox',name='What is the status of this driving credential?',exact=True).select_option('valid')
     page.get_by_role('combobox',name='Do you still owe complete examinations for reapplication?',exact=True).select_option('No')
     wait_result()
     expect(page.locator('#overviewChips')).to_contain_text('StatusValid')
     page.get_by_role('button',name='Edit Credential expiration date',exact=True).click()
     page.locator('.overview-item.is-editing input').fill('2029-10-06')
-    expect(page.locator('#dashboardState')).to_have_text('Review required')
+    expect(page.locator('#dashboardState')).to_have_text('Projection available')
     assert page.locator('#credentialValidity').input_value()==''
     assert page.locator('#outstandingRetest').input_value()==''
     page.get_by_role('combobox',name='What is the status of this driving credential?',exact=True).select_option('valid')

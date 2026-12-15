@@ -32,7 +32,7 @@ with sync_playwright() as playwright:
                     toggle.press('Space')
                 assert toggle.is_checked() == focus
                 expect(notice).to_be_visible()
-                expect(notice).to_contain_text('Development Preview · RC1 · Phase 2.5')
+                expect(notice).to_contain_text('Development Preview · RC1 · Phase 3A')
                 expect(notice.get_by_role('link', name='Missouri Department of Revenue')).to_have_attribute(
                     'href', 'https://dor.mo.gov/driver-license/')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -40,7 +40,7 @@ with sync_playwright() as playwright:
             page.emulate_media(media='print')
             expect(notice).to_be_hidden()
             expect(page.locator('#printRecap h1')).to_have_text('Missouri GDL Eligibility Summary · RC1 Development Preview')
-            expect(page.locator('#printRecap .print-meta')).to_contain_text('Phase 2.5')
+            expect(page.locator('#printRecap .print-meta')).to_contain_text('Phase 3A')
             expect(page.locator('#printRecap .print-meta')).to_be_visible()
             assert page.pdf().startswith(b'%PDF-')
             page.emulate_media(media='screen')
@@ -48,5 +48,5 @@ with sync_playwright() as playwright:
                 page.get_by_role('switch', name='Dark Mode').press('Space')
         assert not errors, errors
         page.close()
-    print('PASS: RC1 Phase 2.5 notice on mobile, desktop, light, dark, Focus Mode, and PDF.')
+    print('PASS: RC1 Phase 3A notice on mobile, desktop, light, dark, Focus Mode, and PDF.')
     browser.close()

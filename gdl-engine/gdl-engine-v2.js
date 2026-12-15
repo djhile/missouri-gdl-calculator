@@ -160,7 +160,12 @@ function buildEvaluatedRequirements(stage, input, raw, stageDate, stageState) {
       const selected = raw.intermediate.issuancePath === 'traditional';
       for (const [field, id, title] of [['hours40', '40-HOURS', '40 supervised driving hours'], ['night10', '10-NIGHT-HOURS', '10 nighttime driving hours']]) {
         const answer = input[field];
-        if (!['Yes', 'No'].includes(answer)) continue;
+        if (!['Yes', 'No'].includes(answer)) {
+          if (input.projectionMode === true) add('INTERMEDIATE-' + id, title, 'pending',
+            'Complete and certify this training before issuance.',
+            { sourceRuleIds: ['GDL-INTERMEDIATE-TRAINING-40-10'] });
+          continue;
+        }
         const complete = answer === 'Yes';
         add(`${selected ? 'INTERMEDIATE' : 'TRADITIONAL'}-${id}`, selected ? title : `${title} for the traditional route`,
           complete ? 'met' : 'not_met', complete ? 'The applicant reports certifiable completion.' : 'The applicant reports this requirement is outstanding.',
@@ -257,6 +262,10 @@ function buildEligibility(input = {}) {
   const lossInput = Object.fromEntries(lossFields.filter(field => scopedLoss && validation.applicableFields.includes(field)).map(field =>
     [field, field === 'permitLossPeriods' ? parsePermitLossPeriods(input[field]) : parseApplicantDate(input[field])]));
   const restricted = input.restrictedPrivilegeCurrent === 'Yes';
+  const restrictedInLieu = input.projectionMode === true && input.status === 'suspended' &&
+    input.suspensionRecordType === 'restricted_in_lieu';
+  const suspensionUnconfirmed = input.projectionMode === true && input.status === 'suspended' &&
+    input.credential !== 'None' && input.suspensionRecordType !== 'suspension';
   const restrictedMessage = 'Confirm your current restricted driving privilege and credential options with Missouri DOR.';
   const calculationInput = { ...input, controllingEvidence: validation.controllingErrors,
     transactionAwareEarlyGraduation: true,
@@ -265,7 +274,7 @@ function buildEligibility(input = {}) {
       !validation.permitErrors.some(error => error.field === 'permitExpectedReissueDate')
       ? input.permitExpectedReissueDate : null,
     permitEvidenceReview: validation.permitErrors.some(error => !lossFields.includes(error.field)),
-    permitLossEvidenceReview: validation.permitErrors.some(error => lossFields.includes(error.field)),
+    permitLossEvidenceReview: suspensionUnconfirmed || validation.permitErrors.some(error => lossFields.includes(error.field)),
     permitDate: input.credential === 'Instruction Permit' ? input.credentialIssue : (priorPermitDate || input.permitDate),
     trafficDate: record.traffic, intermediateTrafficDate: record.intermediateTraffic, alcoholDate: record.alcohol,
     unconfirmedFullLookback: bounds.full > (input.restoreDate || input.asof) };
@@ -294,6 +303,10 @@ function buildEligibility(input = {}) {
     ordinaryRenewal: evaluateOrdinaryRenewal(applicantFacts, raw.nonChemicalRevocation),
     credentialReturn: evaluateCredentialReturn(applicantFacts, raw)
   };
+  if (suspensionUnconfirmed && transactions.credentialReturn) {
+    transactions.credentialReturn = { ...transactions.credentialReturn, state: 'review',
+      reason: 'restricted_privilege', dateISO: null, renewalAfterReinstatement: null };
+  }
   if (restricted) {
     for (const key of ['ordinaryRenewal', 'credentialReturn']) if (transactions[key]) {
       transactions[key] = { ...transactions[key], state: 'review', reason: 'restricted_privilege',
@@ -381,8 +394,9 @@ function buildEligibility(input = {}) {
 
     return {
       name: name === 'Full License' ? ((stage.state === 'current' ? asof : stage.date) >= age21 ? 'Full License (21+)' : 'Full License (Under 21)') : name, baselineName: name, date: stage.date || null, dateISO: isoDate(stage.date),
-      state: statusForDate(stage.date, asof, stage.directPermitGraduation && stage.state === 'eligible' &&
-        examAssessment?.state !== 'results_valid' ? 'conditional' : stage.state),
+      state: statusForDate(stage.date, asof, (input.projectionMode === true && prospective.has(stage.state)) ||
+        (stage.directPermitGraduation && stage.state === 'eligible' && examAssessment?.state !== 'results_valid')
+        ? 'conditional' : stage.state),
       issuancePath: stage.issuancePath,
       graduation: stage.graduation,
       sequence: stage.graduation?.sequence,
@@ -413,6 +427,7 @@ function buildEligibility(input = {}) {
   const applicantStatus = restricted && input.status === 'none'
     ? { primary: 'Not determined', credentialStatus: 'not_determined', indicators: ['Restricted privilege reported'] }
     : deriveApplicantStatus(applicantFacts, transactions, raw.retestingRequired, validation.controllingErrors);
+  if (restrictedInLieu) applicantStatus.primary = 'Not fully reinstated';
   const presentation = buildPresentation(stages, transactions, applicantFacts, applicantStatus);
   const next = restricted || graduation?.dateISO || intermediateReview || fullReview ? presentation.next
     : raw.next ? stages.find(s => s.baselineName === raw.next.name) || null : null;
@@ -469,5 +484,16 @@ function buildEligibility(input = {}) {
   };
 }
 
-module.exports = { buildEligibility, isoDate, ageAt, parseApplicantDate, requiresGDLHistory,
+function credentialChoices(birth, calculationDate) {
+  const choices = ['None', 'Nondriver ID'];
+  const dob = parseApplicantDate(birth), asof = parseApplicantDate(calculationDate);
+  if (!dob || !asof || dob > asof) return choices;
+  if (asof >= licensingAnniversary(dob, 15)) choices.push('Instruction Permit');
+  if (asof >= licensingAnniversary(dob, 16)) choices.push('Intermediate License');
+  if (asof >= earlyGraduationWindowOpens(dob)) choices.push('Full License');
+  if (asof >= licensingAnniversary(dob, 21)) choices.push('Full License — 21 & Over');
+  return choices;
+}
+
+module.exports = { buildEligibility, credentialChoices, isoDate, ageAt, parseApplicantDate, requiresGDLHistory,
   requiresPermitProgress, validateApplicantInput, getApplicableFields };

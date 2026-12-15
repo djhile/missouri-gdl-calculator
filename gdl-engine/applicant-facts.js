@@ -18,7 +18,8 @@ function normalizeApplicantInput(answers) {
     input.credentialExpiry = null;
     input.credentialValidity = '';
   }
-  if (input.credential !== 'Nondriver ID' || input.priorHeld !== 'Yes') {
+  if ((input.credential !== 'Nondriver ID' && !(input.projectionMode === true && input.credential === 'Full License')) ||
+      input.priorHeld !== 'Yes') {
     input.priorCredentialType = '';
     input.priorCredentialIssue = null;
     input.priorLicenseExpiry = null;

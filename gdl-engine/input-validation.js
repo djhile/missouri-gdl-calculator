@@ -21,6 +21,13 @@ const PRIOR_CREDENTIALS = new Set(['Instruction Permit', 'Intermediate License',
 const DOCUMENT_VALIDITY = ['valid', 'invalid', 'withheld'];
 const EXAM_TRANSACTIONS = ['ordinary_renewal', 'existing_credential', 'credential_return', 'issuance', 'reapplication'];
 
+function priorCredentialApplies(input) {
+  if (input.credential === 'Nondriver ID') return true;
+  const dob = dateOnly(input.dob), asof = dateOnly(input.asof);
+  return input.projectionMode === true && input.credential === 'Full License' &&
+    Boolean(dob && asof && asof < licensingAnniversary(dob, 18));
+}
+
 function transactionQuestionFields(input) {
   const fields = [];
   if (!input.functionalIntake) return fields;
@@ -41,7 +48,8 @@ function transactionQuestionFields(input) {
   const deadline = expiry && retestDeadline(expiry);
   const revocationInput = { ...input, status, credentialIssue: issue,
     actualReinstatementDate: restored,
-    independentNonchemicalRevocation: activeChemical || historicalChemical ? input.independentNonchemicalRevocation : ''
+    independentNonchemicalRevocation: input.drivingLossPeriods || activeChemical || historicalChemical
+      ? input.independentNonchemicalRevocation : ''
   };
   const revocation = revocationIssuance(revocationInput, status === 'revoked' || status === 'suspended');
   const affectedByRevocation = revocation.outstanding.includes(type);
@@ -133,6 +141,7 @@ function privilegeStatus(input) {
 
 function applyLossEvidence(answers) {
   const input = { ...answers, status: privilegeStatus(answers) };
+  if (Array.isArray(input.drivingLossPeriods)) normalizeDrivingLossPeriods(input);
   if (input.functionalIntake && !input.examinationOrders && PRIOR_CREDENTIALS.has(input.credential) &&
       EXAM_TRANSACTIONS.includes(input.examOrderScope)) {
     const components = ['written', 'skills', 'vision', 'roadSigns'].filter(name =>
@@ -158,11 +167,68 @@ function applyLossEvidence(answers) {
     input.reinstatementFrom = '';
     input.credentialIssuedAfterReinstatement = '';
   }
-  if (!(input.status === 'revoked' && input.chemicalRefusal === 'Yes') &&
+  if (!input.drivingLossPeriods && !(input.status === 'revoked' && input.chemicalRefusal === 'Yes') &&
       input.reinstatementFrom !== 'chemical_refusal') {
     input.independentNonchemicalRevocation = '';
   }
   return input;
+}
+
+// Preserve each action for transaction rules. Permit credit uses the existing
+// interval calculation, which counts an overlapping interruption only once.
+function normalizeDrivingLossPeriods(input) {
+  const asof = dateOnly(input.asof), dob = dateOnly(input.dob);
+  const seen = new Set();
+  const current = [];
+  const prior = [];
+  for (const row of input.drivingLossPeriods) {
+    const start = dateOnly(row?.startDate), end = dateOnly(row?.restorationDate);
+    if (!row || typeof row.startDate !== 'string' || typeof row.restorationDate !== 'string') {
+      input.drivingLossReview = true;
+      continue;
+    }
+    const key = [row.type, row.startDate, row.restorationDate, Boolean(row.projected),
+      row.type === 'revocation' ? row.chemicalRefusal : ''].join('|');
+    const reissue = dateOnly(row.permitReissueDate);
+    const invalidReissue = row.permitReissueDate && (!reissue || row.projected || row.type !== 'revocation' ||
+      row.chemicalRefusal !== 'No' || reissue < end || (asof && reissue > asof));
+    if (!start || !end || end < start || (dob && start < dob) || (asof && start > asof) ||
+        (!row.projected && asof && end > asof) || !['suspension', 'revocation'].includes(row.type) ||
+        (row.type === 'revocation' && !YES_NO.has(row.chemicalRefusal)) || seen.has(key) || invalidReissue) {
+      input.drivingLossReview = true;
+      continue;
+    }
+    seen.add(key);
+    (row.projected ? current : prior).push(row);
+  }
+  const active = ['suspended', 'revoked'].includes(input.status);
+  const action = current[0];
+  if (current.length !== Number(active) || (action && action.type !==
+      (input.status === 'revoked' ? 'revocation' : 'suspension'))) input.drivingLossReview = true;
+  prior.sort((a, b) => b.restorationDate.localeCompare(a.restorationDate) ||
+    b.startDate.localeCompare(a.startDate) || a.type.localeCompare(b.type) ||
+    (a.chemicalRefusal || '').localeCompare(b.chemicalRefusal || ''));
+  const latest = prior[0];
+  const standard = row => row.type === 'revocation' && row.chemicalRefusal === 'No';
+  const issue = dateOnly(input.credentialIssue);
+  const unresolved = prior.some(row => standard(row) &&
+    (!PRIOR_CREDENTIALS.has(input.credential) || !issue || issue <= dateOnly(row.restorationDate)));
+  input.independentNonchemicalRevocation = unresolved ? 'Yes' : 'No';
+  input.restorationReported = latest ? 'Yes' : input.restorationReported;
+  input.actualReinstatementDate = latest?.restorationDate || '';
+  input.reinstatementFrom = !latest ? '' : latest.type === 'suspension' ? 'suspension' :
+    standard(latest) ? 'nonchemical_revocation' : 'chemical_refusal';
+  input.restoreDate = action?.restorationDate || '';
+  input.chemicalRefusal = action?.chemicalRefusal || '';
+  if (action?.type === 'suspension' && !input.suspensionRecordType) input.suspensionRecordType = 'suspension';
+  input.permitActiveLossStart = action?.startDate || '';
+  input.permitActualLossStart = latest?.startDate || '';
+  input.permitActualLossRequiresReissue = latest ? standard(latest) : undefined;
+  input.permitActualReissueDate = dateOnly(latest?.permitReissueDate);
+  input.permitLossPeriods = prior.slice(1).map(row => ({
+    ...row, reissueRequired: standard(row) ? 'Yes' : undefined
+  }));
+  if (current.length || prior.length) input.permitCreditInterruption = 'Yes';
 }
 
 function hasValue(value) {
@@ -393,6 +459,10 @@ function validateApplicantInput(input = {}) {
   requireDate('dob', 'Enter the applicant date of birth.');
   requireDate('asof', 'Enter the calculation date.');
   requireValue('credential', 'Select the most recent credential, including No credential when applicable.');
+  if (input.drivingLossReview) add('drivingLossPeriods', 'invalid_history',
+    'Complete each privilege loss period with valid dates and remove any duplicate entries.');
+  if (input.publicLossHistoryComplete === false) add('publicLossHistoryComplete', 'required',
+    'Answer the applicable previous and additional suspension or revocation questions.');
   if (suppliedPrivilegeQuestion) {
     if (!YES_NO.has(input.activeLoss)) add('activeLoss', 'required', 'Answer whether you are currently suspended or revoked.');
     if (input.activeLoss === 'Yes' && !['suspended', 'revoked'].includes(input.lossStatus)) {
@@ -497,13 +567,19 @@ function validateApplicantInput(input = {}) {
     requireDate('credentialExpiry', 'Enter the expiration date printed on the most recent credential.');
     const expiry = dateOnly(input.credentialExpiry);
     checkIssueAge('credentialIssue', issue, input.credential);
+    if (dob && issue && input.credential === 'Full License' && input.fullLicenseBand) {
+      const over21 = issue >= licensingAnniversary(dob, 21);
+      if (over21 !== (input.fullLicenseBand === '21+')) {
+        add('credentialIssue', 'credential_age_band', 'Check the Full License type and the age on its issue date.');
+      }
+    }
     if (issue && asof && issue > asof) add('credentialIssue', 'future_issue_date', 'The most recent credential issue date cannot be after the calculation date.');
     if (issue && expiry && expiry < issue) add('credentialExpiry', 'date_order', 'Credential expiration cannot be earlier than its issue date.');
   }
 
   // Nondriver ID is not a privilege status. Ask about prior driver credentials
   // only on this path, and require all dates if a prior credential is reported.
-  if (input.credential === 'Nondriver ID') {
+  if (priorCredentialApplies(input)) {
     requireValue('priorHeld', 'Indicate whether the applicant previously held an instruction permit or driver license.');
     if (hasValue(input.priorHeld) && !YES_NO.has(input.priorHeld)) {
       add('priorHeld', 'invalid_choice', 'Choose Yes or No.');
@@ -569,8 +645,10 @@ function validateApplicantInput(input = {}) {
   if (permitProgressApplies) {
     if (hasValue(input.hours40) && !YES_NO.has(input.hours40)) add('hours40', 'invalid_choice', 'Choose Yes or No for completion of 40 supervised hours.');
     if (hasValue(input.night10) && !YES_NO.has(input.night10)) add('night10', 'invalid_choice', 'Choose Yes or No for completion of 10 nighttime hours.');
-    requireValue('hours40', 'Answer whether the required 40 supervised driving hours are complete.');
-    requireValue('night10', 'Answer whether the required 10 nighttime driving hours are complete.');
+    if (input.projectionMode !== true) {
+      requireValue('hours40', 'Answer whether the required 40 supervised driving hours are complete.');
+      requireValue('night10', 'Answer whether the required 10 nighttime driving hours are complete.');
+    }
   }
 
   return {
@@ -596,7 +674,7 @@ function getApplicableFields(input = {}) {
     fields.add('credentialIssue');
     fields.add('credentialExpiry');
   }
-  if (input.credential === 'Nondriver ID') {
+  if (priorCredentialApplies(input)) {
     fields.add('priorHeld');
     if (input.priorHeld === 'Yes') {
       fields.add('priorCredentialType');
@@ -626,7 +704,7 @@ function getApplicableFields(input = {}) {
   }
   if (requiresGDLHistory(input) && input.alcoholHistory === 'Yes') fields.add('alcoholDate');
   const permitProgressApplies = requiresPermitProgress(input);
-  if (permitProgressApplies) {
+  if (permitProgressApplies && input.projectionMode !== true) {
     fields.add('hours40');
     fields.add('night10');
   }

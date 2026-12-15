@@ -164,8 +164,9 @@ function permitLossBounds(input, revocation, original) {
     const restoredPermit = (input.credential === "Instruction Permit" && input.credentialValidity === "valid") ||
       (input.priorCredentialType === "Instruction Permit" && input.concurrentPermitValid === "Yes");
     periods.push({ startDate: input.permitActualLossStart, restorationDate: actual,
-      reissueRequired: revocation.restored ? "Yes" : restoredPermit ? "No" : "",
-      permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : input.permitExpectedReissueDate });
+      reissueRequired: (input.permitActualLossRequiresReissue ?? revocation.restored) ? "Yes" : restoredPermit ? "No" : "",
+      permitReissueDate: input.permitActualReissueDate ||
+        (revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : input.permitExpectedReissueDate) });
   }
   if (input.permitActiveLossStart && ["suspended", "revoked"].includes(input.status)) {
     periods.push({ startDate: input.permitActiveLossStart, restorationDate: input.restoreDate,
@@ -295,7 +296,8 @@ function buildRoadmap(input) {
   if (historicalReapplication) retestNotes.push("Actual reinstatement does not clear mandatory reapplication. Complete applicable examinations and obtain the new credential.");
 
   const intermediateIssue = credential === "Intermediate License" ? input.credentialIssue
-    : credential === "Nondriver ID" && priorCredentialType === "Intermediate License" ? input.priorCredentialIssue : null;
+    : (credential === "Nondriver ID" || (input.projectionMode === true && credential === "Full License")) &&
+      priorCredentialType === "Intermediate License" ? input.priorCredentialIssue : null;
   const priorFull = credential === "Full License" ||
     (credential === "Nondriver ID" && priorCredentialType === "Full License");
   // A prior Full License alone supplies no evidence of permit completion.
@@ -305,6 +307,8 @@ function buildRoadmap(input) {
   const permitStageCompleted = input.permitCompletion === "Yes" ||
     (input.permitCompletion !== "No" && Boolean(intermediateIssue && intermediateIssue < age18));
   const hoursKnownComplete = hours40 === "Yes" && night10 === "Yes";
+  const trainingUnverified = input.projectionMode === true && !hoursKnownComplete &&
+    hours40 !== "No" && night10 !== "No";
   const intermediateRecordGate = maxDate(base, intTraffic, intAlcohol);
   const adultIntermediateGate = maxDate(age18, intermediateRecordGate);
   const permitHolding = permitHoldingEvidence(input, base, age15, permitStageCompleted, revocation);
@@ -323,7 +327,7 @@ function buildRoadmap(input) {
   } else if (!noReinstatementDate && traditionalGate < age18) {
     traditionalIntermediate = permitHolding.review || boundaryControls ? { state: "review", date: null }
       : permitHolding.reissueRequired && !expectedPermit ? { state: "conditional", date: null }
-      : !permitStageCompleted && !hoursKnownComplete
+      : !permitStageCompleted && !hoursKnownComplete && !trainingUnverified
       ? { state: "conditional", date: null } : { state: "supported", date: traditionalGate };
   }
 
@@ -400,6 +404,7 @@ function buildRoadmap(input) {
       intermediate = futureOrNow("Intermediate License", traditionalIntermediate.date,
         "Earliest traditional issuance date after the applicable age, permit holding, training, traffic and alcohol requirements.");
       intermediate.issuancePath = "traditional";
+      if (!permitStageCompleted && trainingUnverified) intermediate.state = "conditional";
       if (permitHolding.reissueRequired || expectedPermit) {
         intermediate.permitReissueRequired = true;
         intermediate.state = "conditional";
@@ -411,7 +416,9 @@ function buildRoadmap(input) {
         const application = maxDate(traditionalIntermediate.date,
           input.intendedCredential === "Intermediate License" ? input.intendedIssuanceDate : null);
         intermediate.expirationRetest = application > retestDeadline(permitHolding.expiry);
-        intermediate.reason = "Proceed directly to Intermediate issuance with established holding and training credit after completing applicable examinations. The expired permit cannot be used for driving.";
+        intermediate.reason = trainingUnverified && !permitStageCompleted
+          ? "The holding dates support an Intermediate projection. Complete applicable training and examinations before issuance."
+          : "Proceed directly to Intermediate issuance with established holding and training credit after completing applicable examinations. The expired permit cannot be used for driving.";
       }
     } else if (adultIntermediateGate >= age21) {
       intermediate = stage("Intermediate License", null, "not-applicable", "The applicant reaches age 21 before this Intermediate License milestone; all GDL requirements cease at age 21. Evaluate the Full License pathway instead.");

@@ -1,5 +1,64 @@
 # Missouri GDL Calculator RC1 development plan
 
+## Current project status — December 14, 2026
+
+This section governs current work; the historical log below preserves earlier instructions and evidence, including superseded policy questions and checkpoints. AGENTS.md remains the engineering guardrail; ELIGIBILITY_DECISIONS.md governs confirmed policy.
+
+- Published Phase 2.5 development baseline: main at `4121766`, tagged `rc1-phase2-5-final`. P01–P08 resolved within confirmed scope; owner acceptance remains pending (issue #2).
+- Active milestone: UX01-R2 on `phase-3-design`, draft PR #6. Reviewed starting head `7e7be76`; both latest CI runs succeeded. Repository records report 248 regressions in each of three time zones, seven private checks and reproducible build. These are prior verification records, not a new local run.
+- Preserve the approved MOGDL-Main interaction design and later dated privilege model. No UX01-R3 milestone or competing roadmap.
+- Production and publication of Phase 3 remain gated.
+
+## Active milestone — UX01-R2 acceptance and stabilization
+
+Use [UX01_ACCEPTANCE.md](UX01_ACCEPTANCE.md#ux01-r2) as the detailed acceptance contract and [QUESTION_APPLICABILITY.md](QUESTION_APPLICABILITY.md) for intake rules. Continue in the existing draft PR.
+
+| Order | Outstanding work | Acceptance evidence |
+|---|---|---|
+| 1 | Review rendered candidate against approved UX01 design | Mobile, tablet and desktop observations |
+| 2 | Verify Standard Mode, Quick Entry and Focus Mode | Independent equivalent inputs produce identical results |
+| 3 | Verify driving history, older mandatory permit reissues and same-day issuance | Independently reasoned fixtures and visible journeys |
+| 4 | Verify conditional projections and required evidence | Unverified training/exams remain pending; scoped review preserved |
+| 5 | Verify Overview edits, cancellation, dependencies and all result surfaces | Cards, summary, timeline, calendar and print agree |
+| 6 | Manual keyboard and assistive-technology acceptance | Record actual tested environments and gaps |
+| 7 | Correct confirmed defects, regenerate assets and rerun regression/build/browser checks | Passing checks and documented findings |
+| 8 | Owner acceptance and checkpoint | Explicit approval; update plan and changelog |
+
+Do not mark acceptance complete solely from CI. Record blockers and unresolved combinations; seek confirmation for new material policy interpretations. Preserve exact private fixtures locally and use synthetic public evidence.
+
+## Upcoming milestones and authorization
+
+| Milestone | Gate |
+|---|---|
+| Detailed component refinement | Separate owner authorization after UX01-R2 acceptance |
+| Phase 4 accuracy and acceptance audit | Independent policy review, boundary and transaction fixtures, presentation consistency |
+| Phase 5 / Version 1.0 | Accessibility, cross-browser and physical-device acceptance, privacy/security and authorized staging verification, explicit release approval |
+| Educational resource expansion | Future scope; not part of current milestone |
+
+Current authorization covers UX01-R2 development, testing, documentation reconciliation and confirmed defect corrections. New policy interpretations, detailed redesign, Phase 3 publication and production release require separate approval. Keep main unchanged until publication is authorized.
+
+## Documentation responsibilities
+
+AGENTS.md: durable engineering rules; PLANS.md: active roadmap and historical progress; ELIGIBILITY_DECISIONS.md: policy provenance; QUESTION_APPLICABILITY.md: intake contract; UX01_ACCEPTANCE.md: acceptance evidence; PHASE_2_ACCURACY_REPORT.md: accuracy evidence; PHASE_3A_FUNCTIONAL_PREVIEW.md: design traceability; CHANGELOG.md: completed changes; README.md: current overview and setup.
+
+## Development history and prior milestone records
+
+The following original records are retained for traceability. Their historical next steps and open questions do not override the current status above.
+
+## UX01 authorized development
+
+The owner directed the design back to the last MOGDL-Main dialogue, which identified `b0987f9` as its starting UX01 checkpoint. The corrective branch history preserves the later dated privilege model and reapplies the approved interaction design. Owner review covers guided choice buttons, direct keyboard entry, and expanded Quick Entry in Focus Mode.
+
+The UX01-R2 recovery restored `b0987f9` and preserved the interrupted changes in a local recovery reference. R2 continues the approved work on `phase-3-design` under draft PR #6. The [R2 acceptance record](UX01_ACCEPTANCE.md#ux01-r2) tracks the implementation, known limitations, and manual review.
+
+The owner approved R01–R07 and separately authorized implementation. The four-screen intake and conditional projection contract are developed under draft PR #6. The [UX01 acceptance guide](UX01_ACCEPTANCE.md) records input handling, the protected public checkpoint and the local review procedure.
+
+## Phase 3A functional design preview
+
+The owner authorized a Modern Missouri functional preview on `phase-3-design` from `rc1-phase2-5-final`. The work covers the mobile-first questionnaire and live summary, atomic Applicant Overview, optional calendar, semantic milestone cards, printing and structured complex intake. Keep the verified Phase 2.5 deployment separate while the owner tests the functional design. [Phase 3A implementation and input traceability](PHASE_3A_FUNCTIONAL_PREVIEW.md)
+
+The acceptance follow-up adds 22 selectable synthetic scenarios, historical interruption discovery without an active loss, a holding-credit summary and expanded browser evidence. The engine hashes match the protected checkpoint. Review the draft preview locally before authorizing any detailed component refinement or publication.
+
 ## Final Phase 2.5 policy reconciliation
 
 The owner resolved all ten remaining decisions on permit continuity, independent orders, the adjusted early graduation deadline and record lookbacks. See the [decision register](ELIGIBILITY_DECISIONS.md#final-phase-2-decisions) and [accuracy audit and fixture matrix](PHASE_2_ACCURACY_REPORT.md).
