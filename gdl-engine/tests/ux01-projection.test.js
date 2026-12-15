@@ -41,3 +41,43 @@ test('UX01 keeps an RDP reported in lieu of suspension separate from credential 
   assert.equal(result.transactions.credentialReturn.state, 'review');
   assert.equal(result.transactions.credentialReturn.dateISO, null);
 });
+
+test('R2 overlapping completed suspensions subtract the interrupted days once', () => {
+  const drivingLossPeriods = [
+    { type: 'suspension', startDate: '2026-02-10', restorationDate: '2026-02-20' },
+    { type: 'suspension', startDate: '2026-02-01', restorationDate: '2026-02-15' }
+  ];
+  // The day-182 threshold of July 7 shifts by February 1 through 19.
+  const inputs = { ...permit, projectionMode: true, asof: '2026-07-20' };
+  for (const rows of [drivingLossPeriods, drivingLossPeriods.toReversed()]) {
+    const result = buildEligibility({ ...inputs, drivingLossPeriods: rows });
+    assert.equal(result.intermediate.dateISO, '2026-07-26');
+    assert.equal(result.applicantFacts.privilege.actualReinstatementDate, '2026-02-20');
+  }
+  assert.equal(buildEligibility({ ...inputs, drivingLossPeriods: [...drivingLossPeriods, drivingLossPeriods[0]] }).canCalculate, false);
+});
+
+test('R2 a later chemical refusal cannot clear an earlier standard revocation', () => {
+  const inputs = { ...permit, credential: 'Nondriver ID', priorHeld: 'No', activeLoss: 'Yes',
+    lossStatus: 'revoked', projectionMode: true, drivingLossPeriods: [
+      { type: 'revocation', chemicalRefusal: 'No', startDate: '2026-03-01', restorationDate: '2026-04-01' },
+      { type: 'revocation', chemicalRefusal: 'Yes', startDate: '2026-08-01', restorationDate: '2026-09-10', projected: true }
+    ] };
+  const result = buildEligibility(inputs);
+  assert.equal(result.canCalculate, true);
+  assert.equal(result.applicantFacts.privilege.expectedReinstatementDate, '2026-09-10');
+  assert.equal(result.applicantFacts.privilege.actualReinstatementDate, '2026-04-01');
+  assert.equal(result.baseline.retestingRequired, true);
+  assert.equal(buildEligibility({ ...inputs, drivingLossPeriods: inputs.drivingLossPeriods.slice(1) }).baseline.retestingRequired, false);
+});
+
+test('R2 verified Full issuance after reinstatement can satisfy an earlier standard revocation', () => {
+  const inputs = { ...permit, dob: '2005-08-01', credential: 'Full License',
+    credentialIssue: '2026-08-10', credentialExpiry: '2029-08-10', projectionMode: true,
+    drivingLossPeriods: [{ type: 'revocation', chemicalRefusal: 'No',
+      startDate: '2026-03-01', restorationDate: '2026-04-01' }] };
+  const result = buildEligibility(inputs);
+  assert.equal(result.canCalculate, true);
+  assert.equal(result.baseline.retestingRequired, false);
+  assert.equal(result.applicantStatus.credentialStatus, 'valid');
+});

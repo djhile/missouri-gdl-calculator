@@ -1,5 +1,7 @@
 # Questionnaire applicability
 
+UX01-R2 collects the effective start for a current loss and reuses the expected reinstatement date. A previous loss has its own effective start and actual reinstatement date. Additional previous periods are available in Driving History and Quick Entry. The engine validates the combined periods and applies the established return, reapplication and permit-interruption rules. The general out-of-state credential question applies only when the applicant reports that Missouri has never issued a credential.
+
 [UX01 public, derived and deferred evidence classification](UX01_ACCEPTANCE.md#evidence-classification) supersedes the direct-public-entry decisions below where the new specification changes them.
 
 [Phase 3A visible evidence and verification matrix](PHASE_3A_FUNCTIONAL_PREVIEW.md#visible-input-traceability)

@@ -1,5 +1,11 @@
 # Changelog
 
+## UX01-R2 development
+
+- Added in-place Quick Entry and moved it beside Live Eligibility Summary in Focus Mode. The questionnaire and Quick Entry reuse the same controls and applicant evidence.
+- Added current and previous effective dates, automatic carry-forward into Driving History, and repeatable historical periods. The authoritative engine validates chronology and duplicates, keeps projected reinstatement separate, and counts overlapping permit interruptions once.
+- Added regression coverage for historical overlap, later qualifying issuance, and an earlier standard revocation followed by chemical refusal. Owner acceptance remains pending.
+
 ## UX01 simplified development questionnaire
 
 - Reordered intake to date of birth, recent credential, privilege and history, and the combined driving record. Added age-eligible credential choices and immediate relevant follow-ups.

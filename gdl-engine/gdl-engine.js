@@ -164,8 +164,9 @@ function permitLossBounds(input, revocation, original) {
     const restoredPermit = (input.credential === "Instruction Permit" && input.credentialValidity === "valid") ||
       (input.priorCredentialType === "Instruction Permit" && input.concurrentPermitValid === "Yes");
     periods.push({ startDate: input.permitActualLossStart, restorationDate: actual,
-      reissueRequired: revocation.restored ? "Yes" : restoredPermit ? "No" : "",
-      permitReissueDate: revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : input.permitExpectedReissueDate });
+      reissueRequired: (input.permitActualLossRequiresReissue ?? revocation.restored) ? "Yes" : restoredPermit ? "No" : "",
+      permitReissueDate: input.permitActualReissueDate ||
+        (revocation.issuedCredential === "Instruction Permit" ? input.credentialIssue : input.permitExpectedReissueDate) });
   }
   if (input.permitActiveLossStart && ["suspended", "revoked"].includes(input.status)) {
     periods.push({ startDate: input.permitActiveLossStart, restorationDate: input.restoreDate,

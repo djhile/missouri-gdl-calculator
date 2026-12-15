@@ -1,5 +1,25 @@
 # UX01 simplified intake and projections
 
+## UX01-R2
+
+Standard Mode puts the applicant information strip above the primary workspace and places Quick Entry below it. Focus Mode promotes Quick Entry next to Live Eligibility Summary. Both presentations move the existing controls and keep a single calculation input. Applicant Overview retains its existing targeted edit and cancellation flow.
+
+Current loss records carry an effective start and a projected reinstatement date. Previous periods carry an effective start and an actual reinstatement date. Initial periods carry forward into Driving History. Additional periods use stable editor identifiers and share the authoritative `drivingLossPeriods` adapter. The engine checks duplicates and chronology and routes periods into the existing transaction and permit-holding calculations. Chemical refusal uses the reported effective start for alcohol evidence. Credential validity and exceptional transaction evidence can still require confirmation.
+
+### R2 acceptance checklist
+
+- [x] Recovery preserved the original UX01 candidate and retained a local recovery reference.
+- [x] Guided screens, progressive applicant information, Standard Mode Quick Entry and the Focus Mode workspace have been implemented.
+- [x] Initial history carry-forward, repeatable historical entry, duplicate detection and overlap calculation have been implemented.
+- [x] Automated scenarios exercise dates, later Full License issuance and unresolved earlier standard revocation.
+- [ ] Confirm all applicable public evidence combinations, especially older mandatory permit reissues and same-day issuance sequencing.
+- [ ] Complete manual keyboard and assistive-technology acceptance of the shared workspaces.
+- [ ] Complete manual owner acceptance.
+
+### R2 regression commands
+
+The Windows checkout ran the package test equivalent, `node --test gdl-engine/tests/*.test.js`, with the file list expanded in PowerShell and VS Code's Electron configured as Node. All 248 tests passed in America/Chicago, UTC and America/Los_Angeles, up from 245 at recovery. The ignored local reapplication runner passed all seven checks. The local build ran `node gdl-engine/build-browser-bundle.js` and `python gdl-engine/build-deployment.py` twice and produced identical deployment output.
+
 Authorized for development on `phase-3-design` under draft PR #6. The starting checkpoint is `b4af64f8c1ad119c39b39531fa84aa10f26f475a`. The published Phase 2.5 baseline is `4121766f4e44f264f5e20a36e193b4908623ab97`.
 
 The [Phase 3A hash inventory](PHASE_3A_FUNCTIONAL_PREVIEW.md#protected-calculation-hashes) anchors the calculation files at the protected baseline. Changes to input validation, normalized applicant facts, the calculation engine and its structured adapter are restricted to the documented projection and intake evidence paths.
@@ -10,7 +30,7 @@ The [Phase 3A hash inventory](PHASE_3A_FUNCTIONAL_PREVIEW.md#protected-calculati
 |---|---|---|
 | Personal and planning | Date of birth | The calculation date is editable in Overview. Licensing anniversaries, current age and age-eligible credential choices use the engine. Intended credential and issuance date remain available through structured inputs. |
 | Record | Two history questions, latest overall conviction, applicable classification and earlier nonalcoholic conviction, latest qualifying alcohol date, and confirmation of previously reported qualifying actions | Confirmed qualifying conviction and administrative effective dates can supply the alcohol gate. Public intake collects a single additional date when needed. Structured multiple actions and per-action dispositions remain supported internally. |
-| Privilege | No, suspended, revoked, chemical refusal, separate revocation when applicable, anticipated full reinstatement, prior loss category and actual reinstatement | The public status choice maps to the existing evidence model. A focused question distinguishes suspension from a restricted privilege issued in its place when a previously issued credential could be affected. Dedicated restricted-privilege intake is deferred. |
+| Privilege | No, Suspended or Revoked, applicable effective and reinstatement dates, previous periods and chemical refusal classification | The chronological evidence supports independent revocation obligations. Dedicated restricted-privilege intake remains internal. |
 | Credential | Current and materially relevant prior identity and printed dates, validity and application evidence where necessary, confirmed transfer and qualifying out-of-state evidence | The engine determines expiration, timely renewal, current validity and actual issuance where supported. A printed expiration date alone cannot establish validity. |
 | Permit | Original qualifying issue date or accepted credit, applicable loss periods and material reissue dates | Holding completion and issuance order derive from evidence. Self-reported holding completion is internal evidence. The 40/10 thresholds appear as unverified prerequisites in the projected path. |
 | Examinations | Applicable factual reapplication evidence | Routine completion and dates, early retest dates, independent orders and all order components, scope, dispositions and acceptance dates are supported internally. The public roadmap explains unverified examinations. |

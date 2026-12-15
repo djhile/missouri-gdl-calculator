@@ -11,7 +11,7 @@ captures = os.environ.get("GDL_UX01_SCREENSHOTS")
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
-    for width in (390, 1280):
+    for width in (390, 820, 1280):
         page = browser.new_page(viewport={"width": width, "height": 900}, timezone_id="America/Chicago")
         page.clock.set_fixed_time(datetime(2026, 12, 14, 18, tzinfo=timezone.utc))
         errors, requests = [], []
@@ -113,16 +113,50 @@ with sync_playwright() as playwright:
         choice("credential", "None")
         advance()
         choice("privilegeStatus", "suspended")
+        page.locator("#currentLossStart").fill("2026-12-01")
         page.locator("#restoreDate").fill("2027-01-05")
         capture("suspension")
         choice("privilegeStatus", "none")
         page.locator("#restorationReported").select_option("Yes")
         page.locator("#reinstatementFrom").select_option("suspension")
+        page.locator("#previousLossStart").fill("2026-11-01")
         page.locator("#actualReinstatementDate").fill("2026-12-10")
         capture("history")
         page.locator("#questionSkip").click()
         expect(page.locator("#applicantOverview")).to_have_attribute("open", "")
         assert page.evaluate("readApplicantInput().actualReinstatementDate") == "2026-12-10"
+        quick = page.locator("#quickEntry")
+        expect(quick).not_to_have_attribute("open", "")
+        quick.locator(":scope > summary").press("Enter")
+        expect(quick.locator("#dob")).to_be_visible()
+        assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(el=>el.id)).size === document.querySelectorAll('[id]').length")
+        expect(quick.locator("#lossHistorySummary")).to_contain_text("December 10, 2026")
+        page.locator("#otherLosses").select_option("Yes")
+        page.get_by_role("button", name="+ Add Another Suspension or Revocation Period").click()
+        editor = page.locator("#additionalLossesEditor")
+        editor.get_by_label("Previous action").select_option("revocation")
+        editor.get_by_label("Effective start date").fill("2026-10-01")
+        editor.get_by_label("Actual full reinstatement date").fill("2026-11-05")
+        editor.get_by_label("Was this a Chemical Refusal Revocation?").select_option("Yes")
+        editor.get_by_role("button", name="Apply loss periods").click()
+        assert page.evaluate("establishedAlcoholDate()") == "2026-10-01"
+        page.locator('[data-history="trafficHistory"][data-value="No"]').click()
+        page.locator('[data-history="alcoholHistory"][data-value="No"]').click()
+        expect(page.locator("#dashboardState")).not_to_have_text("Awaiting answers")
+        assert page.evaluate("window.__gdlStructuredResult?.canCalculate === true")
+        before = page.evaluate("JSON.stringify(readApplicantInput())")
+        outcome = page.evaluate("JSON.stringify(window.__gdlStructuredResult.presentation)")
+        page.get_by_role("switch", name="Focus Mode").check()
+        expect(page.locator(".intake-layout #quickEntry")).to_be_visible()
+        assert page.evaluate("JSON.stringify(readApplicantInput())") == before
+        assert page.evaluate("JSON.stringify(window.__gdlStructuredResult.presentation)") == outcome
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        capture("r2-focus")
+        page.locator("#themeToggle").click()
+        capture("r2-focus-dark")
+        page.locator("#themeToggle").click()
+        page.get_by_role("switch", name="Focus Mode").uncheck()
+        expect(quick).to_have_attribute("open", "")
         if os.environ.get("GDL_TEST_HTML"):
             policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
             assert "connect-src 'none'" in policy and len(policy.split("'sha256-")) == 3
